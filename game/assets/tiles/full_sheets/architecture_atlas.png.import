@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cloi4hkj21i47"
-path="res://.godot/imported/wpn_banner.svg-53d11e49b2503925a400881c2451ce07.ctex"
+uid="uid://bqe4pa6sn8j58"
+path="res://.godot/imported/architecture_atlas.png-cf13c9a16a33289e65a0264dd2c1cefe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/game_icons/wpn_banner.svg"
-dest_files=["res://.godot/imported/wpn_banner.svg-53d11e49b2503925a400881c2451ce07.ctex"]
+source_file="res://assets/tiles/full_sheets/architecture_atlas.png"
+dest_files=["res://.godot/imported/architecture_atlas.png-cf13c9a16a33289e65a0264dd2c1cefe.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

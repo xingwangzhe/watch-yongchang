@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://diip2mwkiec6g"
-path="res://.godot/imported/wpn_katana.svg-d0f64455d0292fff28287163f6216268.ctex"
+uid="uid://gpoxshbu8qy6"
+path="res://.godot/imported/props_atlas.png-a337f16107ee06b17f5709a779102a2c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/game_icons/wpn_katana.svg"
-dest_files=["res://.godot/imported/wpn_katana.svg-d0f64455d0292fff28287163f6216268.ctex"]
+source_file="res://assets/tiles/full_sheets/props_atlas.png"
+dest_files=["res://.godot/imported/props_atlas.png-a337f16107ee06b17f5709a779102a2c.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false
