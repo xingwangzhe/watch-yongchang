@@ -519,13 +519,20 @@ jobs:
           grep -q 'const GODOT_THREADS_ENABLED = false;' game/build/web/index.html
           grep -q '"ensureCrossOriginIsolationHeaders":false' game/build/web/index.html
           LIMIT=$((25 * 1024 * 1024))
-          for file in index.wasm index.pck; do
-            SIZE="$(stat -c '%s' "game/build/web/$file")"
-            echo "$file bytes=$SIZE limit=$LIMIT"
-            test "$SIZE" -lt "$LIMIT"
-          done
+          SIZE="$(stat -c '%s' game/build/web/index.wasm)"
+          echo "index.wasm bytes=$SIZE limit=$LIMIT"
+          test "$SIZE" -lt "$LIMIT"
           find game/build/web -name '*.import' -delete
           bun run tools/enhance_web_export.ts
+          if [ -f game/build/web/index.pck.parts.json ]; then
+            test ! -e game/build/web/index.pck
+            grep -q 'index.pck.parts.json' game/build/web/index.html
+          fi
+          while IFS= read -r -d '' file; do
+            SIZE="$(stat -c '%s' "$file")"
+            echo "single_file=$file bytes=$SIZE max=24999999"
+            test "$SIZE" -lt 25000000
+          done < <(find game/build/web -type f -print0)
           test -s game/build/web/social-card.png
           test -s game/build/web/icon-512.png
           grep -q 'property="og:title"' game/build/web/index.html
