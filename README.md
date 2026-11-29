@@ -133,6 +133,7 @@ Release 发布。
 
 ## 文档
 
+- [Git 二进制历史清理记录](docs/git-history-cleanup-2026-11-29.md)
 - [Godot 工程说明](game/README.md)
 - [Dora 适配说明](DORA.md)
 - [Cloudflare Pages Web 部署](docs/cloudflare-pages.md)
