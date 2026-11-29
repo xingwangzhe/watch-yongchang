@@ -8,6 +8,10 @@ const GEOMETRY_EPSILON := 0.01
 
 
 func test_shop_portrait_layout_respects_safe_area_scroll_and_touch_targets() -> void:
+	assert_true(
+		bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)),
+		"Web touch events must reach native ScrollContainer touch handling"
+	)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 61028
 	var hired: Array[String] = []
@@ -33,16 +37,17 @@ func test_shop_portrait_layout_respects_safe_area_scroll_and_touch_targets() -> 
 		shop.call("_apply_responsive_layout_for", viewport_size, screen_size, SAFE_INSETS)
 		await wait_process_frames(2)
 		assert_true(shop.get("_portrait_layout"))
-		assert_eq(grid.columns, 1, "offers must stack in one column at %s" % screen_size)
+		assert_eq(grid.columns, 1, "portrait offers must use full-width readable cards at %s" % screen_size)
 		assert_eq(scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_AUTO)
+		assert_eq(scroll.scroll_deadzone, 8)
 		assert_gte(panel.offset_left * scale, SAFE_INSETS.x + 8.0 - GEOMETRY_EPSILON)
 		assert_gte(panel.offset_top * scale, SAFE_INSETS.y + 8.0 - GEOMETRY_EPSILON)
 		assert_gte(-panel.offset_right * scale, SAFE_INSETS.z + 8.0 - GEOMETRY_EPSILON)
 		assert_gte(-panel.offset_bottom * scale, SAFE_INSETS.w + 8.0 - GEOMETRY_EPSILON)
 		var card := shop.find_child("ShopCard1", true, false) as Button
-		assert_gte(card.custom_minimum_size.x * scale, 280.0, "shop cards need usable width")
+		assert_gte(card.custom_minimum_size.x * scale, 300.0, "portrait shop cards must use most of the phone width")
 		assert_lte(card.custom_minimum_size.x * scale, screen_size.x - SAFE_INSETS.x - SAFE_INSETS.z - 16.0)
-		assert_gte(card.custom_minimum_size.y * scale, 180.0, "two-line offer text needs vertical room")
+		assert_gte(card.custom_minimum_size.y * scale, 132.0, "compact offer card must retain readable height")
 		assert_eq(card.focus_mode, Control.FOCUS_ALL, "cards must remain keyboard and gamepad reachable")
 		assert_gte(reroll.custom_minimum_size.y * scale, 48.0 - GEOMETRY_EPSILON)
 		assert_gte(continue_button.custom_minimum_size.y * scale, 48.0 - GEOMETRY_EPSILON)
@@ -64,12 +69,23 @@ func test_debug_shop_lab_populates_offers_inside_a_fullscreen_layer() -> void:
 	var offers: Array = shop.get("_offers")
 	var scroll := shop.find_child("OfferScroll", true, false) as ScrollContainer
 	var first_card := shop.find_child("ShopCard1", true, false) as Button
+	var next_page := shop.find_child("ShopNextPage", true, false) as Button
 	assert_true(shop.visible)
 	assert_eq(offers.size(), 12, "the direct debug scene must populate every shop offer")
 	assert_gte(shop.size.x, 390.0 - GEOMETRY_EPSILON, "shop overlay must fill the phone viewport")
 	assert_gte(shop.size.y, 844.0 - GEOMETRY_EPSILON, "shop overlay must fill the phone viewport")
 	assert_true(first_card.visible, "the first offer must be visible in the direct preview")
 	assert_true(scroll.get_global_rect().has_area(), "offer list must receive the available panel space")
+	assert_eq(scroll.scroll_deadzone, 8)
+	shop.call("_apply_responsive_layout_for", Vector2(1280.0, 2327.0), Vector2(362.0, 658.0))
+	await wait_process_frames(2)
+	assert_eq((shop.get("_grid") as GridContainer).columns, 1)
+	assert_eq(shop.get("_portrait_page_size"), 3)
+	assert_true(next_page.visible and not next_page.disabled, "next page must be reachable without scrolling the market")
+	next_page.pressed.emit()
+	assert_eq(shop.get("_portrait_page"), 1)
+	shop.call("_apply_responsive_layout_for", Vector2(1280.0, 2327.0), Vector2(362.0, 658.0))
+	assert_true((shop.find_child("ShopCard4", true, false) as Button).visible)
 	get_viewport().size = original_viewport_size
 
 
@@ -90,6 +106,7 @@ func test_codex_portrait_layout_wraps_tabs_cards_and_detail_with_safe_area() -> 
 		assert_true(codex.get("_portrait_layout"))
 		assert_eq(tabs.columns, 3, "seven tabs must wrap into reachable rows at %s" % screen_size)
 		assert_eq(scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_AUTO)
+		assert_eq(scroll.scroll_deadzone, 8)
 		assert_gte(title.offset_top * scale, SAFE_INSETS.y + 9.9)
 		assert_gte(title.get_theme_font_size("font_size") * scale, 18.0)
 		assert_gte(back.custom_minimum_size.y * scale, 44.0 - GEOMETRY_EPSILON)
@@ -112,6 +129,7 @@ func test_codex_portrait_layout_wraps_tabs_cards_and_detail_with_safe_area() -> 
 		assert_gt(card_labels.size(), 0, "character card must expose its outlined title")
 		var card_title := card_labels[0] as Label
 		assert_gt(card_title.get_theme_constant("outline_size"), 0)
+		assert_gte(card_title.get_theme_font_size("font_size") * scale, 14.0)
 		var scroll_width := scroll.size.x
 		codex.call("_apply_responsive_layout_for", viewport_size, screen_size, SAFE_INSETS)
 		await wait_process_frames(2)
@@ -125,6 +143,8 @@ func test_codex_portrait_layout_wraps_tabs_cards_and_detail_with_safe_area() -> 
 	var card := codex.find_child("Card_wanglu", true, false)
 	var detail_hit := card.find_child("DetailHit", true, false) as Button
 	assert_eq(detail_hit.focus_mode, Control.FOCUS_ALL)
+	var codex_view_size := _logical_viewport(SCREEN_SIZES[1])
+	codex.call("_apply_responsive_layout_for", codex_view_size, SCREEN_SIZES[1], SAFE_INSETS)
 	detail_hit.pressed.emit()
 	await wait_process_frames(2)
 	var detail_panel := codex.find_child("CodexDetailDialog", true, false) as PanelContainer
@@ -146,7 +166,10 @@ func test_codex_portrait_layout_wraps_tabs_cards_and_detail_with_safe_area() -> 
 		assert_gte(-detail_panel.offset_right * scale, SAFE_INSETS.z + 10.0 - GEOMETRY_EPSILON)
 		assert_gte(-detail_panel.offset_bottom * scale, SAFE_INSETS.w + 10.0 - GEOMETRY_EPSILON)
 		assert_eq(detail_scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_AUTO)
+		assert_eq(detail_scroll.scroll_deadzone, 8)
 		assert_gte(detail_close.custom_minimum_size.y * scale, 44.0 - GEOMETRY_EPSILON)
+		assert_gte((codex.get("_detail_source") as Label).get_theme_font_size("font_size") * scale, 12.0)
+		assert_gte((codex.get("_detail_hint") as Label).get_theme_font_size("font_size") * scale, 14.0)
 		assert_eq((codex.get("_detail_image_plate") as Control).get_parent(), codex.get("_detail_outer"))
 
 	codex.open_zoom()

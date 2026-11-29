@@ -112,6 +112,7 @@ func test_portrait_english_controls_panel_has_phone_sized_touch_targets() -> voi
 
 	var panel := menu.find_child("ControlsPanel", true, false) as Control
 	var scroll := menu.find_child("ControlsScroll", true, false) as ScrollContainer
+	assert_eq(scroll.scroll_deadzone, 8, "portrait key-binding list must accept touch drags")
 	var rows := menu.find_child("ControlsRows", true, false) as VBoxContainer
 	var panel_css_rect := Rect2(panel.get_global_rect().position * scale, panel.get_global_rect().size * scale)
 	var panel_bounds := Rect2(Vector2.ZERO, screen_size)
@@ -241,6 +242,7 @@ func test_portrait_standard_upgrade_choices_fit_one_phone_page() -> void:
 		await wait_process_frames(4)
 		await wait_seconds(0.22)
 		var scroll_rect: Rect2 = overlay._mobile_scroll.get_global_rect()
+		assert_eq(overlay._mobile_scroll.scroll_deadzone, 8, "upgrade choices must accept touch drags")
 		for index in range(3):
 			var card := overlay.find_child("UpgradeCard%d" % (index + 1), true, false) as Button
 			assert_true(card.visible, "all three standard choices must stay visible in the list")

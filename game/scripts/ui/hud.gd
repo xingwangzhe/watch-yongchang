@@ -3,7 +3,7 @@ extends CanvasLayer
 
 signal pause_requested
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const OIL_METER := preload("res://scripts/ui/oil_meter.gd")
 const SCALE_METER := preload("res://scripts/ui/scale_meter.gd")
@@ -152,26 +152,32 @@ func _apply_responsive_layout_for(
 	_set_portrait_health_layout(true)
 	_set_portrait_resource_layout(true)
 	var scale := UILayout.display_scale(viewport_size, size)
+	var safe := Vector4(
+		UILayout.display_units(safe_insets.x, scale),
+		UILayout.display_units(safe_insets.y, scale),
+		UILayout.display_units(safe_insets.z, scale),
+		UILayout.display_units(safe_insets.w, scale)
+	)
 	UILayout.scale_theme_fonts(_root, 1.0 / scale)
 	_apply_portrait_hud_fonts(scale)
 	_hp_bar.custom_minimum_size = Vector2(110.0, UILayout.display_units(7.0, scale))
 	_xp_bar.custom_minimum_size = Vector2(80.0, UILayout.display_units(5.0, scale))
 	_oil_meter.custom_minimum_size = Vector2(168.0, UILayout.display_units(10.0, scale))
 	_scale_meter.custom_minimum_size = Vector2(150.0, UILayout.display_units(10.0, scale))
-	var side_x := UILayout.display_units(8.0 + safe_insets.x, scale)
-	var content_width := UILayout.display_units(size.x - 16.0 - safe_insets.x - safe_insets.z, scale)
+	var side_x := UILayout.display_units(8.0, scale) + safe.x
+	var content_width := viewport_size.x - UILayout.display_units(16.0, scale) - safe.x - safe.z
 	var row_gap := UILayout.display_units(2.0, scale)
 	var pause_height := UILayout.display_units(38.0, scale)
 	var pause_width := UILayout.display_units(88.0, scale)
 	var health_height := UILayout.display_units(38.0, scale)
 	var status_height := UILayout.display_units(38.0, scale)
 	var score_height := UILayout.display_units(38.0, scale)
-	var y := UILayout.display_units(6.0 + safe_insets.y, scale)
+	var y := UILayout.display_units(6.0, scale) + safe.y
 	_pause_button.visible = true
 	var health_width := content_width - pause_width - row_gap
 	UILayout.place(
 		_pause_button,
-		UILayout.display_units(size.x - 12.0 - safe_insets.z, scale) - pause_width,
+		viewport_size.x - UILayout.display_units(12.0, scale) - safe.z - pause_width,
 		y,
 		pause_width,
 		pause_height
@@ -188,7 +194,7 @@ func _apply_responsive_layout_for(
 	_minimap.visible = false
 	_root.get_node("OilChip").visible = false
 	_root.get_node("ScaleChip").visible = false
-	var hud_bottom_css := (y + resource_height) * scale
+	var hud_bottom := y + resource_height
 	var weapon_row := _root.get_node("WeaponRow") as Control
 	weapon_row.visible = false
 	_passive_label.visible = false
@@ -196,13 +202,13 @@ func _apply_responsive_layout_for(
 	_move_hint.visible = false
 	var center_width := content_width
 	# Notices stay below the compact HUD and stack when the boss panel is visible.
-	var notice_top := hud_bottom_css + 6.0
+	var notice_top := hud_bottom + UILayout.display_units(6.0, scale)
 	var notice_x := side_x
 	var boss_y := UILayout.display_units(notice_top, scale)
 	var boss_height := UILayout.display_units(58.0, scale)
 	_portrait_notice_layout = Vector4(notice_x, boss_y, center_width, boss_height)
 	_portrait_notice_scale = scale
-	_portrait_safe_bottom = safe_insets.w
+	_portrait_safe_bottom = safe.w
 	_boss_bar.custom_minimum_size = Vector2(
 		maxf(80.0, center_width - UILayout.display_units(40.0, scale)),
 		UILayout.display_units(10.0, scale)
@@ -228,20 +234,40 @@ func _layout_portrait_notices() -> void:
 	if _boss_panel.visible:
 		banner_y += boss_height + UILayout.display_units(6.0, scale)
 	var viewport_height := _root.get_viewport_rect().size.y
-	var bottom_margin := UILayout.display_units(8.0 + _portrait_safe_bottom, scale)
+	var bottom_margin := UILayout.display_units(8.0, scale) + _portrait_safe_bottom
 	var available_height := maxf(1.0, viewport_height - banner_y - bottom_margin)
 	# Apply the new width before measuring wrapped lines; the previous orientation
 	# may have left the banner at its landscape width for one frame.
 	UILayout.place(_banner_panel, notice_x, banner_y, notice_width, available_height)
 	var title_font := _banner_title.get_theme_font("font")
 	var title_size := _banner_title.get_theme_font_size("font_size")
-	var banner_height := title_font.get_height(title_size) * maxi(1, _banner_title.get_line_count())
+	var panel_style := _banner_panel.get_theme_stylebox("panel")
+	var text_width := maxf(
+		1.0,
+		notice_width
+		- panel_style.get_content_margin(SIDE_LEFT)
+		- panel_style.get_content_margin(SIDE_RIGHT)
+		- UILayout.display_units(12.0, scale)
+	)
+	var title_width := title_font.get_string_size(
+		_banner_title.text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1.0,
+		title_size
+	).x
+	var title_lines := maxi(1, ceili(title_width / text_width))
+	var banner_height := title_font.get_height(title_size) * title_lines
 	if _banner_subtitle.visible:
 		var subtitle_font := _banner_subtitle.get_theme_font("font")
 		var subtitle_size := _banner_subtitle.get_theme_font_size("font_size")
+		var subtitle_width := subtitle_font.get_string_size(
+			_banner_subtitle.text,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1.0,
+			subtitle_size
+		).x
 		banner_height += UILayout.display_units(4.0, scale)
-		banner_height += subtitle_font.get_height(subtitle_size) * maxi(1, _banner_subtitle.get_line_count())
-	var panel_style := _banner_panel.get_theme_stylebox("panel")
+		banner_height += subtitle_font.get_height(subtitle_size) * maxi(1, ceili(subtitle_width / text_width))
 	banner_height += panel_style.get_content_margin(SIDE_TOP) + panel_style.get_content_margin(SIDE_BOTTOM)
 	banner_height += UILayout.display_units(4.0, scale)
 	banner_height = minf(
@@ -330,9 +356,9 @@ func _apply_portrait_hud_fonts(scale: float) -> void:
 	_set_portrait_font_size(_shield_label, 14.0, scale)
 	_set_portrait_font_size(_level_label, 15.0, scale)
 	_set_portrait_font_size(_attack_mode_label, 15.0, scale)
-	_set_portrait_font_size(_attack_toggle_label, 11.0, scale)
+	_set_portrait_font_size(_attack_toggle_label, 14.0, scale)
 	_set_portrait_font_size(_timer_label, 18.0, scale)
-	_set_portrait_font_size(_clock_label, 11.0, scale)
+	_set_portrait_font_size(_clock_label, 14.0, scale)
 	_set_portrait_font_size(_kill_label, 15.0, scale)
 	_set_portrait_font_size(_merit_label, 15.0, scale)
 	_set_portrait_font_size(_coin_label, 15.0, scale)

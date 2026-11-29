@@ -61,6 +61,16 @@ func test_web_about_uses_bounded_materialization() -> void:
 		materialized < content.get_child_count() / 2,
 		"unmaterialized credit slots must stay lightweight"
 	)
+	var original_viewport_size: Vector2i = get_viewport().size
+	get_viewport().size = Vector2i(362, 658)
+	await wait_process_frames(2)
+	var scale := 1.0
+	var status := about.find_child("ScrollStatus", true, false) as Label
+	assert_gte(status.get_theme_font_size("font_size") / scale, 12.0)
+	var mobile_link := about.call("_create_spec_node", {"type": "link", "text": "来源 / Source", "url": "https://example.com", "font_size": 12}) as RichTextLabel
+	add_child_autofree(mobile_link)
+	assert_gte(mobile_link.get_theme_font_size("normal_font_size") * scale, 12.0)
+	get_viewport().size = original_viewport_size
 
 
 func test_activating_web_shell_starts_content_on_demand() -> void:
@@ -102,6 +112,7 @@ func test_web_about_materializes_the_tail_when_scrolled() -> void:
 	var content := about.find_child("CreditsContent", true, false) as VBoxContainer
 	assert_not_null(scroll)
 	assert_not_null(content)
+	assert_eq(scroll.scroll_deadzone, 8, "credits roll must accept touch drags")
 	for _frame in range(240):
 		var bar := scroll.get_v_scroll_bar()
 		scroll.scroll_vertical = int(maxf(0.0, bar.max_value - bar.page))
@@ -116,6 +127,31 @@ func test_web_about_materializes_the_tail_when_scrolled() -> void:
 		about.find_child("AboutAuthor", true, false),
 		"deep links and author credits must survive virtualization"
 	)
+
+
+func test_web_about_touch_drag_takes_over_from_automatic_roll() -> void:
+	var about := ABOUT_SCENE.instantiate()
+	add_child_autofree(about)
+	for _frame in range(240):
+		if about.is_content_ready():
+			break
+		await wait_process_frames(1)
+	assert_true(about.is_content_ready())
+	assert_true(about.is_auto_scrolling())
+	var scroll := about.find_child("CreditsScroll", true, false) as ScrollContainer
+	var bridge := scroll.find_child("TouchDragBridge", false, false) as Node
+	var point := scroll.get_global_rect().get_center()
+	var down := InputEventScreenTouch.new()
+	down.index = 4
+	down.pressed = true
+	down.position = point
+	bridge.call("_input", down)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 4
+	drag.position = point + Vector2(0.0, -18.0)
+	drag.relative = Vector2(0.0, -18.0)
+	bridge.call("_input", drag)
+	assert_false(about.is_auto_scrolling(), "touch scrolling must immediately hand control to the player")
 
 
 func test_web_menu_backdrop_is_static() -> void:

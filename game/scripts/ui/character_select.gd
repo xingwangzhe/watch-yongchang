@@ -3,7 +3,8 @@ extends Control
 const BackdropScript := preload("res://scripts/ui/menu_backdrop.gd")
 const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 
 const CHARACTER_ORDER := ["wanglu", "amei", "ashi", "achong", "agong", "aqi"]
 const MAP_ORDER := ["tideland", "watergate", "crossstreet"]
@@ -139,6 +140,7 @@ func _build_ui() -> void:
 	_mobile_scroll.name = "MobileSelectionScroll"
 	_mobile_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_mobile_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	TouchScroll.enable(_mobile_scroll)
 	_mobile_scroll.visible = false
 	add_child(_mobile_scroll)
 	_mobile_stack = VBoxContainer.new()
@@ -353,48 +355,76 @@ func _apply_responsive_layout_for(
 			_panels.visible = true
 			_panels.add_child(_character_panel)
 			_panels.add_child(_detail_panel)
+	# Apply CSS-pixel font sizes after theme scaling, which otherwise overwrites
+	# per-label sizes set by the portrait layout.
 	if portrait:
-		var margin := UILayout.display_units(12.0, scale)
-		var left_inset := UILayout.display_units(safe_insets.x, scale)
-		var right_inset := UILayout.display_units(safe_insets.z, scale)
-		_title_label.add_theme_font_size_override("font_size", maxi(24, int(34.0 / scale)))
+		var css_scale := 1.0 / scale
+		var safe_left := UILayout.display_units(safe_insets.x, scale)
+		var safe_top := UILayout.display_units(safe_insets.y, scale)
+		var safe_right := UILayout.display_units(safe_insets.z, scale)
+		var safe_bottom_inset := UILayout.display_units(safe_insets.w, scale)
+		var horizontal_margin := UILayout.display_units(12.0, scale)
+		var footer_h := UILayout.display_units(76.0, scale)
+		var footer_gap := UILayout.display_units(12.0, scale)
+		var top_h := UILayout.display_units(48.0, scale)
+		var row_h := UILayout.display_units(52.0, scale)
+		var gap := UILayout.display_units(4.0, scale)
+		var viewport_h := viewport_size.y
+		for character_id in _char_labels:
+			var labels: Dictionary = _char_labels[character_id]
+			(labels["meta"] as Label).add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / css_scale)))
+		_title_label.add_theme_font_size_override("font_size", maxi(24, roundi(30.0 / scale)))
 		UILayout.place(
 			_title_label,
-			UILayout.display_units(16.0 + safe_insets.x, scale),
-			UILayout.display_units(8.0 + safe_insets.y, scale),
-			maxf(160.0 / scale, viewport_size.x - left_inset - right_inset - UILayout.display_units(150.0, scale)),
-			42.0 / scale
+			horizontal_margin + safe_left,
+			safe_top + UILayout.display_units(8.0, scale),
+			maxf(1.0, viewport_size.x - horizontal_margin * 2.0 - safe_left - safe_right - UILayout.display_units(126.0, scale)),
+			top_h
 		)
 		_subtitle_label.visible = false
 		_rule.visible = false
-		_merit_label.add_theme_font_size_override("font_size", maxi(11, int(14.0 / scale)))
-		UILayout.place(_merit_label, 220.0 / scale, 18.0 / scale, screen_size.x / scale - 232.0 / scale, 26.0 / scale, 1.0, 0.0)
-		_mobile_scroll.offset_left = margin + left_inset
-		_mobile_scroll.offset_right = -(margin + right_inset)
-		_mobile_scroll.offset_top = UILayout.display_units(58.0 + safe_insets.y, scale)
-		var footer_h := UILayout.display_units(76.0, scale)
-		var safe_bottom := UILayout.display_units(maxf(18.0, safe_insets.w + 8.0), scale)
-		_mobile_scroll.offset_bottom = -margin - footer_h - safe_bottom
+		_merit_label.add_theme_font_size_override("font_size", maxi(15, roundi(15.0 / scale)))
+		UILayout.place(_merit_label, viewport_size.x - horizontal_margin - safe_right - UILayout.display_units(132.0, scale), safe_top + UILayout.display_units(8.0, scale), UILayout.display_units(132.0, scale), UILayout.display_units(28.0, scale), 0.0, 0.0)
+		_mobile_scroll.offset_left = horizontal_margin + safe_left
+		_mobile_scroll.offset_right = -(horizontal_margin + safe_right)
+		_mobile_scroll.offset_top = safe_top + top_h + UILayout.display_units(4.0, scale)
+		var footer_bottom := maxf(safe_bottom_inset + footer_gap, UILayout.display_units(6.0, scale))
+		_mobile_scroll.offset_bottom = -(footer_h + footer_bottom + footer_gap)
+		_mobile_scroll.scroll_vertical = 0
 		_character_panel.custom_minimum_size = Vector2(0, 0)
 		_detail_panel.custom_minimum_size = Vector2(0, 0)
 		_character_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_detail_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_portrait_frame.custom_minimum_size = Vector2(80.0 / scale, 80.0 / scale)
+		_portrait_frame.custom_minimum_size = Vector2.ONE * UILayout.display_units(64.0, scale)
 		var body := _portrait_frame.get_parent() as HBoxContainer
 		if body != null:
-			body.add_theme_constant_override("separation", int(8.0 / scale))
+			body.add_theme_constant_override("separation", roundi(UILayout.display_units(6.0, scale)))
+			body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_mobile_stack.add_theme_constant_override("separation", roundi(gap))
+		var roster_height := top_h + row_h * CHARACTER_ORDER.size() + gap * (CHARACTER_ORDER.size() - 1) + UILayout.display_units(28.0, scale)
+		for character_id in _char_buttons:
+			var character_button := _char_buttons[character_id] as Button
+			character_button.custom_minimum_size.y = row_h
+			var labels: Dictionary = _char_labels[character_id]
+			(labels["title"] as Label).add_theme_font_size_override("font_size", maxi(17, roundi(18.0 / scale)))
+			(labels["meta"] as Label).add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / scale)))
+		_character_panel.custom_minimum_size.y = roster_height
+		_detail_panel.custom_minimum_size.y = maxf(UILayout.display_units(236.0, scale), viewport_h - _mobile_scroll.offset_top - roster_height - footer_h - footer_bottom - footer_gap)
+		_character_panel.get_child(0).add_theme_constant_override("separation", roundi(gap))
+		var roster_heading := _character_panel.get_child(0).get_child(0) as Label
+		roster_heading.add_theme_font_size_override("font_size", maxi(16, roundi(16.0 / scale)))
 		_footer_hint.visible = false
 		_footer_row.visible = false
 		_footer_rule.visible = false
 		_mobile_footer.visible = true
 		UILayout.place(
 			_mobile_footer,
-			margin + left_inset,
-			720.0 - footer_h - safe_bottom,
-			viewport_size.x - margin * 2.0 - left_inset - right_inset,
+			horizontal_margin + safe_left,
+			viewport_h - footer_h - footer_bottom,
+			viewport_size.x - horizontal_margin * 2.0 - safe_left - safe_right,
 			footer_h,
 			0.0,
-			1.0
+			0.0
 		)
 		_mobile_footer.custom_minimum_size = Vector2(0.0, footer_h)
 		if _back_button.get_parent() != _mobile_footer_row:
@@ -407,26 +437,28 @@ func _apply_responsive_layout_for(
 			_mobile_footer_row.add_child(_begin_button)
 		_back_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_begin_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_back_button.custom_minimum_size = Vector2(112.0 / scale, 54.0 / scale)
-		_begin_button.custom_minimum_size = Vector2(128.0 / scale, 54.0 / scale)
+		_back_button.custom_minimum_size = Vector2(UILayout.display_units(96.0, scale), UILayout.display_units(48.0, scale))
+		_begin_button.custom_minimum_size = Vector2(UILayout.display_units(112.0, scale), UILayout.display_units(48.0, scale))
+		_back_button.add_theme_font_size_override("font_size", maxi(16, roundi(16.0 / scale)))
+		_begin_button.add_theme_font_size_override("font_size", maxi(16, roundi(17.0 / scale)))
 		for character_id in _char_buttons.keys():
 			var character_button := _char_buttons[character_id] as Button
-			character_button.custom_minimum_size.y = 44.0 / scale
-			var labels: Dictionary = _char_labels[character_id]
-			(labels["title"] as Label).add_theme_font_size_override("font_size", roundi(18.0 / scale))
-			(labels["meta"] as Label).add_theme_font_size_override("font_size", roundi(14.0 / scale))
-		_name_label.add_theme_font_size_override("font_size", roundi(26.0 / scale))
-		_alias_label.add_theme_font_size_override("font_size", roundi(18.0 / scale))
-		_role_label.add_theme_font_size_override("font_size", roundi(16.0 / scale))
-		_note_label.add_theme_font_size_override("font_size", roundi(16.0 / scale))
-		_loadout_label.add_theme_font_size_override("font_size", roundi(14.0 / scale))
+			character_button.add_theme_font_size_override("font_size", maxi(16, roundi(17.0 / scale)))
+		_name_label.add_theme_font_size_override("font_size", maxi(22, roundi(24.0 / scale)))
+		_alias_label.add_theme_font_size_override("font_size", maxi(16, roundi(17.0 / scale)))
+		_role_label.add_theme_font_size_override("font_size", maxi(15, roundi(15.0 / scale)))
+		_note_label.add_theme_font_size_override("font_size", maxi(15, roundi(15.0 / scale)))
+		_loadout_label.add_theme_font_size_override("font_size", maxi(15, roundi(15.0 / scale)))
+		_map_description.add_theme_font_size_override("font_size", maxi(15, roundi(15.0 / scale)))
 		for button in _map_buttons.values():
-			(button as Button).custom_minimum_size = Vector2(0, 52.0 / scale)
+			(button as Button).custom_minimum_size = Vector2(0, UILayout.display_units(44.0, scale))
+			(button as Button).add_theme_font_size_override("font_size", maxi(15, roundi(15.0 / scale)))
+		_map_description.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_note_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_loadout_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		_map_description.custom_minimum_size.y = 0.0
 		_note_label.custom_minimum_size.y = 0.0
 		_loadout_label.custom_minimum_size.y = 0.0
-		_back_button.custom_minimum_size.x = 112.0 / scale
-		_begin_button.custom_minimum_size.x = 128.0 / scale
 	else:
 		_mobile_footer.visible = false
 		_footer_rule.visible = true

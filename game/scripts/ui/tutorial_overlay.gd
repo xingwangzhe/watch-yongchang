@@ -6,9 +6,10 @@ extends Control
 
 signal closed(skipped: bool)
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
+const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const PAGE_COUNT := 4
 
 const INK := Color("#081014")
@@ -34,6 +35,7 @@ var _footer: HBoxContainer
 var _tabs: Array[Button] = []
 var _panel: PanelContainer
 var _content_margin: MarginContainer
+var _content_scroll: ScrollContainer
 var _portrait := false
 var _ui_scale := 1.0
 
@@ -118,7 +120,7 @@ func _refresh(_code: String = "") -> void:
 	_page_label.text = Locale.t("tutorial.page", {"page": page_number, "pages": PAGE_COUNT})
 	_page_title.text = Locale.t("tutorial.page%d.title" % page_number)
 	_body.text = Locale.t("tutorial.page%d.body" % page_number)
-	_body.add_theme_font_size_override("font_size", 15 if page_number == 4 else 17)
+	_body.add_theme_font_size_override("font_size", 17)
 	_note.text = Locale.t("tutorial.page%d.note" % page_number)
 	if _portrait:
 		_body.text = Locale.t("tutorial.mobile.page%d.body" % page_number)
@@ -140,8 +142,6 @@ func _refresh(_code: String = "") -> void:
 
 
 func _apply_responsive_layout() -> void:
-	if not is_instance_valid(_panel):
-		return
 	var viewport_size := get_viewport_rect().size
 	var screen_size := Vector2(DisplayServer.window_get_size())
 	if OS.has_feature("web"):
@@ -150,36 +150,57 @@ func _apply_responsive_layout() -> void:
 			screen_size = Vector2(float(parsed[0]), float(parsed[1]))
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
 		screen_size = viewport_size
+	_apply_responsive_layout_for(viewport_size, screen_size, UILayout.safe_area_insets())
+
+
+func _apply_responsive_layout_for(viewport_size: Vector2, screen_size: Vector2, safe: Vector4) -> void:
+	if not is_instance_valid(_panel):
+		return
 	_ui_scale = UILayout.display_scale(viewport_size, screen_size)
 	_portrait = screen_size.y > screen_size.x
 	if _portrait:
-		var margin := UILayout.display_units(10.0, _ui_scale)
-		var top := UILayout.display_units(12.0, _ui_scale)
-		var panel_height := minf(viewport_size.y - top * 2.0, UILayout.display_units(420.0, _ui_scale))
-		top = (viewport_size.y - panel_height) * 0.5
-		UILayout.place(_panel, margin, top, viewport_size.x - margin * 2.0, panel_height)
+		var margin := UILayout.display_units(8.0, _ui_scale)
+		var safe_top := UILayout.display_units(safe.y + 9.0, _ui_scale)
+		var safe_bottom := UILayout.display_units(safe.w + 9.0, _ui_scale)
+		var safe_left := UILayout.display_units(safe.x, _ui_scale)
+		var safe_right := UILayout.display_units(safe.z, _ui_scale)
+		var available_height := maxf(1.0, viewport_size.y - safe_top - safe_bottom)
+		var panel_height := minf(available_height, UILayout.display_units(620.0, _ui_scale))
+		var top := safe_top + (available_height - panel_height) * 0.5
+		UILayout.place(_panel, margin + safe_left, top, viewport_size.x - margin * 2.0 - safe_left - safe_right, panel_height)
 		_hint.visible = false
+		_hint.add_theme_font_size_override("font_size", maxi(16, ceili(13.0 / _ui_scale)))
+		var tabs := _tabs[0].get_parent() as GridContainer
+		tabs.columns = 2
+		tabs.add_theme_constant_override("h_separation", UILayout.display_units(6.0, _ui_scale))
+		tabs.add_theme_constant_override("v_separation", UILayout.display_units(6.0, _ui_scale))
 		_footer.add_theme_constant_override("separation", UILayout.display_units(4.0, _ui_scale))
 		_skip_button.custom_minimum_size = Vector2(88.0 / _ui_scale, UILayout.display_units(48.0, _ui_scale))
 		_prev_button.custom_minimum_size = Vector2(68.0 / _ui_scale, UILayout.display_units(48.0, _ui_scale))
 		_next_button.custom_minimum_size = Vector2(108.0 / _ui_scale, UILayout.display_units(48.0, _ui_scale))
 		for button in [_skip_button, _prev_button, _next_button]:
-			button.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / _ui_scale)))
+			button.add_theme_font_size_override("font_size", maxi(18, roundi(16.0 / _ui_scale)))
 		for tab in _tabs:
-			tab.custom_minimum_size.y = UILayout.display_units(48.0, _ui_scale)
-			tab.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / _ui_scale)))
-		_body.add_theme_font_size_override("font_size", maxi(17, roundi(17.0 / _ui_scale)))
+			tab.custom_minimum_size.y = UILayout.display_units(42.0, _ui_scale)
+			tab.add_theme_font_size_override("font_size", maxi(16, roundi(15.0 / _ui_scale)))
+		_body.add_theme_font_size_override("font_size", maxi(21, roundi(18.0 / _ui_scale)))
 		_page_title.add_theme_font_size_override("font_size", maxi(22, roundi(22.0 / _ui_scale)))
 		_title_label.add_theme_font_size_override("font_size", maxi(23, roundi(23.0 / _ui_scale)))
-		_hint.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / _ui_scale)))
-		_content_margin.add_theme_constant_override("margin_left", roundi(16.0 / _ui_scale))
-		_content_margin.add_theme_constant_override("margin_right", roundi(16.0 / _ui_scale))
-		_content_margin.add_theme_constant_override("margin_top", roundi(12.0 / _ui_scale))
-		_content_margin.add_theme_constant_override("margin_bottom", roundi(10.0 / _ui_scale))
+		_hint.add_theme_font_size_override("font_size", maxi(16, ceili(13.0 / _ui_scale)))
+		_kicker_label.add_theme_font_size_override("font_size", maxi(16, roundi(14.0 / _ui_scale)))
+		_page_label.add_theme_font_size_override("font_size", maxi(16, ceili(13.0 / _ui_scale)))
+		_note.add_theme_font_size_override("font_size", maxi(16, roundi(14.0 / _ui_scale)))
+		_content_margin.add_theme_constant_override("margin_left", roundi(12.0 / _ui_scale))
+		_content_margin.add_theme_constant_override("margin_right", roundi(12.0 / _ui_scale))
+		_content_margin.add_theme_constant_override("margin_top", roundi(10.0 / _ui_scale))
+		_content_margin.add_theme_constant_override("margin_bottom", roundi(8.0 / _ui_scale))
 		var content := _content_margin.get_parent() as Control
-		content.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	else:
+		var tabs := _tabs[0].get_parent() as GridContainer
+		tabs.columns = PAGE_COUNT
 		_hint.visible = true
 		UILayout.place(_panel, 120.0, 55.0, 1040.0, 610.0, 0.5, 0.5)
 		_skip_button.custom_minimum_size = Vector2(146.0, 44.0)
@@ -234,11 +255,11 @@ func _build() -> void:
 	heading.add_child(_kicker_label)
 	_title_label = _label(Locale.t("tutorial.title"), 29, GOLD)
 	heading.add_child(_title_label)
-	_page_label = _label("", 14, Color(MUTED, 0.82))
+	_page_label = _label("", 12, Color(MUTED, 0.82))
 	_page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_page_label)
 
-	var tabs := HBoxContainer.new()
+	var tabs := GridContainer.new()
 	tabs.name = "TutorialTabs"
 	tabs.add_theme_constant_override("separation", 10)
 	column.add_child(tabs)
@@ -264,9 +285,19 @@ func _build() -> void:
 	content_margin.add_theme_constant_override("margin_top", 20)
 	content_margin.add_theme_constant_override("margin_bottom", 16)
 	content.add_child(content_margin)
+	_content_scroll = ScrollContainer.new()
+	_content_scroll.name = "TutorialBodyScroll"
+	_content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_content_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	TouchScroll.enable(_content_scroll)
+	content_margin.add_child(_content_scroll)
 	var content_column := VBoxContainer.new()
+	content_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	content_column.add_theme_constant_override("separation", 12)
-	content_margin.add_child(content_column)
+	_content_scroll.add_child(content_column)
 	_page_title = _label("", 28, PAPER)
 	content_column.add_child(_page_title)
 	_body = _label("", 17, Color(PAPER, 0.92))

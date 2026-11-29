@@ -5,11 +5,13 @@ const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
 const IconChips := preload("res://scripts/ui/icon_chip.gd")
 const WebExitBridge := preload("res://scripts/ui/web_exit.gd")
 const ABOUT_SCENE := preload("res://scenes/about.tscn")
+const DEBUG_COMPONENT_SCENE := preload("res://scenes/debug/component_state_lab.tscn")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const ICON_LANTERN := preload("res://assets/icons/game_icons/ui_lantern.svg")
 const ICON_WATCHTOWER := preload("res://assets/icons/game_icons/ui_watchtower.svg")
 const ICON_SCROLL := preload("res://assets/icons/game_icons/ui_scroll.svg")
+const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const ICON_FEAST := preload("res://assets/icons/game_icons/ui_feast.svg")
 const ICON_SHIELD := preload("res://assets/icons/game_icons/wpn_shield.svg")
 
@@ -79,6 +81,8 @@ var _settings_grow: Control
 
 
 func _ready() -> void:
+	if _open_scripted_debug_case():
+		return
 	InputSetup.ensure_defaults()
 	_build_theme()
 	_build_backdrop()
@@ -123,7 +127,7 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 		_portrait_layout = false
 		if is_instance_valid(_portrait_menu_scroll):
 			_portrait_menu_scroll.visible = false
-			var desktop_buttons: Array[Button] = [_start_button, _menu_codex_button, _tutorial_button, _settings_button, _about_button, _language_button, _quit_button]
+			var desktop_buttons := _menu_buttons()
 			for button in desktop_buttons:
 				if button.get_parent() == _portrait_menu_stack:
 					_portrait_menu_stack.remove_child(button)
@@ -147,7 +151,7 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 		$TitleRule.position = Vector2(181.0, 286.0)
 		$TitleRule.size = Vector2(402.0, 1.0)
 		UILayout.place($BrandMark, 506.0, 294.0, 160.0, 20.0)
-		var normal_buttons: Array[Button] = [_start_button, _menu_codex_button, _tutorial_button, _settings_button, _about_button, _language_button, _quit_button]
+		var normal_buttons := _menu_buttons()
 		for index in range(normal_buttons.size()):
 			var button := normal_buttons[index]
 			UILayout.place(button, 180.0, 300.0 + index * 46.0, 320.0, 44.0)
@@ -192,7 +196,7 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 	$TitleRule.size = Vector2(width, UILayout.display_units(1.0, scale))
 	$BrandMark.visible = false
 	$WatchPanel.visible = false
-	var buttons: Array[Button] = [_start_button, _menu_codex_button, _tutorial_button, _settings_button, _about_button, _language_button, _quit_button]
+	var buttons := _menu_buttons()
 	var scroll_top := top + UILayout.display_units(146.0, scale)
 	var footer_height := UILayout.display_units(8.0 + safe_insets.w, scale)
 	_portrait_menu_scroll.offset_left = UILayout.display_units(safe_insets.x, scale) + left
@@ -202,6 +206,7 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 	_portrait_menu_scroll.visible = true
 	_portrait_menu_scroll.scroll_vertical = 0
 	for button in buttons:
+		button.visible = true
 		if button.get_parent() != _portrait_menu_stack:
 			if button.get_parent() != null:
 				button.get_parent().remove_child(button)
@@ -253,6 +258,7 @@ func _build_portrait_menu_scroll() -> void:
 	_portrait_menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_portrait_menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_portrait_menu_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	TouchScroll.enable(_portrait_menu_scroll)
 	_portrait_menu_scroll.z_index = 1
 	_portrait_menu_scroll.visible = false
 	_portrait_menu_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -319,6 +325,7 @@ func _apply_controls_responsive_layout(
 		_controls_done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if scroll != null:
 			scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+			TouchScroll.enable(scroll)
 	else:
 		UILayout.place(panel, 300.0, 46.0, 680.0, 628.0, 0.5, 0.0)
 		panel.custom_minimum_size = Vector2(680.0, 628.0)
@@ -516,6 +523,29 @@ func _build_menu() -> void:
 	UILayout.place(_quit_button, 180.0, button_y + step * 6.0, 320.0, 44.0)
 	add_child(_quit_button)
 	_quit_button.pressed.connect(_on_quit_pressed)
+
+
+
+func _open_scripted_debug_case() -> bool:
+	if not OS.has_feature("web") or not OS.is_debug_build() or get_parent() != get_tree().root:
+		return false
+	var case_id := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('debug_case') || ''", true)).strip_edges()
+	if case_id.is_empty():
+		return false
+	call_deferred("_open_scripted_debug_case_deferred", case_id)
+	return true
+
+
+func _open_scripted_debug_case_deferred(case_id: String) -> void:
+	var lab := DEBUG_COMPONENT_SCENE.instantiate()
+	lab.set("initial_case", case_id)
+	get_tree().root.add_child(lab)
+	get_tree().current_scene = lab
+	queue_free()
+
+
+func _menu_buttons() -> Array[Button]:
+	return [_start_button, _menu_codex_button, _tutorial_button, _settings_button, _about_button, _language_button, _quit_button]
 
 
 func _build_watch_panel() -> void:
@@ -852,6 +882,7 @@ func _build_controls_overlay() -> void:
 	scroll.name = "ControlsScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	TouchScroll.enable(scroll)
 	column.add_child(scroll)
 
 	var rows := VBoxContainer.new()

@@ -1,6 +1,7 @@
 extends Control
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const COMPONENT_LAB := preload("res://scripts/dev/debug_component_lab.gd")
 const COMPONENT_SCENE := "res://scenes/debug/component_state_lab.tscn"
 const PAPER := Color("#efe1c2")
@@ -67,6 +68,7 @@ func _build_ui() -> void:
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	TouchScroll.enable(_scroll)
 	column.add_child(_scroll)
 
 	var groups := VBoxContainer.new()
@@ -186,7 +188,7 @@ func _apply_responsive_layout_for(viewport_size: Vector2, size: Vector2, safe: V
 		grid.columns = 1 if size.x < 760.0 else 2
 		grid.add_theme_constant_override("h_separation", roundi(UILayout.display_units(8.0, scale)))
 		grid.add_theme_constant_override("v_separation", roundi(UILayout.display_units(8.0, scale)))
-	var groups := _scroll.get_child(0) as VBoxContainer
+	var groups := _scroll.find_child("DebugScenarioGroups", true, false) as VBoxContainer
 	groups.add_theme_constant_override("separation", roundi(UILayout.display_units(14.0, scale)))
 	for section in groups.get_children():
 		if section is VBoxContainer:

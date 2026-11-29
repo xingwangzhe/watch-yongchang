@@ -2,7 +2,8 @@ extends Control
 
 const BackdropScript := preload("res://scripts/ui/menu_backdrop.gd")
 const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const ABOUT_BACKDROP := preload("res://assets/ui/menu_backdrop.webp")
 const CREDITS_PATH := "res://data/credits.json"
 const ABOUT_BGM_PATH := "res://assets/audio/bgm_about.ogg"
@@ -308,7 +309,7 @@ func _estimate_spec_height(spec: Dictionary) -> float:
 			var font_size := maxi(12, int(spec.get("font_size", 18)))
 			var text := str(spec.get("text", ""))
 			if _mobile_portrait:
-				font_size = maxi(font_size, 16)
+				font_size = maxi(font_size, 18)
 				var css_width := maxf(120.0, get_viewport_rect().size.x * _display_scale - 40.0)
 				var chars_per_line_mobile := maxi(6, int(css_width / float(font_size)))
 				var line_count_mobile := maxi(1, int(ceil(float(text.length()) / float(chars_per_line_mobile))))
@@ -317,7 +318,7 @@ func _estimate_spec_height(spec: Dictionary) -> float:
 			var line_count := maxi(1, int(ceil(float(text.length()) / float(chars_per_line))))
 			return float(line_count * int(ceil(float(font_size) * 1.45))) + 4.0
 		"link":
-			var link_size := maxi(int(spec.get("font_size", 14)), 16) if _mobile_portrait else int(spec.get("font_size", 14))
+			var link_size := maxi(int(spec.get("font_size", 14)), 18) if _mobile_portrait else int(spec.get("font_size", 14))
 			return UILayout.display_units(float(link_size + 12), _display_scale) if _mobile_portrait else float(maxi(24, link_size)) + 8.0
 		"rule":
 			return 1.0
@@ -423,6 +424,10 @@ func _build_roll_shell() -> void:
 	_scroll.name = "CreditsScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	TouchScroll.enable(_scroll)
+	var touch_bridge := _scroll.find_child("TouchDragBridge", false, false)
+	if touch_bridge != null:
+		touch_bridge.connect("user_dragged", _take_over_scroll)
 	_scroll.focus_mode = Control.FOCUS_ALL
 	_scroll.gui_input.connect(_on_scroll_gui_input)
 	add_child(_scroll)
@@ -465,6 +470,7 @@ func _apply_responsive_layout() -> void:
 		screen_size = viewport_size
 	var scale := UILayout.display_scale(viewport_size, screen_size)
 	var portrait := screen_size.y > screen_size.x
+	var safe := UILayout.safe_area_insets()
 	_mobile_portrait = portrait
 	_display_scale = scale
 	var header := get_node_or_null("AboutHeader") as Label
@@ -473,17 +479,21 @@ func _apply_responsive_layout() -> void:
 	var footer_row := footer.get_parent() as HBoxContainer if is_instance_valid(footer) else null
 	var hint := get_node_or_null("AboutHint") as Label
 	if is_instance_valid(header):
-		UILayout.place(header, UILayout.display_units(18.0, scale), UILayout.display_units(10.0, scale), viewport_size.x - UILayout.display_units(36.0, scale), UILayout.display_units(34.0, scale))
+		UILayout.place(header, UILayout.display_units(18.0 + safe.x, scale), UILayout.display_units(10.0 + safe.y, scale), viewport_size.x - UILayout.display_units(36.0 + safe.x + safe.z, scale), UILayout.display_units(34.0, scale))
 		header.add_theme_font_size_override("font_size", maxi(19, roundi((22.0 if portrait else 20.0) / scale)))
+	var status := get_node_or_null("ScrollStatus") as Label
+	if is_instance_valid(status):
+		status.add_theme_font_size_override("font_size", maxi(16, roundi(12.0 / scale)) if portrait else 13)
 	if is_instance_valid(brand):
 		brand.visible = not portrait
 	if is_instance_valid(hint):
 		hint.visible = not portrait
 	if is_instance_valid(footer_row):
 		var footer_h := UILayout.display_units(62.0 if portrait else 40.0, scale)
-		UILayout.place(footer_row, UILayout.display_units(8.0, scale), -footer_h - UILayout.display_units(6.0, scale), viewport_size.x - UILayout.display_units(16.0, scale), footer_h, 0.0, 1.0)
-	_scroll.offset_top = UILayout.display_units(52.0 if portrait else 48.0, scale)
-	_scroll.offset_bottom = -UILayout.display_units(76.0 if portrait else 56.0, scale)
+		var footer_side := UILayout.display_units(8.0, scale)
+		UILayout.place(footer_row, footer_side + UILayout.display_units(safe.x, scale), -footer_h - UILayout.display_units(6.0 + safe.w, scale), viewport_size.x - footer_side * 2.0 - UILayout.display_units(safe.x + safe.z, scale), footer_h, 0.0, 1.0)
+	_scroll.offset_top = UILayout.display_units((52.0 if portrait else 48.0) + safe.y, scale)
+	_scroll.offset_bottom = -UILayout.display_units((76.0 if portrait else 56.0) + safe.w, scale)
 	_page_margin.add_theme_constant_override("margin_left", int(UILayout.display_units(20.0 if portrait else 72.0, scale)))
 	_page_margin.add_theme_constant_override("margin_right", int(UILayout.display_units(20.0 if portrait else 72.0, scale)))
 	_page_margin.add_theme_constant_override("margin_top", int(UILayout.display_units(28.0, scale)))
@@ -741,15 +751,15 @@ func _credit_links_bbcode(entry: Dictionary) -> String:
 	var source_url := str(entry.get("url", ""))
 	var license_url := str(entry.get("license_url", ""))
 	if not source_url.is_empty():
-		links.append(_bb_url("来源 / Source", source_url, 12, GOLD))
+		links.append(_bb_url("来源 / Source", source_url, 14, GOLD))
 	if not license_url.is_empty():
-		links.append(_bb_url("许可 / License", license_url, 12, GOLD))
+		links.append(_bb_url("许可 / License", license_url, 14, GOLD))
 	var alternate_license_url := str(entry.get("license_alt_url", ""))
 	if not alternate_license_url.is_empty() and alternate_license_url != license_url:
-		links.append(_bb_url("备选许可 / Alternate License", alternate_license_url, 12, GOLD))
+		links.append(_bb_url("备选许可 / Alternate License", alternate_license_url, 14, GOLD))
 	var art_license_url := str(entry.get("art_license_url", ""))
 	if not art_license_url.is_empty():
-		links.append(_bb_url("素材许可 / Asset License", art_license_url, 12, GOLD))
+		links.append(_bb_url("素材许可 / Asset License", art_license_url, 14, GOLD))
 	return " · ".join(links)
 
 
@@ -763,7 +773,7 @@ func _bb_url(text: String, url: String, font_size: int, color: Color) -> String:
 func _bb_color(text: String, font_size: int, color: Color) -> String:
 	var resolved_size := font_size
 	if _mobile_portrait:
-		resolved_size = roundi(float(maxi(font_size, 16)) / maxf(0.05, _display_scale))
+		resolved_size = roundi(float(maxi(font_size, 18)) / maxf(0.05, _display_scale))
 	return "[font_size=%d][color=#%s]%s[/color][/font_size]" % [
 		resolved_size,
 		color.to_html(false),
@@ -852,7 +862,7 @@ func _build_chrome() -> void:
 	_status.name = "ScrollStatus"
 	_status.text = Locale.t("about.auto")
 	_status.add_theme_font_override("font", UI_FONT)
-	_status.add_theme_font_size_override("font_size", 13)
+	_status.add_theme_font_size_override("font_size", 14)
 	_status.add_theme_color_override("font_color", Color(GOLD, 0.80))
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	footer.add_child(_status)
@@ -1050,15 +1060,15 @@ func _add_credit_links(entry: Dictionary) -> void:
 	var source_url := str(entry.get("url", ""))
 	var license_url := str(entry.get("license_url", ""))
 	if not source_url.is_empty():
-		_add_link("来源 / Source", source_url, 12)
+		_add_link("来源 / Source", source_url, 14)
 	if not license_url.is_empty():
-		_add_link("许可 / License", license_url, 12)
+		_add_link("许可 / License", license_url, 14)
 	var alternate_license_url := str(entry.get("license_alt_url", ""))
 	if not alternate_license_url.is_empty() and alternate_license_url != license_url:
-		_add_link("备选许可 / Alternate License", alternate_license_url, 12)
+		_add_link("备选许可 / Alternate License", alternate_license_url, 14)
 	var art_license_url := str(entry.get("art_license_url", ""))
 	if not art_license_url.is_empty():
-		_add_link("素材许可 / Asset License", art_license_url, 12)
+		_add_link("素材许可 / Asset License", art_license_url, 14)
 
 
 func _add_rule() -> void:
@@ -1111,7 +1121,7 @@ func _create_spec_node(spec: Dictionary) -> Control:
 				rich_link.mouse_filter = Control.MOUSE_FILTER_PASS
 				rich_link.add_theme_font_override("normal_font", UI_FONT)
 				rich_link.set_meta("about_font_key", "normal_font_size")
-				rich_link.set_meta("about_base_font_size", maxi(int(spec.get("font_size", 14)), 16))
+				rich_link.set_meta("about_base_font_size", maxi(int(spec.get("font_size", 14)), 18))
 				rich_link.tooltip_text = str(spec.get("url", ""))
 				rich_link.text = _bb_center(_bb_url(str(spec.get("text", "")), str(spec.get("url", "")), int(spec.get("font_size", 14)), GOLD))
 				rich_link.meta_clicked.connect(_open_url)
@@ -1176,7 +1186,7 @@ func _apply_spec_text_size(node: Node) -> void:
 	if base_size <= 0 or not node is Control:
 		return
 	var font_key := str(node.get_meta("about_font_key", "font_size"))
-	var css_size := maxi(base_size, 16) if _mobile_portrait else base_size
+	var css_size := maxi(base_size, 18) if _mobile_portrait else base_size
 	var logical_size := roundi(float(css_size) / maxf(0.05, _display_scale)) if _mobile_portrait else css_size
 	(node as Control).add_theme_font_size_override(font_key, logical_size)
 	if node is RichTextLabel:

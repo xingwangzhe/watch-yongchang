@@ -5,7 +5,8 @@ signal buy_requested(index: int)
 signal reroll_requested
 signal closed
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
@@ -33,6 +34,11 @@ var _footer: VBoxContainer
 var _action_row: HBoxContainer
 var _portrait_layout := false
 var _safe_insets_screen := Vector4.ZERO
+var _portrait_page := 0
+var _portrait_page_size := 4
+var _page_label: Label
+var _previous_page: Button
+var _next_page: Button
 
 
 func _ready() -> void:
@@ -72,6 +78,7 @@ func refresh(
 	mercenary_info: Dictionary
 ) -> void:
 	_offers = offers
+	_portrait_page = mini(_portrait_page, maxi(0, ceili(float(offers.size()) / float(maxi(1, _portrait_page_size))) - 1))
 	_title.text = Locale.t("shop.title")
 	_subtitle.text = Locale.t("shop.subtitle")
 	_coin_label.text = Locale.t("shop.coin", {"coin": coin})
@@ -91,6 +98,7 @@ func refresh(
 			continue
 		card.visible = true
 		_apply_offer(card, offers[i], i, coin)
+	_apply_responsive_layout()
 
 
 func show_message(message: String, error: bool = false) -> void:
@@ -193,6 +201,7 @@ func _build() -> void:
 	_scroll.name = "OfferScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	TouchScroll.enable(_scroll)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_column.add_child(_scroll)
@@ -242,6 +251,21 @@ func _build() -> void:
 	_footer.add_child(_hint)
 	_action_row = HBoxContainer.new()
 	_action_row.add_theme_constant_override("separation", 12)
+	var page_row := HBoxContainer.new()
+	page_row.name = "ShopPageControls"
+	page_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_page_label = _label("", 13, Color(PAPER, 0.78))
+	_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_previous_page = _button("‹", false)
+	_previous_page.name = "ShopPreviousPage"
+	_previous_page.pressed.connect(_change_page.bind(-1))
+	_next_page = _button("›", false)
+	_next_page.name = "ShopNextPage"
+	_next_page.pressed.connect(_change_page.bind(1))
+	page_row.add_child(_previous_page)
+	page_row.add_child(_page_label)
+	page_row.add_child(_next_page)
+	_footer.add_child(page_row)
 	_footer.add_child(_action_row)
 	_reroll_button = _button(Locale.t("shop.reroll", {"cost": 0}), false)
 	_reroll_button.pressed.connect(func() -> void: reroll_requested.emit())
@@ -297,18 +321,30 @@ func _apply_responsive_layout_for(
 		_coin_label.add_theme_font_size_override("font_size", maxi(18, roundi(20.0 / scale)))
 		_merc_label.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / scale)))
 		_grid.columns = 1
-		_grid.add_theme_constant_override("h_separation", 0)
-		_grid.add_theme_constant_override("v_separation", int(UILayout.display_units(7.0, scale)))
+		_grid.add_theme_constant_override("h_separation", int(UILayout.display_units(8.0, scale)))
+		_grid.add_theme_constant_override("v_separation", int(UILayout.display_units(8.0, scale)))
 		_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		var card_width := maxf(
-			0.0,
-			viewport_size.x - inset_left - inset_right - 56.0 - UILayout.display_units(12.0, scale)
-		)
-		var card_height := UILayout.display_units(188.0, scale)
+		var content_width := maxf(1.0, viewport_size.x - inset_left - inset_right - 16.0 - UILayout.display_units(12.0, scale))
+		var card_width := content_width
+		var compact := screen_size.y - safe_insets_screen.y - safe_insets_screen.w <= 700.0
+		_portrait_page_size = 3 if compact else 4
+		var card_height := UILayout.display_units(170.0 if compact else 190.0, scale)
 		for i in range(_cards.size()):
 			var card := _cards[i]
+			card.visible = i >= _portrait_page * _portrait_page_size and i < mini(_offers.size(), (_portrait_page + 1) * _portrait_page_size)
 			card.custom_minimum_size = Vector2(card_width, card_height)
 			_layout_mobile_card(card, card_width, card_height, scale)
+		_page_label.visible = _offers.size() > _portrait_page_size
+		_previous_page.visible = _page_label.visible
+		_next_page.visible = _page_label.visible
+		_page_label.text = "%d / %d" % [_portrait_page + 1, maxi(1, ceili(float(_offers.size()) / _portrait_page_size))]
+		_previous_page.disabled = _portrait_page <= 0
+		_next_page.disabled = (_portrait_page + 1) * _portrait_page_size >= _offers.size()
+		for page_button in [_previous_page, _next_page]:
+			page_button.custom_minimum_size = Vector2(UILayout.display_units(44.0, scale), UILayout.display_units(40.0, scale))
+			page_button.add_theme_font_size_override("font_size", maxi(20, roundi(20.0 / scale)))
+		_page_label.add_theme_font_size_override("font_size", maxi(14, roundi(13.0 / scale)))
+		_scroll.scroll_vertical = 0
 		_hint.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / scale)))
 		_hint.custom_minimum_size.y = UILayout.display_units(48.0, scale)
 		_action_row.add_theme_constant_override("separation", int(UILayout.display_units(8.0, scale)))
@@ -352,6 +388,9 @@ func _apply_responsive_layout_for(
 		_merc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_footer.add_theme_constant_override("separation", 0)
 		_action_row.add_theme_constant_override("separation", 12)
+		_page_label.visible = false
+		_previous_page.visible = false
+		_next_page.visible = false
 		_reroll_button.custom_minimum_size = Vector2(168, 42)
 		_continue_button.custom_minimum_size = Vector2(168, 42)
 		_reroll_button.size_flags_horizontal = Control.SIZE_FILL
@@ -359,6 +398,12 @@ func _apply_responsive_layout_for(
 		_reroll_button.add_theme_font_size_override("font_size", 15)
 		_continue_button.add_theme_font_size_override("font_size", 15)
 		_apply_desktop_text_outline()
+
+
+func _change_page(direction: int) -> void:
+	var page_count := maxi(1, ceili(float(_offers.size()) / float(maxi(1, _portrait_page_size))))
+	_portrait_page = clampi(_portrait_page + direction, 0, page_count - 1)
+	_apply_responsive_layout()
 
 
 func _display_size() -> Vector2:
@@ -408,11 +453,11 @@ func _read_safe_area_insets() -> Vector4:
 
 
 func _layout_mobile_card(card: Button, width: float, height: float, scale: float) -> void:
-	var inset := UILayout.display_units(10.0, scale)
+	var inset := UILayout.display_units(7.0, scale)
 	var right := width - inset
 	var top := UILayout.display_units(7.0, scale)
-	var icon_size := UILayout.display_units(42.0, scale)
-	var font := maxi(14, roundi(12.0 / scale))
+	var icon_size := UILayout.display_units(28.0, scale)
+	var font := maxi(12, roundi(10.0 / scale))
 	var accent := card.find_child("CardAccent", true, false) as Control
 	accent.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	accent.offset_bottom = UILayout.display_units(3.0, scale)
@@ -426,25 +471,25 @@ func _layout_mobile_card(card: Button, width: float, height: float, scale: float
 	var meta := card.find_child("CardMeta", true, false) as Label
 	var price := card.find_child("CardPrice", true, false) as Label
 	if is_instance_valid(number_label):
-		UILayout.place_in(number_label, inset, top, UILayout.display_units(22.0, scale), UILayout.display_units(18.0, scale), width, height)
+		number_label.visible = false
 		_set_label_size(number_label, font)
-	UILayout.place_in(kind, right - UILayout.display_units(120.0, scale), top, UILayout.display_units(120.0, scale), UILayout.display_units(18.0, scale), width, height, 1.0, 0.0)
+	UILayout.place_in(kind, right - UILayout.display_units(52.0, scale), top, UILayout.display_units(52.0, scale), UILayout.display_units(16.0, scale), width, height, 1.0, 0.0)
 	_set_label_size(kind, font)
-	UILayout.place_in(icon_plate, inset, UILayout.display_units(29.0, scale), icon_size, icon_size, width, height)
+	UILayout.place_in(icon_plate, inset, UILayout.display_units(23.0, scale), icon_size, icon_size, width, height)
 	var icon := icon_plate.find_child("CardIcon", true, false) as TextureRect
-	icon.custom_minimum_size = Vector2.ONE * UILayout.display_units(30.0, scale)
-	UILayout.place_in(title, inset + icon_size + UILayout.display_units(8.0, scale), UILayout.display_units(30.0, scale), width - icon_size - inset * 2.0 - UILayout.display_units(8.0, scale), UILayout.display_units(44.0, scale), width, height)
-	_set_label_size(title, maxi(18, roundi(20.0 / scale)))
-	UILayout.place_in(description, inset, UILayout.display_units(77.0, scale), right - inset, UILayout.display_units(38.0, scale), width, height)
+	icon.custom_minimum_size = Vector2.ONE * UILayout.display_units(22.0, scale)
+	UILayout.place_in(title, inset + icon_size + UILayout.display_units(5.0, scale), UILayout.display_units(21.0, scale), width - icon_size - inset * 2.0 - UILayout.display_units(5.0, scale), UILayout.display_units(34.0, scale), width, height)
+	_set_label_size(title, maxi(15, roundi(16.0 / scale)))
+	UILayout.place_in(description, inset, UILayout.display_units(58.0, scale), right - inset, UILayout.display_units(40.0, scale), width, height)
 	description.max_lines_visible = 2
-	_set_label_size(description, maxi(15, roundi(14.0 / scale)))
-	UILayout.place_in(effect, inset, UILayout.display_units(117.0, scale), right - inset, UILayout.display_units(26.0, scale), width, height)
+	_set_label_size(description, maxi(15, roundi(15.0 / scale)))
+	UILayout.place_in(effect, inset, UILayout.display_units(102.0, scale), right - inset, UILayout.display_units(25.0, scale), width, height)
 	effect.max_lines_visible = 1
-	_set_label_size(effect, maxi(15, roundi(14.0 / scale)))
-	UILayout.place_in(price, inset, height - UILayout.display_units(27.0, scale), UILayout.display_units(120.0, scale), UILayout.display_units(20.0, scale), width, height)
-	_set_label_size(price, maxi(16, roundi(16.0 / scale)))
-	UILayout.place_in(meta, right - UILayout.display_units(126.0, scale), height - UILayout.display_units(26.0, scale), UILayout.display_units(126.0, scale), UILayout.display_units(19.0, scale), width, height, 1.0, 0.0)
-	_set_label_size(meta, font)
+	_set_label_size(effect, maxi(15, roundi(15.0 / scale)))
+	UILayout.place_in(price, inset, height - UILayout.display_units(23.0, scale), UILayout.display_units(70.0, scale), UILayout.display_units(17.0, scale), width, height)
+	_set_label_size(price, maxi(13, roundi(12.0 / scale)))
+	UILayout.place_in(meta, right - UILayout.display_units(62.0, scale), height - UILayout.display_units(22.0, scale), UILayout.display_units(62.0, scale), UILayout.display_units(16.0, scale), width, height, 1.0, 0.0)
+	_set_label_size(meta, maxi(13, roundi(13.0 / scale)))
 	card.add_theme_font_size_override("font_size", maxi(16, roundi(16.0 / scale)))
 	card.focus_mode = Control.FOCUS_ALL
 

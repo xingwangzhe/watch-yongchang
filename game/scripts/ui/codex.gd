@@ -2,7 +2,8 @@ extends Control
 
 signal closed
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
 const GOLD := Color("#e1b35a")
@@ -315,7 +316,8 @@ func _apply_control_metrics(root: Control, factor: float) -> void:
 				var base_font := float(base_fonts["font_size"])
 				var target_font := base_font * factor
 				if factor > 1.0:
-					target_font = maxf(target_font, UILayout.display_units(14.0, 1.0 / factor))
+					var minimum_css := 12.5 if control.name == "DetailSource" else 14.5
+					target_font = maxf(target_font, UILayout.display_units(minimum_css, 1.0 / factor))
 				control.add_theme_font_size_override("font_size", roundi(target_font))
 			if control is Label:
 				var label := control as Label
@@ -547,7 +549,7 @@ func _build_header() -> void:
 	back.offset_bottom = 70.0
 	back.pressed.connect(_return_to_menu)
 	_content.add_child(back)
-	var hint := _label(Locale.t("codex.hint"), 11, Color(MUTED, 0.64))
+	var hint := _label(Locale.t("codex.hint"), 12, Color(MUTED, 0.64))
 	hint.name = "CodexHint"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.anchor_left = 1.0
@@ -652,6 +654,7 @@ func _build_scroll_shell() -> void:
 	_scroll.name = "CodexScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	TouchScroll.enable(_scroll)
 	_scroll.focus_mode = Control.FOCUS_ALL
 	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_scroll.offset_left = 42.0
@@ -2193,14 +2196,14 @@ func _badge(text: String, accent: Color) -> PanelContainer:
 		"panel",
 		_flat_box(Color(accent, 0.10), Color(accent, 0.36), 3, 5)
 	)
-	var label := _label(text, 10, Color(accent, 0.96))
+	var label := _label(text, 12, Color(accent, 0.96))
 	label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	panel.add_child(label)
 	return panel
 
 
 func _source_line(text: String) -> Label:
-	var source := _label(text, 9, Color(MUTED, 0.66))
+	var source := _label(text, 12, Color(MUTED, 0.66))
 	source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	source.tooltip_text = text
 	return source
@@ -2383,6 +2386,7 @@ func _build_detail_overlay() -> void:
 	_detail_scroll.name = "DetailScroll"
 	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_detail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	TouchScroll.enable(_detail_scroll)
 	_detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_detail_body.add_child(_detail_scroll)
@@ -2399,11 +2403,11 @@ func _build_detail_overlay() -> void:
 	_detail_sections.add_theme_constant_override("separation", 13)
 	detail_margin.add_child(_detail_sections)
 
-	_detail_source = _label("", 10, Color(MUTED, 0.66))
+	_detail_source = _label("", 12, Color(MUTED, 0.66))
 	_detail_source.name = "DetailSource"
 	_detail_source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_outer.add_child(_detail_source)
-	_detail_hint = _label("", 10, Color(MUTED, 0.54))
+	_detail_hint = _label("", 12, Color(MUTED, 0.54))
 	_detail_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_detail_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_outer.add_child(_detail_hint)

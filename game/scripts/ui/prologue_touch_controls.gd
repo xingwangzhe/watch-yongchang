@@ -4,7 +4,7 @@ extends Control
 
 signal interact_pressed
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const GOLD := Color("#e1b35a")
 const PAPER := Color("#efe1c2")
 const JOYSTICK_RADIUS := 68.0

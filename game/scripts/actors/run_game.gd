@@ -18,7 +18,7 @@ const AUTO_ATTACK_QUERY_PADDING := 160.0
 const AUTO_ATTACK_HIT_PADDING := 2.0
 const AUTO_ATTACK_PROJECTILE_PADDING := 18.0
 const AUTO_ATTACK_MAX_LEAD := 56.0
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const ICON_KATANA := "res://assets/icons/game_icons/wpn_saber.svg"
 const ICON_BOW := "res://assets/icons/game_icons/card_pocket_bow.svg"
@@ -56,6 +56,7 @@ const TOWER_SLOTS := [
 var battlefield: Battlefield
 var camera: Camera2D
 var _camera_base_zoom := Vector2.ONE
+var _camera_screen_size_cache := Vector2.ZERO
 var hud: RunHUD
 var touch_controls: TouchControls
 var narrative: NarrativePlayer
@@ -67,6 +68,7 @@ var overlay_layer: CanvasLayer
 var pause_overlay: Control
 var _pause_panel: PanelContainer
 var result_overlay: Control
+var _result_panel: PanelContainer
 var codex_overlay: Control
 var result_title: Label
 var result_body: Label
@@ -194,6 +196,8 @@ func _ready() -> void:
 	_load_data()
 	_build_world()
 	_build_ui()
+	if debug_preview_only and debug_panel != null:
+		debug_panel.visible = false
 	_setup_player()
 	if debug_preview_only:
 		_paused = true
@@ -458,7 +462,8 @@ func _build_world() -> void:
 	camera.name = "RunCamera"
 	camera.position_smoothing_enabled = false
 	var viewport_size := get_viewport_rect().size
-	_camera_base_zoom = Vector2.ONE * portrait_camera_zoom(viewport_size)
+	_camera_screen_size_cache = _camera_screen_size(viewport_size)
+	_camera_base_zoom = Vector2.ONE * portrait_camera_zoom(viewport_size, _camera_screen_size_cache)
 	camera.zoom = _camera_base_zoom
 	camera.limit_left = 0
 	camera.limit_top = 0
@@ -466,6 +471,8 @@ func _build_world() -> void:
 	camera.limit_bottom = int(battlefield.map_layout.world_size.y)
 	add_child(camera)
 	camera.make_current()
+	get_viewport().size_changed.connect(_update_camera_for_viewport)
+	get_viewport().size_changed.connect(_layout_result_overlay)
 	# 反馈系统的 Trauma 震动写入 camera.offset（不干扰平滑跟随与画布坐标）
 	FeedbackManager.bind_camera(camera)
 
@@ -2627,7 +2634,10 @@ func _update_camera(delta: float) -> void:
 	if not is_instance_valid(camera):
 		return
 	var viewport_size := get_viewport_rect().size
-	var target_zoom := portrait_camera_zoom(viewport_size) if viewport_size.y > viewport_size.x else 1.0
+	if _camera_screen_size_cache.x <= 0.0 or _camera_screen_size_cache.y <= 0.0:
+		_camera_screen_size_cache = _camera_screen_size(viewport_size)
+	var screen_size := _camera_screen_size_cache
+	var target_zoom := portrait_camera_zoom(viewport_size, screen_size) if screen_size.y > screen_size.x else 1.0
 	var next_base_zoom := Vector2.ONE * target_zoom
 	if not _camera_base_zoom.is_equal_approx(next_base_zoom):
 		_camera_base_zoom = next_base_zoom
@@ -2637,16 +2647,81 @@ func _update_camera(delta: float) -> void:
 		FeedbackManager.bind_camera(camera)
 	var target := player["pos"] as Vector2
 	var blend := 1.0 - exp(-12.0 * delta)
-	camera.position = camera.position.lerp(target, clampf(blend, 0.0, 1.0))
+	var desired := camera.position.lerp(target, clampf(blend, 0.0, 1.0))
+	var world_size: Vector2 = battlefield.map_layout.world_size
+	var camera_view_size := _camera_world_view_size(viewport_size, camera.zoom)
+	camera.position = _clamp_camera_center(desired, camera_view_size, Vector2.ONE, world_size)
 	if camera.position.distance_squared_to(target) > 320.0 * 320.0:
-		camera.position = target
+		camera.position = _clamp_camera_center(target, camera_view_size, Vector2.ONE, world_size)
 
 
-static func portrait_camera_zoom(viewport_size: Vector2) -> float:
-	if viewport_size.y <= viewport_size.x:
+func _camera_screen_size(fallback: Vector2) -> Vector2:
+	var screen_size := Vector2(DisplayServer.window_get_size())
+	if OS.has_feature("web"):
+		var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval(
+			"JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true
+		)))
+		if parsed is Array and (parsed as Array).size() >= 2:
+			var browser_size := Vector2(float(parsed[0]), float(parsed[1]))
+			if browser_size.x > 0.0 and browser_size.y > 0.0:
+				return browser_size
+	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
+		return fallback
+	return screen_size
+
+
+func _update_camera_for_viewport() -> void:
+	if is_instance_valid(camera):
+		_camera_screen_size_cache = _camera_screen_size(get_viewport_rect().size)
+		_update_camera(0.0)
+		_layout_result_overlay()
+		_layout_pause_overlay()
+
+
+static func _clamp_camera_center(
+	center: Vector2,
+	viewport_size: Vector2,
+	zoom: Vector2,
+	world_size: Vector2
+) -> Vector2:
+	var half_view := Vector2(
+		viewport_size.x / maxf(0.001, zoom.x),
+		viewport_size.y / maxf(0.001, zoom.y)
+	) * 0.5
+	return Vector2(
+		_clamp_camera_axis(center.x, half_view.x, world_size.x),
+		_clamp_camera_axis(center.y, half_view.y, world_size.y)
+	)
+
+
+static func _camera_world_view_size(viewport_size: Vector2, zoom: Vector2) -> Vector2:
+	return viewport_size / Vector2(maxf(0.001, zoom.x), maxf(0.001, zoom.y))
+
+
+static func _clamp_camera_axis(center: float, half_view: float, world_extent: float) -> float:
+	if world_extent <= half_view * 2.0:
+		return world_extent * 0.5
+	return clampf(center, half_view, world_extent - half_view)
+
+
+static func portrait_camera_zoom(viewport_size: Vector2, screen_size: Vector2) -> float:
+	if screen_size.y <= screen_size.x or viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return 1.0
-	# Portrait mobile framing uses a fixed closer view; HUD scale stays independent.
-	return PORTRAIT_CAMERA_ZOOM
+	# Keep the battlefield between the three HUD bands and bottom touch controls.
+	# HUD bands are 38 CSS px each; touch targets scale with viewport CSS width.
+	var css_per_viewport_y := screen_size.y / viewport_size.y
+	var css_width := screen_size.x
+	var css_height := viewport_size.y * css_per_viewport_y
+	var reserved_css_height := 3.0 * 38.0 + maxf(132.0, minf(180.0, css_width * 0.40))
+	var visible_css_height := maxf(1.0, css_height - reserved_css_height)
+	var reference_visible_height := 844.0 - (3.0 * 38.0 + 156.0)
+	var reference_viewport_height := 1280.0 * 844.0 / 390.0
+	var reference_css_per_viewport_y := 844.0 / reference_viewport_height
+	var reference_visible_viewport_height := reference_visible_height / reference_css_per_viewport_y
+	var visible_viewport_height := visible_css_height / maxf(0.0001, css_per_viewport_y)
+	# Camera zoom multiplies pixels per world unit; preserve the same world-space
+	# view fraction after converting browser CSS pixels into Godot viewport units.
+	return PORTRAIT_CAMERA_ZOOM * visible_viewport_height / maxf(1.0, reference_visible_viewport_height)
 
 
 func debug_prepare_capture(mode: String, page: int = 0) -> Dictionary:
@@ -2990,9 +3065,14 @@ func _layout_pause_overlay() -> void:
 				button.add_theme_font_size_override("font_size", 16)
 		return
 	var scale := UILayout.display_scale(viewport_size, screen_size)
-	var width := UILayout.display_units(minf(screen_size.x - 28.0, 420.0), scale)
-	var height := UILayout.display_units(minf(screen_size.y - 32.0, 420.0), scale)
-	UILayout.place(_pause_panel, (viewport_size.x - width) * 0.5, (viewport_size.y - height) * 0.5, width, height)
+	var safe := UILayout.safe_area_insets()
+	var left := UILayout.display_units(14.0 + safe.x, scale)
+	var right := UILayout.display_units(14.0 + safe.z, scale)
+	var top := UILayout.display_units(16.0 + safe.y, scale)
+	var bottom := UILayout.display_units(16.0 + safe.w, scale)
+	var width := minf(viewport_size.x - left - right, UILayout.display_units(420.0, scale))
+	var height := minf(viewport_size.y - top - bottom, UILayout.display_units(420.0, scale))
+	UILayout.place(_pause_panel, left + (viewport_size.x - left - right - width) * 0.5, top + (viewport_size.y - top - bottom - height) * 0.5, width, height)
 	var column := _pause_panel.get_node_or_null("PauseColumn") as VBoxContainer
 	if column != null:
 		column.add_theme_constant_override("separation", roundi(8.0 / scale))
@@ -3026,13 +3106,14 @@ func _build_result_overlay() -> void:
 	dim.color = Color(0.006, 0.010, 0.012, 0.89)
 	result_overlay.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel := PanelContainer.new()
-	UILayout.place(panel, 344, 100, 592, 520, 0.5, 0.5)
-	panel.add_theme_stylebox_override("panel", _panel_texture_box())
-	result_overlay.add_child(panel)
+	_result_panel = PanelContainer.new()
+	_result_panel.name = "ResultPanel"
+	UILayout.place(_result_panel, 344, 100, 592, 520, 0.5, 0.5)
+	_result_panel.add_theme_stylebox_override("panel", _panel_texture_box())
+	result_overlay.add_child(_result_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 15)
-	panel.add_child(column)
+	_result_panel.add_child(column)
 	result_title = _label("", 48, GOLD)
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(result_title)
@@ -3055,6 +3136,7 @@ func _build_result_overlay() -> void:
 	result_unlocks.custom_minimum_size = Vector2(0, 48)
 	column.add_child(result_unlocks)
 	var action_row := HBoxContainer.new()
+	action_row.name = "ResultActionRow"
 	action_row.add_theme_constant_override("separation", 10)
 	column.add_child(action_row)
 	var codex := _small_button(Locale.t("codex.open"), false)
@@ -3069,6 +3151,69 @@ func _build_result_overlay() -> void:
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.pressed.connect(_return_to_menu)
 	action_row.add_child(back)
+	_layout_result_overlay()
+
+
+func _layout_result_overlay() -> void:
+	if not is_instance_valid(_result_panel):
+		return
+	var viewport_size := get_viewport_rect().size
+	var screen_size := Vector2(DisplayServer.window_get_size())
+	if OS.has_feature("web"):
+		var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval(
+			"JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true
+		)))
+		if parsed is Array and (parsed as Array).size() >= 2:
+			screen_size = Vector2(float(parsed[0]), float(parsed[1]))
+	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
+		screen_size = viewport_size
+	_layout_result_overlay_for(viewport_size, screen_size, UILayout.safe_area_insets())
+
+
+func _layout_result_overlay_for(viewport_size: Vector2, screen_size: Vector2, safe: Vector4) -> void:
+	if screen_size.x >= screen_size.y:
+		UILayout.place(_result_panel, 344.0, 100.0, 592.0, 520.0, 0.5, 0.5)
+		return
+
+	var scale := UILayout.display_scale(viewport_size, screen_size)
+	var safe_view := Vector4(
+		UILayout.display_units(safe.x, scale),
+		UILayout.display_units(safe.y, scale),
+		UILayout.display_units(safe.z, scale),
+		UILayout.display_units(safe.w, scale)
+	)
+	var left := UILayout.display_units(12.0, scale) + safe_view.x
+	var right := UILayout.display_units(12.0, scale) + safe_view.z
+	var top := UILayout.display_units(12.0, scale) + safe_view.y
+	var bottom := UILayout.display_units(12.0, scale) + safe_view.w
+	var width := maxf(1.0, viewport_size.x - left - right)
+	var height := maxf(1.0, minf(
+		viewport_size.y - top - bottom - UILayout.display_units(20.0, scale),
+		UILayout.display_units(440.0, scale)
+	))
+	UILayout.place(
+		_result_panel,
+		left,
+		top + (viewport_size.y - top - bottom - height) * 0.5,
+		width,
+		height
+	)
+	var column := _result_panel.get_child(0) as VBoxContainer
+	column.add_theme_constant_override("separation", roundi(UILayout.display_units(7.0, scale)))
+	result_title.add_theme_font_size_override("font_size", maxi(26, roundi(UILayout.display_units(34.0, scale))))
+	result_body.add_theme_font_size_override("font_size", maxi(16, roundi(UILayout.display_units(17.0, scale))))
+	result_body.custom_minimum_size.y = UILayout.display_units(70.0, scale)
+	result_stats.add_theme_font_size_override("font_size", maxi(14, roundi(UILayout.display_units(15.0, scale))))
+	result_stats.custom_minimum_size.y = UILayout.display_units(58.0, scale)
+	result_unlocks.add_theme_font_size_override("font_size", maxi(13, roundi(UILayout.display_units(14.0, scale))))
+	result_unlocks.custom_minimum_size.y = UILayout.display_units(42.0, scale)
+	var action_row := result_overlay.find_child("ResultActionRow", true, false) as HBoxContainer
+	if action_row != null:
+		action_row.add_theme_constant_override("separation", roundi(UILayout.display_units(5.0, scale)))
+		for child in action_row.get_children():
+			if child is Button:
+				(child as Button).custom_minimum_size.y = UILayout.display_units(46.0, scale)
+				(child as Button).add_theme_font_size_override("font_size", maxi(14, roundi(UILayout.display_units(15.0, scale))))
 
 
 func _return_to_menu() -> void:

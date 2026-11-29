@@ -3,7 +3,7 @@ extends Control
 
 signal finished
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
@@ -66,17 +66,17 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 		_panel.offset_right = -210.0
 		_panel.offset_top = -180.0
 		_panel.offset_bottom = -20.0
-		_heading.add_theme_font_size_override("font_size", 12)
-		_category.add_theme_font_size_override("font_size", 10)
-		_source.add_theme_font_size_override("font_size", 9)
+		_heading.add_theme_font_size_override("font_size", 14)
+		_category.add_theme_font_size_override("font_size", 12)
+		_source.add_theme_font_size_override("font_size", 12)
 		_speaker.add_theme_font_size_override("font_size", 16)
 		_body.add_theme_font_size_override("font_size", 18)
 		_body.custom_minimum_size.y = 32.0
-		_progress.add_theme_font_size_override("font_size", 10)
-		_hint.add_theme_font_size_override("font_size", 10)
+		_progress.add_theme_font_size_override("font_size", 12)
+		_hint.add_theme_font_size_override("font_size", 12)
 		for button in [_skip, _next]:
 			button.custom_minimum_size = Vector2(88.0, 28.0)
-			button.add_theme_font_size_override("font_size", 12)
+			button.add_theme_font_size_override("font_size", 14)
 		_margin.add_theme_constant_override("margin_left", 20)
 		_margin.add_theme_constant_override("margin_right", 20)
 		_margin.add_theme_constant_override("margin_top", 18)
@@ -88,11 +88,13 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 	# Keep the narrative card above the touch-control deck; the lower fifth is reserved
 	# for joystick and action buttons. On short landscape screens retain bottom captions.
 	var portrait := css_size.y > css_size.x
+	var safe := UILayout.safe_area_insets()
 	var panel_height := (156.0 if portrait else 176.0) * scale_y
 	_bottom_fade.offset_top = -(panel_height + 24.0 * scale_y) if portrait else -260.0 * scale_y
 	for panel in [_subtitle_bg, _panel]:
-		panel.offset_left = (12.0 if portrait else 18.0) * scale_x
-		panel.offset_right = -(12.0 if portrait else 18.0) * scale_x
+		var side_margin := 12.0 if portrait else 18.0
+		panel.offset_left = (side_margin + safe.x) * scale_x
+		panel.offset_right = -(side_margin + safe.z) * scale_x
 		if portrait:
 			panel.anchor_top = 0.0
 			panel.anchor_bottom = 0.0
@@ -102,24 +104,25 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 			panel.anchor_top = 1.0
 			panel.anchor_bottom = 1.0
 			panel.offset_top = -panel_height - 10.0 * scale_y
-			panel.offset_bottom = -10.0 * scale_y
-	_heading.add_theme_font_size_override("font_size", maxi(18, roundi((16.0 if portrait else 14.0) * text_scale)))
-	_category.add_theme_font_size_override("font_size", maxi(14, roundi((12.0 if portrait else 10.0) * text_scale)))
-	_source.add_theme_font_size_override("font_size", maxi(14, roundi((12.0 if portrait else 9.0) * text_scale)))
+			panel.offset_bottom = -maxf(10.0, safe.w + 10.0) * scale_y
+	_heading.add_theme_font_size_override("font_size", maxi(16, roundi((16.0 if portrait else 14.0) * text_scale)))
+	_category.add_theme_font_size_override("font_size", maxi(14, roundi((12.0 if portrait else 12.0) * text_scale)))
+	_source.add_theme_font_size_override("font_size", maxi(14, roundi((12.0 if portrait else 12.0) * text_scale)))
 	_speaker.add_theme_font_size_override("font_size", maxi(22, roundi((19.0 if portrait else 18.0) * text_scale)))
 	_body.add_theme_font_size_override("font_size", maxi(24, roundi((21.0 if portrait else 20.0) * text_scale)))
 	_body.custom_minimum_size.y = (48.0 if portrait else 60.0) * scale_y
 	_body.clip_text = false
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_progress.add_theme_font_size_override("font_size", maxi(12, roundi(10.0 * text_scale)))
-	_hint.add_theme_font_size_override("font_size", maxi(12, roundi(10.0 * text_scale)))
+	_progress.add_theme_font_size_override("font_size", maxi(14, roundi(12.0 * text_scale)))
+	_hint.add_theme_font_size_override("font_size", maxi(14, roundi(12.0 * text_scale)))
 	_margin.add_theme_constant_override("margin_left", roundi(14.0 * scale_x))
 	_margin.add_theme_constant_override("margin_right", roundi(14.0 * scale_x))
 	_margin.add_theme_constant_override("margin_top", roundi(8.0 * scale_y))
 	_margin.add_theme_constant_override("margin_bottom", roundi(8.0 * scale_y))
 	for button in [_skip, _next]:
-		button.custom_minimum_size = Vector2((96.0 if portrait else 104.0) * scale_x, (42.0 if portrait else 40.0) * scale_y)
+		button.custom_minimum_size = Vector2((72.0 if portrait else 104.0) * scale_x, (42.0 if portrait else 40.0) * scale_y)
 		button.add_theme_font_size_override("font_size", maxi(18, roundi((16.0 if portrait else 14.0) * text_scale)))
+	_hint.visible = not portrait
 
 
 func _portrait_story_top(css_size: Vector2) -> float:
@@ -255,15 +258,15 @@ func _build() -> void:
 	var heading_row := HBoxContainer.new()
 	heading_row.add_theme_constant_override("separation", 10)
 	column.add_child(heading_row)
-	_heading = _label("", 12, Color(MUTED, 0.82))
+	_heading = _label("", 14, Color(MUTED, 0.82))
 	_heading.name = "StoryHeading"
 	heading_row.add_child(_heading)
-	_category = _label("", 10, VERMILION)
+	_category = _label("", 12, VERMILION)
 	heading_row.add_child(_category)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading_row.add_child(spacer)
-	_source = _label("", 9, Color(MUTED, 0.72))
+	_source = _label("", 12, Color(MUTED, 0.72))
 	_source.name = "StorySource"
 	_source.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_source.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -282,12 +285,12 @@ func _build() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 10)
 	column.add_child(footer)
-	_progress = _label("", 10, Color(MUTED, 0.55))
+	_progress = _label("", 12, Color(MUTED, 0.55))
 	footer.add_child(_progress)
 	var footer_spacer := Control.new()
 	footer_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(footer_spacer)
-	_hint = _label(Locale.t("story.hint"), 10, Color(MUTED, 0.5))
+	_hint = _label(Locale.t("story.hint"), 12, Color(MUTED, 0.5))
 	footer.add_child(_hint)
 	_skip = _button(Locale.t("story.skip"), false)
 	_skip.pressed.connect(_skip_all)

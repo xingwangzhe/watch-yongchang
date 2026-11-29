@@ -7,6 +7,9 @@ const RunGameScript := preload("res://scripts/actors/run_game.gd")
 const TouchControlsScript := preload("res://scripts/ui/touch_controls.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const StoryScript := preload("res://scripts/core/story_overlay.gd")
+const TutorialScript := preload("res://scripts/ui/tutorial_overlay.gd")
+const CodexScene := preload("res://scenes/codex.tscn")
+const AboutScene := preload("res://scenes/about.tscn")
 const SETTINGS_PATH := "user://test_mobile_portrait_settings.cfg"
 const RENDERER_PATH := "user://test_mobile_portrait_renderer.cfg"
 
@@ -53,7 +56,7 @@ func test_portrait_prologue_text_and_controls_keep_css_pixel_readability() -> vo
 	var scale := view_size.x / css_size.x
 	assert_gte(title.get_theme_font_size("font_size") / scale, 25.0)
 	assert_gte(subtitle.get_theme_font_size("font_size") / scale, 15.0)
-	assert_gte(source.get_theme_font_size("font_size") / scale, 10.0)
+	assert_gte(source.get_theme_font_size("font_size") / scale, 14.0)
 	assert_gte(objective.get_theme_font_size("font_size") / scale, 15.0)
 	assert_gte(continue_button.get_theme_font_size("font_size") / scale, 15.0)
 	assert_false((_prologue.get("_hint_label") as Label).visible)
@@ -62,15 +65,46 @@ func test_portrait_prologue_text_and_controls_keep_css_pixel_readability() -> vo
 	var story_body := story.get("_body") as Label
 	var story_next := story.get("_next") as Button
 	assert_gte(story_body.get_theme_font_size("font_size") / scale, 17.9)
+	assert_gte((story.get("_category") as Label).get_theme_font_size("font_size") * scale, 12.0)
+	assert_gte((story.get("_source") as Label).get_theme_font_size("font_size") * scale, 12.0)
+	assert_gte((story.get("_progress") as Label).get_theme_font_size("font_size") * scale, 12.0)
 	assert_gte(story_next.custom_minimum_size.y / (view_size.y / css_size.y), 34.0)
 	var narrative := _prologue.get("narrative") as NarrativePlayer
 	narrative.call("_apply_responsive_layout", view_size, css_size)
 	var narrative_body := narrative.get("_body") as Label
 	var narrative_panel := narrative.get("_panel") as PanelContainer
 	assert_gte(narrative_body.get_theme_font_size("font_size") / scale, 17.9)
+	assert_gte((narrative.get("_category") as Label).get_theme_font_size("font_size") * scale, 12.0)
+	assert_gte((narrative.get("_source") as Label).get_theme_font_size("font_size") * scale, 12.0)
 	var narrative_rect := narrative_panel.get_global_rect()
 	assert_gte(narrative_rect.position.y / scale, 12.0)
 	assert_lte(narrative_rect.end.y / scale, css_size.y * 0.60)
+	var tutorial := TutorialScript.new()
+	add_child_autofree(tutorial)
+	await wait_process_frames(2)
+	var tutorial_view_size := Vector2(1280.0, 2328.2)
+	var tutorial_css_size := Vector2(362.0, 658.0)
+	var tutorial_safe := Vector4(6.0, 28.0, 6.0, 18.0)
+	tutorial.call("_apply_responsive_layout_for", tutorial_view_size, tutorial_css_size, tutorial_safe)
+	var tutorial_scale := tutorial_view_size.x / tutorial_css_size.x
+	assert_gte((tutorial.get("_body") as Label).get_theme_font_size("font_size") / tutorial_scale, 18.0)
+	assert_gte((tutorial.get("_note") as Label).get_theme_font_size("font_size") / tutorial_scale, 14.0)
+	assert_gte((tutorial.get("_page_label") as Label).get_theme_font_size("font_size") / tutorial_scale, 12.0)
+	assert_gte((tutorial.get("_hint") as Label).get_theme_font_size("font_size") / tutorial_scale, 12.0)
+	assert_eq((tutorial.find_child("TutorialTabs", true, false) as GridContainer).columns, 2)
+	var tutorial_panel := tutorial.get("_panel") as Control
+	assert_gte(tutorial_panel.offset_top / tutorial_scale, tutorial_safe.y + 8.0)
+	assert_gte((tutorial_view_size.y - tutorial_panel.offset_bottom) / tutorial_scale, tutorial_safe.w + 8.0)
+	assert_eq((tutorial.get("_content_scroll") as ScrollContainer).scroll_deadzone, 8)
+	assert_eq((tutorial.get("_content_scroll") as ScrollContainer).vertical_scroll_mode, ScrollContainer.SCROLL_MODE_AUTO)
+	tutorial.open()
+	(tutorial.get("_body") as Label).text = "教程正文需要在矮屏手机上完整可读。".repeat(48)
+	await wait_process_frames(3)
+	assert_gt(
+		(tutorial.get("_content_scroll") as ScrollContainer).get_v_scroll_bar().max_value,
+		(tutorial.get("_content_scroll") as ScrollContainer).get_v_scroll_bar().page,
+		"long tutorial copy must overflow into the touch-scroll region while actions stay fixed"
+	)
 	var touch := _prologue.get("_touch_controls") as PrologueTouchControls
 	touch.size = view_size
 	touch.call("_apply_layout", view_size, css_size)
@@ -112,6 +146,35 @@ func test_landscape_prologue_keeps_desktop_composition_and_scale() -> void:
 	assert_eq(touch.get("_joystick_radius"), 68.0)
 	assert_eq(touch.call("_interact_rect").size, Vector2(156.0, 82.0))
 	assert_true((_prologue.get("_hint_label") as Label).visible)
+
+
+func test_result_overlay_uses_css_relative_portrait_sizing_and_safe_area() -> void:
+	var run := RunGameScript.new()
+	add_child_autofree(run)
+	await wait_process_frames(2)
+	var viewport_size := Vector2(1280.0, 2329.0)
+	var css_size := Vector2(362.0, 658.0)
+	var safe := Vector4(0.0, 28.0, 0.0, 18.0)
+	run.call("_layout_result_overlay_for", viewport_size, css_size, safe)
+	var panel := run.get("_result_panel") as PanelContainer
+	var scale := viewport_size.x / css_size.x
+	assert_almost_eq(panel.size.x / scale, css_size.x - 24.0, 1.0)
+	assert_gte(panel.position.y / scale, 28.0)
+	assert_lte(panel.position.y / scale + panel.size.y / scale, css_size.y - 18.0)
+	assert_gte((run.get("result_title") as Label).get_theme_font_size("font_size") / scale, 30.0)
+	var actions := run.find_child("ResultActionRow", true, false) as HBoxContainer
+	var first_button := actions.get_child(0) as Button
+	assert_gte(first_button.get_theme_font_size("font_size") / scale, 14.0)
+	assert_almost_eq(first_button.custom_minimum_size.y / scale, 46.0, 1.0)
+
+
+func test_result_overlay_keeps_desktop_design_dimensions_in_landscape() -> void:
+	var run := RunGameScript.new()
+	add_child_autofree(run)
+	await wait_process_frames(2)
+	run.call("_layout_result_overlay_for", Vector2(1280.0, 720.0), Vector2(1280.0, 720.0), Vector4.ZERO)
+	var panel := run.get("_result_panel") as PanelContainer
+	assert_eq(panel.size, Vector2(592.0, 520.0))
 
 
 func test_web_orientation_preference_defaults_and_roundtrips() -> void:
@@ -184,6 +247,7 @@ func test_portrait_selection_uses_readable_css_sized_panels_and_targets() -> voi
 	var portrait := select.get("_portrait_frame") as PanelContainer
 	var start := select.get("_begin_button") as Button
 	var scroll := select.get("_mobile_scroll") as ScrollContainer
+	assert_eq(scroll.scroll_deadzone, 8, "portrait character selector must enable native touch dragging")
 	var stack := select.get("_mobile_stack") as VBoxContainer
 	assert_gte(title.get_theme_font_size("font_size") / scale, 25.0)
 	assert_gte(title.offset_top / scale, 31.9, "selection title must clear the top safe area")
@@ -191,18 +255,79 @@ func test_portrait_selection_uses_readable_css_sized_panels_and_targets() -> voi
 	assert_gte(-scroll.offset_bottom / scale, 76.0 + 20.0 + 12.0, "selection scroll area must leave room for the safe footer")
 	assert_true(roster.get_parent() == stack, "portrait roster must be stacked above details")
 	assert_true(select.get("_detail_panel").get_parent() == stack, "portrait details must remain reachable below roster")
-	assert_gte((select.get("_char_buttons").values()[0] as Button).custom_minimum_size.y / scale, 44.0)
+	assert_gte((select.get("_char_buttons").values()[0] as Button).custom_minimum_size.y / scale, 52.0)
+	var first_character_id: String = select.get("_char_buttons").keys()[0]
+	var first_meta: Label = (select.get("_char_labels").get(first_character_id) as Dictionary)["meta"] as Label
+	assert_gte(first_meta.get_theme_font_size("font_size") / scale, 14.0)
+	assert_lte((select.get("_char_buttons").values()[0] as Button).custom_minimum_size.y / scale, 60.0)
 	assert_gte(portrait.custom_minimum_size.x / scale, 44.0)
 	assert_gte(start.custom_minimum_size.y / scale, 34.0)
 	assert_false((select.get("_footer_hint") as Label).visible)
+	var selector_button: Button = select.get("_char_buttons").get("wanglu")
+	assert_false(selector_button.disabled, "an unlocked character remains tappable inside the scroll region")
+	selector_button.pressed.emit()
+	assert_eq(select.selected_character(), "wanglu", "touch-sized selectors must retain tap-to-select")
 	select.queue_free()
 	await wait_process_frames(2)
 
 
 func test_portrait_battle_camera_and_web_touch_targets_scale_to_mobile_view() -> void:
-	assert_gt(RunGameScript.portrait_camera_zoom(Vector2(1280.0, 2768.0)), 1.0)
-	assert_gte(RunGameScript.portrait_camera_zoom(Vector2(1280.0, 2768.0)), 2.6)
-	assert_eq(RunGameScript.portrait_camera_zoom(Vector2(1280.0, 720.0)), 1.0)
+	var reference_viewport := Vector2(1280.0, 2768.0)
+	var reference_screen := Vector2(390.0, 844.0)
+	var reference_zoom := RunGameScript.portrait_camera_zoom(reference_viewport, reference_screen)
+	assert_gt(reference_zoom, 1.0)
+	assert_gte(reference_zoom, 2.6)
+	var shorter_viewport := Vector2(1280.0, 2320.0)
+	var shorter_screen := Vector2(390.0, 707.0)
+	var shorter_zoom := RunGameScript.portrait_camera_zoom(shorter_viewport, shorter_screen)
+	assert_lt(shorter_zoom, reference_zoom, "shorter phones need a wider vertical world view")
+	var reference_usable_css_height := reference_screen.y - (3.0 * 38.0 + 156.0)
+	var shorter_usable_css_height := shorter_screen.y - (3.0 * 38.0 + 156.0)
+	var reference_usable_viewport_height := reference_usable_css_height * reference_viewport.y / reference_screen.y
+	var shorter_usable_viewport_height := shorter_usable_css_height * shorter_viewport.y / shorter_screen.y
+	assert_almost_eq(
+		shorter_usable_viewport_height / shorter_zoom,
+		reference_usable_viewport_height / reference_zoom,
+		0.02,
+		"CSS-based zoom must preserve the unobstructed world height across portrait sizes"
+	)
+	assert_eq(
+		RunGameScript.portrait_camera_zoom(reference_viewport, reference_screen),
+		RunGameScript.portrait_camera_zoom(reference_viewport, reference_screen),
+		"identical devices must use identical camera framing"
+	)
+	assert_eq(RunGameScript.portrait_camera_zoom(Vector2(1280.0, 720.0), Vector2(1280.0, 720.0)), 1.0)
+	assert_eq(
+		RunGameScript.portrait_camera_zoom(Vector2(2768.0, 1280.0), Vector2(844.0, 390.0)),
+		1.0,
+		"landscape framing must use the horizontal camera zoom"
+	)
+	var split_scale_zoom := RunGameScript.portrait_camera_zoom(Vector2(1280.0, 2768.0), Vector2(390.0, 900.0))
+	assert_gt(split_scale_zoom, 1.0, "zoom must use the actual CSS-to-viewport Y ratio")
+	assert_false(
+		is_equal_approx(split_scale_zoom, reference_zoom),
+		"different CSS and viewport aspect ratios must change camera framing"
+	)
+	var css_resized_zoom := RunGameScript.portrait_camera_zoom(Vector2(1411.282, 3051.938), Vector2(430.0, 932.0))
+	assert_almost_eq(
+		((932.0 - (3.0 * 38.0 + 172.0)) * 3051.938 / 932.0) / css_resized_zoom,
+		reference_usable_viewport_height / reference_zoom,
+		0.5,
+		"resizing CSS dimensions at the same aspect ratio must preserve usable world height"
+	)
+	var edge_clamped := RunGameScript._clamp_camera_center(
+		Vector2.ZERO,
+		Vector2(1280.0, 2768.0),
+		Vector2.ONE * reference_zoom,
+		Vector2(2200.0, 4000.0)
+	)
+	assert_almost_eq(edge_clamped.x, 1280.0 / reference_zoom * 0.5, 0.001)
+	assert_almost_eq(edge_clamped.y, 2768.0 / reference_zoom * 0.5, 0.001)
+	assert_eq(
+		RunGameScript._clamp_camera_center(Vector2(100.0, 100.0), Vector2(400.0, 600.0), Vector2.ONE, Vector2(300.0, 500.0)),
+		Vector2(150.0, 250.0),
+		"maps smaller than the camera view must remain centered"
+	)
 	var controls := TouchControlsScript.new()
 	add_child_autofree(controls)
 	controls.force_visible = true
@@ -220,10 +345,17 @@ func test_portrait_story_card_stays_above_touch_controls() -> void:
 	story.call("_apply_responsive_layout", view_size, css_size)
 	var panel := story.get("_panel") as Control
 	var scale_y := view_size.y / css_size.y
+	await wait_process_frames(2)
 	var panel_bottom_css := panel.offset_bottom / scale_y
 	assert_gte(panel.offset_top / scale_y, 158.0)
 	assert_lte(panel_bottom_css, 158.0 + 156.0 + 2.0)
 	assert_lt(panel_bottom_css, css_size.y * 0.60, "story panel must leave the joystick and attack deck unobstructed")
+	var hint := story.get("_hint") as Label
+	var skip := story.get("_skip") as Button
+	var next := story.get("_next") as Button
+	assert_false(hint.visible, "portrait instructions must not crowd the story actions")
+	assert_lte(skip.get_global_rect().end.x, panel.get_global_rect().end.x + 1.0)
+	assert_lte(next.get_global_rect().end.x, panel.get_global_rect().end.x + 1.0)
 
 
 func test_portrait_hud_stacks_readable_status_and_exposes_pause_button() -> void:

@@ -1,6 +1,6 @@
 extends Node2D
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const GROUND_TEXTURE := preload("res://scripts/core/ground_texture.gd")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
@@ -304,6 +304,7 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 	var scale_x := view_size.x / css_size.x
 	var scale_y := view_size.y / css_size.y
 	var text_scale := minf(scale_x, scale_y)
+	var insets := UILayout.safe_area_insets()
 	if css_size.x >= css_size.y:
 		_title_label.add_theme_font_size_override("font_size", 36)
 		UILayout.place(_title_label, 54, 32, 600, 44)
@@ -324,44 +325,44 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 		_continue.add_theme_font_size_override("font_size", 16)
 		UILayout.place(_continue, 990, 486, 224, 44, 1.0, 0.0)
 		return
-	# Canvas coordinates are larger than CSS pixels on narrow portrait screens.
-	# Scale both type and hit areas by that ratio so the rendered controls stay legible.
-	var margin_x := 18.0 * scale_x
-	var safe_top := 0.0
-	var safe_bottom := 0.0
-	if OS.has_feature("web"):
-		var raw_safe: Variant = JavaScriptBridge.eval(
-			"""(() => { const e=document.createElement('div'); e.style.cssText='position:fixed;inset:0;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(e); const s=getComputedStyle(e); const n=[s.paddingTop,s.paddingBottom].map(v=>parseFloat(v)||0); e.remove(); return JSON.stringify(n); })()""",
-			true
-		)
-		var safe_values: Variant = JSON.parse_string(str(raw_safe))
-		if safe_values is Array and safe_values.size() >= 2:
-			safe_top = float(safe_values[0]) * scale_y
-			safe_bottom = float(safe_values[1]) * scale_y
-	var title_y := maxf(16.0, safe_top + 10.0 * scale_y)
+	# Layout values are CSS pixels converted into logical viewport units.
+	var margin_x := (12.0 + insets.x) * scale_x
+	var margin_right := (12.0 + insets.z) * scale_x
+	var safe_top := insets.y * scale_y
+	var safe_bottom := insets.w * scale_y
+	var title_y := safe_top + 8.0 * scale_y
 	_title_label.add_theme_font_size_override("font_size", maxi(30, roundi(28.0 * text_scale)))
-	var top_button_w := minf(120.0 * scale_x, view_size.x * 0.32)
-	UILayout.place(_title_label, margin_x, title_y, maxf(160.0 * scale_x, view_size.x - margin_x * 2.0 - top_button_w - 12.0 * scale_x), 44.0 * scale_y)
+	var content_w := maxf(1.0, view_size.x - margin_x - margin_right)
+	var button_w := minf(92.0 * scale_x, content_w * 0.30)
+	UILayout.place(_title_label, margin_x, title_y, maxf(1.0, content_w - button_w - 8.0 * scale_x), 42.0 * scale_y)
 	_subtitle_label.add_theme_font_size_override("font_size", maxi(20, roundi(18.0 * text_scale)))
 	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UILayout.place(_subtitle_label, margin_x, title_y + 48.0 * scale_y, view_size.x - margin_x * 2.0, 58.0 * scale_y)
-	UILayout.place(_rule_line, margin_x, title_y + 112.0 * scale_y, 180.0 * scale_x, 3.0 * scale_y)
-	_source_label.add_theme_font_size_override("font_size", maxi(14, roundi(13.0 * text_scale)))
+	UILayout.place(_subtitle_label, margin_x, title_y + 44.0 * scale_y, content_w, 48.0 * scale_y)
+	UILayout.place(_rule_line, margin_x, title_y + 94.0 * scale_y, content_w * 0.42, 2.0 * scale_y)
+	_source_label.add_theme_font_size_override("font_size", maxi(16, roundi(14.0 * text_scale)))
 	_source_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UILayout.place(_source_label, margin_x, title_y + 120.0 * scale_y, view_size.x - margin_x * 2.0, 46.0 * scale_y)
+	UILayout.place(_source_label, margin_x, title_y + 100.0 * scale_y, content_w, 48.0 * scale_y)
 	_objective.add_theme_font_size_override("font_size", maxi(20, roundi(18.0 * text_scale)))
 	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UILayout.place(_objective, margin_x, view_size.y - 420.0 * scale_y - safe_bottom, view_size.x - margin_x * 2.0, 72.0 * scale_y)
+	# Keep progress and its action stack above the pale bottom fade of the map.
+	var progress_top := view_size.y - safe_bottom - 242.0 * scale_y
+	var continue_top := progress_top - 68.0 * scale_y
+	var objective_top := continue_top - 74.0 * scale_y
+	UILayout.place(_objective, margin_x, objective_top, content_w, 44.0 * scale_y)
 	_progress.add_theme_font_size_override("font_size", maxi(16, roundi(14.0 * text_scale)))
-	UILayout.place(_progress, margin_x, view_size.y - (230.0 * scale_y + safe_bottom), view_size.x - margin_x * 2.0, 42.0 * scale_y)
+	_progress.add_theme_color_override("font_color", Color("#f2d889"))
+	_progress.add_theme_color_override("font_shadow_color", Color("#10191c"))
+	_progress.add_theme_constant_override("shadow_offset_x", 1)
+	_progress.add_theme_constant_override("shadow_offset_y", 1)
+	UILayout.place(_progress, margin_x, progress_top, content_w, 28.0 * scale_y)
 	_hint_label.visible = false
-	var button_w := minf(156.0 * scale_x, view_size.x * 0.35)
 	var button_h := 48.0 * scale_y
 	_skip.add_theme_font_size_override("font_size", maxi(16, roundi(16.0 * text_scale)))
-	UILayout.place(_skip, view_size.x - margin_x - button_w, title_y, button_w, button_h)
+	UILayout.place(_skip, view_size.x - margin_right - button_w, title_y, button_w, button_h)
 	_continue.add_theme_font_size_override("font_size", maxi(18, roundi(18.0 * text_scale)))
-	UILayout.place(_continue, (view_size.x - button_w * 1.45) * 0.5, view_size.y - (290.0 * scale_y + safe_bottom), button_w * 1.45, button_h)
+	var continue_w := minf(156.0 * scale_x, content_w)
+	UILayout.place(_continue, (view_size.x - continue_w) * 0.5, continue_top, continue_w, button_h)
 
 
 func _draw() -> void:

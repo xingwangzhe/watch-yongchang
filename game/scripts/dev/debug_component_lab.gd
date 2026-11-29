@@ -1,6 +1,6 @@
 extends Control
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
 const GOLD := Color("#e1b35a")
@@ -37,18 +37,18 @@ const SCENARIOS := [
 @export var initial_case := "hud_standard"
 
 var _preview_host: Control
-var _selector: OptionButton
-var _toolbar: PanelContainer
-var _reopen_button: Button
-var _case_caption: Label
 var _current_preview: Node
 var _current_case := ""
+var _debug_case_callback: JavaScriptObject
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_shell()
+	if OS.has_feature("web") and OS.is_debug_build():
+		_debug_case_callback = JavaScriptBridge.create_callback(_on_scripted_case_requested)
+		JavaScriptBridge.get_interface("window").set("__watchSetDebugCase", _debug_case_callback)
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
 	_load_case.call_deferred(initial_case)
@@ -68,6 +68,12 @@ func scenario_manifest() -> Array[Dictionary]:
 	return result
 
 
+func _on_scripted_case_requested(args: Array) -> void:
+	if args.is_empty():
+		return
+	_load_case(str(args[0]))
+
+
 func _build_shell() -> void:
 	var background := ColorRect.new()
 	background.name = "DebugStateBackground"
@@ -81,71 +87,6 @@ func _build_shell() -> void:
 	_preview_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_preview_host)
 
-	var toolbar_layer := CanvasLayer.new()
-	toolbar_layer.name = "DebugStateToolbar"
-	toolbar_layer.layer = 100
-	add_child(toolbar_layer)
-
-	_toolbar = PanelContainer.new()
-	_toolbar.name = "Toolbar"
-	_toolbar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_toolbar.offset_left = 8.0
-	_toolbar.offset_top = 8.0
-	_toolbar.offset_right = -8.0
-	_toolbar.offset_bottom = 54.0
-	_toolbar.add_theme_stylebox_override("panel", _panel_style(Color(0.025, 0.038, 0.041, 0.94), GOLD, 1))
-	toolbar_layer.add_child(_toolbar)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_toolbar.add_child(row)
-
-	var back := Button.new()
-	back.text = "‹ 目录"
-	back.add_theme_font_override("font", UI_FONT)
-	back.pressed.connect(_return_to_hub)
-	row.add_child(back)
-
-	_selector = OptionButton.new()
-	_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_selector.add_theme_font_override("font", UI_FONT)
-	for scenario in SCENARIOS:
-		_selector.add_item("%s · %s" % [scenario.get("group", ""), scenario.get("title", "")])
-		_selector.set_item_metadata(_selector.item_count - 1, str(scenario.get("id", "")))
-	_selector.item_selected.connect(_on_case_selected)
-	row.add_child(_selector)
-
-	var hide_button := Button.new()
-	hide_button.text = "收起"
-	hide_button.add_theme_font_override("font", UI_FONT)
-	hide_button.pressed.connect(_hide_toolbar)
-	row.add_child(hide_button)
-
-	_reopen_button = Button.new()
-	_reopen_button.text = "调试目录"
-	_reopen_button.anchor_left = 1.0
-	_reopen_button.anchor_right = 1.0
-	_reopen_button.visible = false
-	_reopen_button.add_theme_font_override("font", UI_FONT)
-	_reopen_button.pressed.connect(_show_toolbar)
-	toolbar_layer.add_child(_reopen_button)
-
-	var caption_layer := CanvasLayer.new()
-	caption_layer.name = "DebugStateCaption"
-	caption_layer.layer = 99
-	add_child(caption_layer)
-	_case_caption = Label.new()
-	_case_caption.name = "ScenarioCaption"
-	_case_caption.anchor_left = 0.0
-	_case_caption.anchor_right = 1.0
-	_case_caption.anchor_top = 1.0
-	_case_caption.anchor_bottom = 1.0
-	_case_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_case_caption.add_theme_font_override("font", UI_FONT)
-	_case_caption.add_theme_color_override("font_color", Color(PAPER, 0.86))
-	_case_caption.add_theme_color_override("font_outline_color", INK)
-	_case_caption.add_theme_constant_override("outline_size", 3)
-	caption_layer.add_child(_case_caption)
 	_apply_responsive_layout()
 
 
@@ -158,35 +99,7 @@ func _apply_responsive_layout() -> void:
 
 
 func _apply_responsive_layout_for(viewport_size: Vector2, screen_size: Vector2, safe: Vector4) -> void:
-	if _toolbar == null or _reopen_button == null or _case_caption == null:
-		return
-	var scale := UILayout.display_scale(viewport_size, screen_size)
-	var horizontal_margin := UILayout.display_units(8.0, scale)
-	_toolbar.offset_left = horizontal_margin + UILayout.display_units(safe.x, scale)
-	_toolbar.offset_top = UILayout.display_units(8.0 + safe.y, scale)
-	_toolbar.offset_right = -horizontal_margin - UILayout.display_units(safe.z, scale)
-	_toolbar.offset_bottom = UILayout.display_units(72.0 + safe.y, scale)
-	var button_height := UILayout.display_units(44.0, scale)
-	var font_size := maxi(12, roundi(14.0 / scale))
-	var row := _toolbar.get_child(0) as HBoxContainer
-	var back := row.get_child(0) as Button
-	var selector := row.get_child(1) as OptionButton
-	var hide_button := row.get_child(2) as Button
-	back.custom_minimum_size = Vector2(UILayout.display_units(72.0, scale), button_height)
-	selector.custom_minimum_size = Vector2(UILayout.display_units(112.0, scale), button_height)
-	hide_button.custom_minimum_size = Vector2(UILayout.display_units(64.0, scale), button_height)
-	for control in [back, selector, hide_button]:
-		control.add_theme_font_size_override("font_size", font_size)
-	_reopen_button.custom_minimum_size = Vector2(UILayout.display_units(88.0, scale), button_height)
-	_reopen_button.offset_left = -UILayout.display_units(96.0 + safe.z, scale)
-	_reopen_button.offset_top = UILayout.display_units(8.0 + safe.y, scale)
-	_reopen_button.offset_right = -UILayout.display_units(8.0 + safe.z, scale)
-	_reopen_button.offset_bottom = _reopen_button.offset_top + button_height
-	_case_caption.offset_left = UILayout.display_units(10.0 + safe.x, scale)
-	_case_caption.offset_top = -UILayout.display_units(36.0 + safe.w, scale)
-	_case_caption.offset_right = -UILayout.display_units(10.0 + safe.z, scale)
-	_case_caption.offset_bottom = -UILayout.display_units(8.0 + safe.w, scale)
-	_case_caption.add_theme_font_size_override("font_size", maxi(12, roundi(13.0 / scale)))
+	_preview_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _display_size() -> Vector2:
@@ -202,19 +115,15 @@ func _display_size() -> Vector2:
 	return size if size.x > 0.0 and size.y > 0.0 else get_viewport_rect().size
 
 
-func _on_case_selected(index: int) -> void:
-	var id := str(_selector.get_item_metadata(index))
-	_load_case(id)
-
-
 func _load_case(case_id: String) -> void:
 	var scenario := _scenario(case_id)
 	if scenario.is_empty():
 		push_error("Unknown debug UI state: %s" % case_id)
 		return
 	_current_case = case_id
-	_update_selector()
-	_case_caption.text = "%s · %s" % [scenario.get("group", ""), scenario.get("title", "")]
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__WATCH_DEBUG_CASE__ = '%s'" % case_id, true)
+		JavaScriptBridge.eval("if (window.__watchDebugReady) window.__watchDebugReady('%s')" % case_id, true)
 	_clear_preview()
 	await get_tree().process_frame
 
@@ -238,6 +147,8 @@ func _load_case(case_id: String) -> void:
 			_preview_sprites()
 		_:
 			push_error("Unsupported debug state kind: %s" % kind)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("if (window.__watchDebugReady) window.__watchDebugReady('%s')" % case_id, true)
 
 
 func _scenario(case_id: String) -> Dictionary:
@@ -245,13 +156,6 @@ func _scenario(case_id: String) -> Dictionary:
 		if str(scenario.get("id", "")) == case_id:
 			return scenario
 	return {}
-
-
-func _update_selector() -> void:
-	for index in range(_selector.item_count):
-		if str(_selector.get_item_metadata(index)) == _current_case:
-			_selector.select(index)
-			return
 
 
 func _clear_preview() -> void:
@@ -290,6 +194,9 @@ func _preview_run_overlay(scenario: Dictionary) -> void:
 	_current_preview.set("debug_preview_only", true)
 	_preview_host.add_child(_current_preview)
 	await get_tree().process_frame
+	var diagnostics := _current_preview.get("debug_panel") as CanvasLayer
+	if diagnostics != null:
+		diagnostics.hide()
 	_current_preview.call("debug_preview_state", str(scenario.get("state", "pause")))
 
 
@@ -487,31 +394,3 @@ func _panel_style(fill: Color, border: Color, width: int) -> StyleBoxFlat:
 	style.content_margin_right = 8
 	style.content_margin_bottom = 8
 	return style
-
-
-func _hide_toolbar() -> void:
-	_toolbar.visible = false
-	_case_caption.visible = false
-	_reopen_button.visible = true
-
-
-func _show_toolbar() -> void:
-	_toolbar.visible = true
-	_case_caption.visible = true
-	_reopen_button.visible = false
-
-
-func _return_to_hub() -> void:
-	get_tree().change_scene_to_file("res://scenes/debug/debug_hub.tscn")
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
-		return
-	if event.keycode == KEY_F6:
-		if _toolbar.visible:
-			_hide_toolbar()
-		else:
-			_show_toolbar()
-	elif event.is_action_pressed("ui_cancel"):
-		_return_to_hub()

@@ -5,7 +5,8 @@ signal chosen(index: int)
 
 const INPUT_LOCK_MSEC := 200
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
 const GOLD := Color("#e1b35a")
@@ -207,6 +208,7 @@ func _build() -> void:
 	_mobile_scroll = ScrollContainer.new()
 	_mobile_scroll.name = "MobileUpgradeScroll"
 	_mobile_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	TouchScroll.enable(_mobile_scroll)
 	_mobile_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_mobile_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_mobile_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -484,13 +486,13 @@ func _apply_mobile_card_layout(card: Button, width_scale: float, height_scale: f
 	var icon := card.find_child("CardIcon", true, false) as TextureRect
 	icon.custom_minimum_size = Vector2(38, 38) * width_scale
 	for pair in [
-		["CardFamily", 10], ["CardNumber", 10], ["CardKind", 10],
-		["CardTitle", 16], ["CardDescription", 13], ["CardEffect", 12],
-		["CardCultureLabel", 10], ["CardCulture", 11], ["CardLevel", 10],
-		["CardRarity", 10], ["CardCategory", 9],
+			["CardFamily", 12], ["CardNumber", 12], ["CardKind", 12],
+			["CardTitle", 19], ["CardDescription", 16], ["CardEffect", 15],
+			["CardCultureLabel", 12], ["CardCulture", 14], ["CardLevel", 12],
+			["CardRarity", 12], ["CardCategory", 11],
 	]:
 		var label := card.find_child(str(pair[0]), true, false) as Label
-		label.add_theme_font_size_override("font_size", maxi(9, roundi(float(pair[1]) * font_scale)))
+		label.add_theme_font_size_override("font_size", maxi(13, roundi(float(pair[1]) * font_scale)))
 	(card.find_child("CardTitle", true, false) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	(card.find_child("CardDescription", true, false) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	(card.find_child("CardEffect", true, false) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -49,7 +49,7 @@ func test_component_catalog_lists_direct_screen_hud_overlay_and_visual_states() 
 	lab.free()
 
 
-func test_debug_component_toolbar_respects_phone_safe_area_and_touch_sizes() -> void:
+func test_debug_component_preview_is_unobstructed_and_fills_viewport() -> void:
 	var original_viewport_size: Vector2i = get_viewport().size
 	var screen_size := Vector2(390.0, 844.0)
 	var viewport_size := Vector2(1280.0, 1280.0 * screen_size.y / screen_size.x)
@@ -67,25 +67,11 @@ func test_debug_component_toolbar_respects_phone_safe_area_and_touch_sizes() -> 
 	await wait_process_frames(4)
 	lab.call("_apply_responsive_layout_for", viewport_size, screen_size, safe)
 	await wait_process_frames(2)
-	var toolbar := lab.get("_toolbar") as Control
-	var toolbar_rect := toolbar.get_global_rect()
-	assert_gte(toolbar_rect.position.x * scale, safe.x + 8.0 - 1.0)
-	assert_gte(toolbar_rect.position.y * scale, safe.y + 8.0 - 1.0)
-	for control_name in ["‹ 目录", "", "收起"]:
-		var control: Control
-		if control_name.is_empty():
-			control = lab.get("_selector") as Control
-		else:
-			for candidate in lab.find_children("*", "Button", true, false):
-				if (candidate as Button).text == control_name:
-					control = candidate as Control
-					break
-		assert_not_null(control, "debug toolbar control should exist: %s" % control_name)
-		assert_gte(control.size.y * scale, 44.0, "debug toolbar touch target must be at least 44 CSS pixels")
-	var reopen := lab.get("_reopen_button") as Button
-	assert_gte(reopen.size.y * scale, 44.0, "reopen control must meet the phone touch target")
-	assert_gte(reopen.get_global_rect().position.y * scale, safe.y + 8.0 - 1.0)
-	assert_lte(reopen.get_global_rect().end.x * scale, screen_size.x - safe.z - 8.0 + 1.0)
+	var host_rect := (lab.get("_preview_host") as Control).get_global_rect()
+	assert_eq(host_rect.position, Vector2.ZERO, "debug preview must start at viewport origin without an inset toolbar")
+	assert_eq(host_rect.size, viewport_size, "debug preview must fill the viewport without a caption gutter")
+	assert_null(lab.find_child("Toolbar", true, false), "debug controls must stay outside the rendered game screen")
+	assert_null(lab.find_child("ScenarioCaption", true, false), "debug labels must not cover the game screen")
 	host.queue_free()
 	get_viewport().size = original_viewport_size
 	await wait_process_frames(2)
@@ -108,6 +94,8 @@ func test_debug_hub_buttons_scale_for_phone_touch_and_safe_insets() -> void:
 	await wait_process_frames(3)
 	hub.call("_apply_responsive_layout_for", viewport_size, screen_size, safe)
 	await wait_process_frames(2)
+	var debug_scroll := hub.find_child("DebugScenarioScroll", true, false) as ScrollContainer
+	assert_eq(debug_scroll.scroll_deadzone, 8, "debug catalog must use native touch dragging")
 	var scenario_button := hub.find_child("ScenarioGrid_调试房间", true, false).get_child(0) as Button
 	assert_gte(scenario_button.size.y * scale, 74.0, "debug room tiles should remain readable and tappable")
 	var margin := hub.get("_margin") as MarginContainer

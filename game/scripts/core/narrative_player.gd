@@ -1,7 +1,7 @@
 class_name NarrativePlayer
 extends CanvasLayer
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
 const GOLD := Color("#e1b35a")
@@ -52,9 +52,9 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 		_panel.offset_right = -210.0
 		_panel.offset_top = -114.0
 		_panel.offset_bottom = -20.0
-		_speaker.add_theme_font_size_override("font_size", 16)
-		_category.add_theme_font_size_override("font_size", 11)
-		_source.add_theme_font_size_override("font_size", 10)
+		_speaker.add_theme_font_size_override("font_size", 18)
+		_category.add_theme_font_size_override("font_size", 12)
+		_source.add_theme_font_size_override("font_size", 12)
 		_body.add_theme_font_size_override("font_size", 18)
 		_body.custom_minimum_size.y = 38.0
 		return
@@ -78,8 +78,8 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 			panel.offset_top = -panel_height - 10.0 * scale_y
 			panel.offset_bottom = -10.0 * scale_y
 	_speaker.add_theme_font_size_override("font_size", maxi(18, roundi((19.0 if portrait else 18.0) * text_scale)))
-	_category.add_theme_font_size_override("font_size", maxi(14, roundi((13.0 if portrait else 11.0) * text_scale)))
-	_source.add_theme_font_size_override("font_size", maxi(12, roundi((12.0 if portrait else 10.0) * text_scale)))
+	_category.add_theme_font_size_override("font_size", maxi(14, roundi((12.0 if portrait else 12.0) * text_scale)))
+	_source.add_theme_font_size_override("font_size", maxi(14, roundi((12.0 if portrait else 12.0) * text_scale)))
 	_body.add_theme_font_size_override("font_size", maxi(20, roundi((20.0 if portrait else 18.0) * text_scale)))
 	_body.custom_minimum_size.y = (66.0 if portrait else 52.0) * scale_y
 	if portrait:

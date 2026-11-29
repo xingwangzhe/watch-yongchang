@@ -6,7 +6,7 @@ signal attack_pressed
 signal attack_released
 signal auto_toggle_requested
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.woff2")
+const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const GOLD := Color("#e1b35a")
 const PAPER := Color("#efe1c2")
 const VERMILION := Color("#c05a41")
