@@ -5,7 +5,6 @@ const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
 const IconChips := preload("res://scripts/ui/icon_chip.gd")
 const WebExitBridge := preload("res://scripts/ui/web_exit.gd")
 const ABOUT_SCENE := preload("res://scenes/about.tscn")
-const DEBUG_COMPONENT_SCENE := preload("res://scenes/debug/component_state_lab.tscn")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const ICON_LANTERN := preload("res://assets/icons/game_icons/ui_lantern.svg")
@@ -537,7 +536,10 @@ func _open_scripted_debug_case() -> bool:
 
 
 func _open_scripted_debug_case_deferred(case_id: String) -> void:
-	var lab := DEBUG_COMPONENT_SCENE.instantiate()
+	var debug_scene := load("res://scenes/debug/component_state_lab.tscn") as PackedScene
+	if debug_scene == null:
+		return
+	var lab := debug_scene.instantiate()
 	lab.set("initial_case", case_id)
 	get_tree().root.add_child(lab)
 	get_tree().current_scene = lab
