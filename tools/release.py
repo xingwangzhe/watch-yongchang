@@ -454,7 +454,12 @@ def write_zip(
             mode = 0o755 if source.stat().st_mode & stat.S_IXUSR else 0o644
             info.create_system = 3
             info.external_attr = (stat.S_IFREG | mode) << 16
-            info.compress_type = zipfile.ZIP_STORED if source.suffix.lower() in stored_suffixes else zipfile.ZIP_DEFLATED
+            is_split_pck = re.search(r"\.pck\.part-\d+$", archive_name) is not None
+            info.compress_type = (
+                zipfile.ZIP_STORED
+                if source.suffix.lower() in stored_suffixes or is_split_pck
+                else zipfile.ZIP_DEFLATED
+            )
             archive.writestr(info, source.read_bytes(), compress_type=info.compress_type, compresslevel=6)
     os.replace(temporary, path)
     return zip_audit(path, source_package, output, required)

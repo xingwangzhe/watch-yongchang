@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from __future__ import annotations
 
+import hashlib
 import argparse
 import json
 import os
@@ -16,7 +17,7 @@ sys.path.insert(0, str(TOOLS))
 import release as r
 
 
-WEB_REQUIRED = ("index.html", "index.js", "index.wasm", "index.pck")
+WEB_REQUIRED = ("index.html", "index.js", "index.wasm")
 WEB_CHECK_MARKER = "WEB_BUILD_CHECKS_OK"
 ANDROID_CHECK_MARKER = "ANDROID_BUILD_CHECKS_OK"
 ANDROID_CERT_SHA256_ENV = "ANDROID_SIGNING_CERT_SHA256"
@@ -176,7 +177,46 @@ def audit_web(root: Path, output: Path) -> None:
         raise RuntimeError("Web export must use the single-thread runtime")
     if '"ensureCrossOriginIsolationHeaders":false' not in index:
         raise RuntimeError("Web export must not require COOP/COEP headers")
-    r.audit_pck("pck:web", (web / "index.pck").read_bytes(), output)
+    parts_manifest = web / "index.pck.parts.json"
+    pck_path = web / "index.pck"
+    if parts_manifest.is_file():
+        manifest = json.loads(parts_manifest.read_text(encoding="utf-8"))
+        if manifest.get("schema_version") != 1 or manifest.get("file_name") != "index.pck":
+            raise RuntimeError("Web PCK parts manifest has an unsupported schema")
+        parts = manifest.get("parts")
+        if not isinstance(parts, list) or len(parts) < 2:
+            raise RuntimeError("Web PCK parts manifest must contain at least two parts")
+        payloads = []
+        for entry in parts:
+            name = entry.get("name")
+            if not isinstance(name, str) or Path(name).name != name:
+                raise RuntimeError("Web PCK parts manifest contains an unsafe part path")
+            part_path = web / name
+            require_file(part_path)
+            payload = part_path.read_bytes()
+            if len(payload) >= 25_000_000:
+                raise RuntimeError(f"Web PCK part exceeds 25 MB: {name}")
+            if len(payload) != entry.get("size_bytes"):
+                raise RuntimeError(f"Web PCK part size mismatch: {name}")
+            if hashlib.sha256(payload).hexdigest() != entry.get("sha256"):
+                raise RuntimeError(f"Web PCK part checksum mismatch: {name}")
+            payloads.append(payload)
+        pck_bytes = b"".join(payloads)
+        if len(pck_bytes) != manifest.get("size_bytes"):
+            raise RuntimeError("Reassembled Web PCK size mismatch")
+        if hashlib.sha256(pck_bytes).hexdigest() != manifest.get("sha256"):
+            raise RuntimeError("Reassembled Web PCK checksum mismatch")
+        if pck_path.exists():
+            raise RuntimeError("Web site contains both split parts and an oversized index.pck")
+    else:
+        require_file(pck_path)
+        if pck_path.stat().st_size >= 25_000_000:
+            raise RuntimeError("Web index.pck exceeds 25 MB and was not split")
+        pck_bytes = pck_path.read_bytes()
+    for site_file in web.iterdir():
+        if site_file.is_file() and site_file.stat().st_size >= 25_000_000:
+            raise RuntimeError(f"Web site file exceeds 25 MB: {site_file.name}")
+    r.audit_pck("pck:web", pck_bytes, output)
     r.RESULTS["checks"]["web-static"] = {
         "passed": True,
         "files": sorted(path.name for path in web.iterdir() if path.is_file()),
@@ -316,21 +356,22 @@ def write_build_report(
 def build_web_zip(root: Path, output: Path, legal: list[tuple[str, Path]]) -> None:
     web = root / "web" / "site"
     entries = legal + [(path.name, path) for path in sorted(web.iterdir()) if path.is_file()]
+    required = [
+        "index.html",
+        "index.js",
+        "index.wasm",
+        "README.md",
+        "LICENSE",
+        "NOTICE",
+        "LICENSE-CC-BY-4.0.txt",
+    ]
+    required.append("index.pck.parts.json" if (web / "index.pck.parts.json").is_file() else "index.pck")
     r.write_zip(
         output / "watch-yongchang-web.zip",
         entries,
         {".png", ".pck", ".wasm"},
         output,
-        required=(
-            "index.html",
-            "index.js",
-            "index.wasm",
-            "index.pck",
-            "README.md",
-            "LICENSE",
-            "NOTICE",
-            "LICENSE-CC-BY-4.0.txt",
-        ),
+        required=tuple(required),
     )
 
 

@@ -188,6 +188,26 @@ class PackageReleaseTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             release.read_tests(self.root)
 
+    def test_web_pck_parts_are_stored_without_recompression(self) -> None:
+        import zipfile
+
+        part = self.root / "index.pck.part-001"
+        part.write_bytes(b"pck-part-data")
+        archive_path = self.root / "web.zip"
+
+        release.r.write_zip(
+            archive_path,
+            [(part.name, part)],
+            {".pck", ".wasm"},
+            self.root,
+        )
+
+        with zipfile.ZipFile(archive_path) as archive:
+            self.assertEqual(
+                archive.getinfo(part.name).compress_type,
+                zipfile.ZIP_STORED,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

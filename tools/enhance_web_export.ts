@@ -1,7 +1,9 @@
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { MOBILE_WEB_ORIENTATION, injectMobileOrientationShell } from "./web_mobile";
+import { MAX_SINGLE_FILE_BYTES, partName, sha256Bytes, splitBytes } from "./split_large_files";
+import { installChunkedPckLoader, replaceServiceWorkerPckCacheList } from "./web_pck_loader";
 
 type ProjectMeta = {
   app: {
@@ -21,6 +23,9 @@ const INDEX_PATH = join(WEB_DIR, "index.html");
 const META_PATH = join(ROOT, "game/data/project_meta.json");
 const BACKDROP_PATH = join(ROOT, "game/assets/ui/menu_backdrop.png");
 const ICON_PATH = join(ROOT, "game/assets/ui/icon_app_512.png");
+const PCK_PATH = join(WEB_DIR, "index.pck");
+const PCK_PARTS_PATH = join(WEB_DIR, "index.pck.parts.json");
+const SERVICE_WORKER_PATH = join(WEB_DIR, "index.service.worker.js");
 
 function escapeHtml(value: string): string {
   return value
@@ -38,6 +43,44 @@ if (!existsSync(META_PATH)) {
 }
 
 const meta = JSON.parse(readFileSync(META_PATH, "utf8")) as ProjectMeta;
+if (!existsSync(PCK_PATH)) throw new Error(`Missing exported Web PCK: ${PCK_PATH}`);
+const pckBytes = readFileSync(PCK_PATH);
+let pckPartNames: string[] = [];
+if (pckBytes.byteLength > MAX_SINGLE_FILE_BYTES && !existsSync(SERVICE_WORKER_PATH)) {
+  throw new Error(`Missing exported service worker: ${SERVICE_WORKER_PATH}`);
+}
+const serviceWorkerSource = pckBytes.byteLength > MAX_SINGLE_FILE_BYTES
+  ? readFileSync(SERVICE_WORKER_PATH, "utf8")
+  : "";
+const patchedServiceWorker = pckBytes.byteLength > MAX_SINGLE_FILE_BYTES
+  ? replaceServiceWorkerPckCacheList(serviceWorkerSource, splitBytes(pckBytes).map((_part, index) => partName("index.pck", index)))
+  : "";
+for (const name of readdirSync(WEB_DIR)) {
+  if (name.startsWith("index.pck.part-") || name === "index.pck.parts.json") {
+    unlinkSync(join(WEB_DIR, name));
+  }
+}
+if (pckBytes.byteLength > MAX_SINGLE_FILE_BYTES) {
+  const parts = splitBytes(pckBytes);
+  const partRecords = parts.map((part, index) => {
+    const name = partName("index.pck", index);
+    if (part.byteLength >= 25_000_000) {
+      throw new Error(`Web PCK part exceeds the 25 MB file limit: ${name} (${part.byteLength} bytes)`);
+    }
+    writeFileSync(join(WEB_DIR, name), part);
+    pckPartNames.push(name);
+    return { name, size_bytes: part.byteLength, sha256: sha256Bytes(part) };
+  });
+  writeFileSync(PCK_PARTS_PATH, `${JSON.stringify({
+    schema_version: 1,
+    file_name: "index.pck",
+    size_bytes: pckBytes.byteLength,
+    sha256: sha256Bytes(pckBytes),
+    parts: partRecords,
+  }, null, 2)}\n`);
+  unlinkSync(PCK_PATH);
+  writeFileSync(SERVICE_WORKER_PATH, patchedServiceWorker);
+}
 const title = `${meta.app.names.zh} / ${meta.app.names.en}`;
 const description =
   "《守望·永昌》是一款以明代沿海卫所文化为背景的 2D 割草生存 Roguelite，参加 2026 OSGJ 开源游戏开发大赛。";
@@ -120,9 +163,10 @@ html = html.replace(/<html\b[^>]*>/i, '<html lang="zh-CN">');
 html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
 html = html.replace("</head>", `${tags}\t</head>`);
 html = injectMobileOrientationShell(html);
+if (pckPartNames.length > 0) html = installChunkedPckLoader(html);
 html = html.replace(/<meta name="description"[^>]*>\s*/gi, (match, offset) =>
   offset < html.indexOf(tags) ? "" : match,
 );
 writeFileSync(INDEX_PATH, html);
 
-console.log(`enhanced ${INDEX_PATH}`);
+console.log(`enhanced ${INDEX_PATH}${pckPartNames.length ? `; split index.pck into ${pckPartNames.length} parts (max ${MAX_SINGLE_FILE_BYTES} bytes each)` : ""}`);

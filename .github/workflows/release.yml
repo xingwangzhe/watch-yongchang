@@ -30,6 +30,7 @@ jobs:
         run: |
           bun run tools/sync_project_env.ts --check
           bun test tools/sync_project_env.test.ts
+          bun test tools/split_large_files.test.ts
           python3 tools/test_package_release.py
 
       - name: Verify tag matches game version
@@ -621,14 +622,21 @@ jobs:
             echo "threads=false"
             grep -q '"ensureCrossOriginIsolationHeaders":false' game/build/web/index.html
             echo "cross_origin_isolation_required=false"
-            LIMIT=$((30 * 1024 * 1024))
-            for file in index.wasm index.pck; do
-              SIZE="$(stat -c '%s' "game/build/web/$file")"
-              echo "$file bytes=$SIZE limit=$LIMIT"
-              test "$SIZE" -lt "$LIMIT"
-            done
+            LIMIT=$((25 * 1024 * 1024))
+            SIZE="$(stat -c '%s' game/build/web/index.wasm)"
+            echo "index.wasm bytes=$SIZE limit=$LIMIT"
+            test "$SIZE" -lt "$LIMIT"
             find game/build/web -name '*.import' -delete
             bun run tools/enhance_web_export.ts
+            if [ -f game/build/web/index.pck.parts.json ]; then
+              test ! -e game/build/web/index.pck
+              grep -q 'index.pck.parts.json' game/build/web/index.html
+            fi
+            while IFS= read -r -d '' file; do
+              SIZE="$(stat -c '%s' "$file")"
+              echo "single_file=${file#game/build/web/} bytes=$SIZE max=24999999"
+              test "$SIZE" -lt 25000000
+            done < <(find game/build/web -type f -print0)
             test -s game/build/web/social-card.png
             test -s game/build/web/icon-512.png
             grep -q 'property="og:title"' game/build/web/index.html
@@ -874,8 +882,19 @@ jobs:
             echo "::error::ATOMGIT_TOKEN secret is required to mirror releases."
             exit 1
           }
-          NOTES="$(gh release view "$GITHUB_REF_NAME" --repo "$GH_REPO" --json body --jq .body)"
-          test -n "$NOTES"
+          SOURCE_RELEASE="$RUNNER_TEMP/github-release.json"
+          gh api "repos/${GH_REPO}/releases/tags/${GITHUB_REF_NAME}" > "$SOURCE_RELEASE"
+          NOTES="$(jq -er '.body' "$SOURCE_RELEASE")"
+          RELEASE_NAME="$(jq -er '.name' "$SOURCE_RELEASE")"
+          GITHUB_ASSETS="$RUNNER_TEMP/github-release-assets"
+          mkdir -p "$GITHUB_ASSETS"
+          gh release download "$GITHUB_REF_NAME" --repo "$GH_REPO" --dir "$GITHUB_ASSETS"
+          EXPECTED_ASSETS="$RUNNER_TEMP/github-release-asset-names.expected"
+          ACTUAL_ASSETS="$RUNNER_TEMP/github-release-asset-names.actual"
+          jq -r '.assets[].name' "$SOURCE_RELEASE" | sort > "$EXPECTED_ASSETS"
+          find "$GITHUB_ASSETS" -maxdepth 1 -type f -printf '%f\n' | sort > "$ACTUAL_ASSETS"
+          diff -u "$EXPECTED_ASSETS" "$ACTUAL_ASSETS"
+          FILES=("$GITHUB_ASSETS"/*)
           cat > "$RUNNER_TEMP/atomgit-askpass" <<'ASKPASS'
           #!/bin/sh
           case "$1" in
@@ -900,7 +919,7 @@ jobs:
           RESPONSE="$RUNNER_TEMP/atomgit-release.json"
           ENCODED_TAG="$(jq -rn --arg value "$GITHUB_REF_NAME" '$value|@uri')"
           RELEASE_BODY="$(jq -n --arg tag "$GITHUB_REF_NAME" \
-            --arg name "守望 · 永昌 $GITHUB_REF_NAME" \
+            --arg name "$RELEASE_NAME" \
             --arg body "$NOTES" \
             --arg commit "$GITHUB_SHA" \
             '{tag_name:$tag,name:$name,body:$body,target_commitish:$commit,release_status:"latest"}')"
@@ -930,11 +949,21 @@ jobs:
           STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
             --header "$AUTH_HEADER" --get "${API}/releases/${ENCODED_TAG}")"
           if [[ "$STATUS" == 2* ]]; then
+            while IFS= read -r asset_id; do
+              DELETE_STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
+                --request DELETE "${API}/releases/${ENCODED_TAG}/attach_files/${asset_id}" \
+                --header "$AUTH_HEADER")"
+              if [[ "$DELETE_STATUS" != 2* ]]; then
+                echo "::error::Unable to replace AtomGit attachment ${asset_id} (HTTP ${DELETE_STATUS})."
+                cat "$RESPONSE"
+                exit 1
+              fi
+            done < <(jq -r '.assets[]? | select(.type=="attach") | .id' "$RESPONSE")
             STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
               --request PATCH "${API}/releases/${ENCODED_TAG}" \
               --header "$AUTH_HEADER" \
               --header 'Content-Type: application/json' \
-              --data "$(jq -n --arg name "守望 · 永昌 $GITHUB_REF_NAME" \
+              --data "$(jq -n --arg name "$RELEASE_NAME" \
                 --arg body "$NOTES" '{name:$name,body:$body,release_status:"latest"}')")"
           elif [[ "$STATUS" == 404 ]]; then
             STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
