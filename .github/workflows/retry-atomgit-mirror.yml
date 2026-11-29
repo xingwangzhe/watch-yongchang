@@ -1,0 +1,36 @@
+name: Retry AtomGit mirror
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub release tag to mirror to AtomGit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atomgit-mirror-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Mirror Git and Release to AtomGit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - name: Sync Git repository and release
+        shell: bash
+        env:
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: bash .github/scripts/mirror_atomgit_release.sh
