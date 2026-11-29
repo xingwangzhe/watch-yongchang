@@ -41,6 +41,32 @@ jobs:
           test "v${GAME_VERSION}" = "${GITHUB_REF_NAME}"
           echo "Release tag ${GITHUB_REF_NAME} matches game version ${GAME_VERSION}."
 
+      - name: Preflight AtomGit source mirror
+        shell: bash
+        env:
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$ATOMGIT_TOKEN" || {
+            echo "::error::ATOMGIT_TOKEN secret is required to mirror releases."
+            exit 1
+          }
+          cat > "$RUNNER_TEMP/atomgit-askpass" <<'ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' 'xingwangzhe' ;;
+            *Password*) printf '%s\n' "$ATOMGIT_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          ASKPASS
+          chmod 700 "$RUNNER_TEMP/atomgit-askpass"
+          export GIT_ASKPASS="$RUNNER_TEMP/atomgit-askpass"
+          export GIT_TERMINAL_PROMPT=0
+          git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
+          git fetch --no-tags atomgit main
+          git push --dry-run --force atomgit "$GITHUB_SHA:refs/heads/main"
+          git push --dry-run --force --prune atomgit "refs/tags/*:refs/tags/*"
+
       - name: Asset red lines
         shell: bash
         run: |
@@ -909,7 +935,15 @@ jobs:
           git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
           git fetch --no-tags atomgit main
           git push --force atomgit "$GITHUB_SHA:refs/heads/main"
-          git push --force atomgit "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git push --force --prune atomgit "refs/tags/*:refs/tags/*"
+          EXPECTED_REFS="$RUNNER_TEMP/atomgit-refs.expected"
+          ACTUAL_REFS="$RUNNER_TEMP/atomgit-refs.actual"
+          {
+            printf '%s refs/heads/main\n' "$GITHUB_SHA"
+            git for-each-ref --format='%(objectname) %(refname)' refs/tags
+          } | sort > "$EXPECTED_REFS"
+          git ls-remote --refs atomgit refs/heads/main 'refs/tags/*' | sort > "$ACTUAL_REFS"
+          diff -u "$EXPECTED_REFS" "$ACTUAL_REFS"
           API="https://api.atomgit.com/api/v5/repos/xingwangzhe/watch-yongchang"
           AUTH_HEADER="Authorization: Bearer ${ATOMGIT_TOKEN}"
           RESPONSE="$RUNNER_TEMP/atomgit-release.json"
