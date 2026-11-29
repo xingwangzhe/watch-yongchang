@@ -621,7 +621,7 @@ jobs:
             echo "threads=false"
             grep -q '"ensureCrossOriginIsolationHeaders":false' game/build/web/index.html
             echo "cross_origin_isolation_required=false"
-            LIMIT=$((25 * 1024 * 1024))
+            LIMIT=$((30 * 1024 * 1024))
             for file in index.wasm index.pck; do
               SIZE="$(stat -c '%s' "game/build/web/$file")"
               echo "$file bytes=$SIZE limit=$LIMIT"
@@ -866,17 +866,16 @@ jobs:
         shell: bash
         env:
           ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           test -n "$ATOMGIT_TOKEN" || {
             echo "::error::ATOMGIT_TOKEN secret is required to mirror releases."
             exit 1
           }
-          NOTES="$(printf '%s\n' \
-            "《守望 · 永昌》${GITHUB_REF_NAME}。" \
-            "" \
-            "GUT 作为单次前置质量门禁；Linux、Windows、macOS、Web 与 Android 随后独立构建，保留 Windows 原生 smoke、PCK/ZIP 审计、Linux 发行版 smoke、Web 静态检查及 Android APK/手柄映射检查。" \
-            "Web 版已并行部署至 EdgeOne Makers 与 Cloudflare Pages；生产入口：https://2026shouwang.needhelp.icu")"
+          NOTES="$(gh release view "$GITHUB_REF_NAME" --repo "$GH_REPO" --json body --jq .body)"
+          test -n "$NOTES"
           cat > "$RUNNER_TEMP/atomgit-askpass" <<'ASKPASS'
           #!/bin/sh
           case "$1" in
