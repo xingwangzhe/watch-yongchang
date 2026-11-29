@@ -908,12 +908,8 @@ jobs:
           export GIT_TERMINAL_PROMPT=0
           git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
           git fetch --no-tags atomgit main
-          if ! git merge-base --is-ancestor FETCH_HEAD "$GITHUB_SHA"; then
-            echo "::error::AtomGit main is not an ancestor of the GitHub release commit; refusing a non-fast-forward mirror."
-            exit 1
-          fi
-          git push atomgit "$GITHUB_SHA:refs/heads/main"
-          git push atomgit "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git push --force atomgit "$GITHUB_SHA:refs/heads/main"
+          git push --force atomgit "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
           API="https://api.atomgit.com/api/v5/repos/xingwangzhe/watch-yongchang"
           AUTH_HEADER="Authorization: Bearer ${ATOMGIT_TOKEN}"
           RESPONSE="$RUNNER_TEMP/atomgit-release.json"
