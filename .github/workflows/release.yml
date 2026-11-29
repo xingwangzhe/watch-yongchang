@@ -737,6 +737,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
 
       - name: Download GUT log
         uses: actions/download-artifact@v4
@@ -870,6 +872,30 @@ jobs:
             echo "::error::ATOMGIT_TOKEN secret is required to mirror releases."
             exit 1
           }
+          NOTES="$(printf '%s\n' \
+            "《守望 · 永昌》${GITHUB_REF_NAME}。" \
+            "" \
+            "GUT 作为单次前置质量门禁；Linux、Windows、macOS、Web 与 Android 随后独立构建，保留 Windows 原生 smoke、PCK/ZIP 审计、Linux 发行版 smoke、Web 静态检查及 Android APK/手柄映射检查。" \
+            "Web 版已并行部署至 EdgeOne Makers 与 Cloudflare Pages；生产入口：https://2026shouwang.needhelp.icu")"
+          cat > "$RUNNER_TEMP/atomgit-askpass" <<'ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' 'xingwangzhe' ;;
+            *Password*) printf '%s\n' "$ATOMGIT_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          ASKPASS
+          chmod 700 "$RUNNER_TEMP/atomgit-askpass"
+          export GIT_ASKPASS="$RUNNER_TEMP/atomgit-askpass"
+          export GIT_TERMINAL_PROMPT=0
+          git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
+          git fetch --no-tags atomgit main
+          if ! git merge-base --is-ancestor FETCH_HEAD "$GITHUB_SHA"; then
+            echo "::error::AtomGit main is not an ancestor of the GitHub release commit; refusing a non-fast-forward mirror."
+            exit 1
+          fi
+          git push atomgit "$GITHUB_SHA:refs/heads/main"
+          git push atomgit "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
           API="https://api.atomgit.com/api/v5/repos/xingwangzhe/watch-yongchang"
           AUTH_HEADER="Authorization: Bearer ${ATOMGIT_TOKEN}"
           RESPONSE="$RUNNER_TEMP/atomgit-release.json"
@@ -879,6 +905,29 @@ jobs:
             --arg body "$NOTES" \
             --arg commit "$GITHUB_SHA" \
             '{tag_name:$tag,name:$name,body:$body,target_commitish:$commit,release_status:"latest"}')"
+          if [[ "$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")" != "$GITHUB_SHA" ]]; then
+            echo "::error::The mirrored tag does not point to the GitHub release commit."
+            exit 1
+          fi
+          FILES=(
+            release-assets/watch-yongchang-linux.zip
+            release-assets/watch-yongchang-windows.zip
+            release-assets/watch-yongchang-macos.zip
+            release-assets/watch-yongchang-web.zip
+            release-assets/watch-yongchang-android.apk
+            release-assets/watch-yongchang-source.zip
+            release-assets/watch-yongchang-linux.x86_64
+            release-assets/watch-yongchang-linux.pck
+            release-assets/watch-yongchang-windows.exe
+            release-assets/watch-yongchang-windows.pck
+            release-assets/release-manifest.json
+            release-assets/SHA256SUMS.txt
+            release-assets/CI-BUILD-REPORT.md
+            release-assets/RELEASE-README.md
+          )
+          for file in "${FILES[@]}"; do
+            test -s "$file"
+          done
           STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
             --header "$AUTH_HEADER" --get "${API}/releases/${ENCODED_TAG}")"
           if [[ "$STATUS" == 2* ]]; then
@@ -888,12 +937,16 @@ jobs:
               --header 'Content-Type: application/json' \
               --data "$(jq -n --arg name "守望 · 永昌 $GITHUB_REF_NAME" \
                 --arg body "$NOTES" '{name:$name,body:$body,release_status:"latest"}')")"
-          else
+          elif [[ "$STATUS" == 404 ]]; then
             STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
               --request POST "${API}/releases" \
               --header "$AUTH_HEADER" \
               --header 'Content-Type: application/json' \
               --data "$RELEASE_BODY")"
+          else
+            echo "::error::AtomGit release lookup failed with HTTP ${STATUS}."
+            cat "$RESPONSE"
+            exit 1
           fi
           if [[ "$STATUS" != 2* ]]; then
             echo "::error::AtomGit release creation failed with HTTP ${STATUS}."
