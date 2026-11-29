@@ -1,0 +1,83 @@
+import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { create as createFont } from "fontkit";
+
+const root = join(import.meta.dir, "..");
+const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const fontsDir = join(root, "game/assets/fonts");
+const wrapperPath = join(fontsDir, "LXGWWenKai-Regular.tres");
+const fontFiles = readdirSync(fontsDir).filter((name) => /^LXGWWenKai-Regular(?:-\d+)?\.woff$/.test(name)).sort();
+const required = "永昌守夜灯下夜市繁體简体測試數字0123456789，。！？（）【】—·★☆抵达髙異体";
+
+function run(args: string[]) {
+  return spawnSync("bun", args, { cwd: root, encoding: "utf8", timeout: 120_000 });
+}
+
+describe("LXGW runtime WOFF font chain", () => {
+  test("all game exports regenerate font data before Godot", () => {
+    for (const script of ["build", "build:web", "build:android", "build:windows", "build:macos"]) {
+      expect(packageJson.scripts["pre" + script]).toBe("bun run assets:font");
+      expect(packageJson.scripts[script]).not.toContain("assets:font");
+    }
+    expect(packageJson.scripts["prebuild:web:debug"]).toBe("bun run assets:font");
+    expect(packageJson.scripts["build:web:debug"]).toBe("bun tools/build_game.ts Web --debug");
+  });
+
+  test("font build is deterministic and WOFF parts preserve full source glyphs", () => {
+    const first = run(["tools/optimize_font.ts"]);
+    expect(first.status).toBe(0);
+    const before = new Map(fontFiles.map((name) => [name, readFileSync(join(fontsDir, name))]));
+    const second = run(["tools/optimize_font.ts"]);
+    expect(second.status).toBe(0);
+    const afterFiles = readdirSync(fontsDir).filter((name) => /^LXGWWenKai-Regular(?:-\d+)?\.woff$/.test(name)).sort();
+    expect(afterFiles).toEqual([...before.keys()]);
+    for (const name of afterFiles) {
+      expect(createHash("sha256").update(readFileSync(join(fontsDir, name))).digest("hex")).toBe(
+        createHash("sha256").update(before.get(name)!).digest("hex"),
+      );
+    }
+
+    const source = createFont(readFileSync(join(root, "tools/fonts/LXGWWenKai-Regular-full.woff2")));
+    const parts = afterFiles.map((name) => createFont(readFileSync(join(fontsDir, name))));
+    const covered = new Set(parts.flatMap((font) => font.characterSet));
+    for (const cp of source.characterSet) expect(covered.has(cp), `missing U+${cp.toString(16)}`).toBe(true);
+    for (const char of required) expect(covered.has(char.codePointAt(0)!)).toBe(true);
+    for (const cp of [0x8fbe, 0x4e00, 0x9fff, 0xfa4f]) {
+      const sourcePath = source.glyphForCodePoint(cp).path.toSVG();
+      const part = parts.find((font) => font.hasGlyphForCodePoint(cp));
+      expect(part, `no WOFF part has U+${cp.toString(16)}`).toBeDefined();
+      expect(part!.glyphForCodePoint(cp).path.toSVG()).toBe(sourcePath);
+    }
+
+    const wrapper = readFileSync(wrapperPath, "utf8");
+    expect(wrapper).toContain('base_font = ExtResource("font_0")');
+    expect((wrapper.match(/ExtResource\("font_\d+"\)/g) ?? []).length).toBe(afterFiles.length);
+    expect(readFileSync(join(root, "game/project.godot"), "utf8")).toContain(
+      'theme/custom_font="res://assets/fonts/LXGWWenKai-Regular.tres"',
+    );
+  }, 180_000);
+
+  test("runtime text and dynamic code points are covered", () => {
+    const fonts = fontFiles.map((name) => createFont(readFileSync(join(fontsDir, name))));
+    const covered = new Set(fonts.flatMap((font) => font.characterSet));
+    const runtimeSources = ["game/data/i18n/zh.json", "game/data/i18n/en.json", "game/data/credits.json", "game/data/codex.json", "game/data/upgrades.json", "game/data/jinshi_blessings.json", "game/scripts/autoload/locale.gd", "game/scripts/ui/codex.gd", "game/scripts/ui/about_roll.gd"];
+    for (const path of runtimeSources) {
+      const content = readFileSync(join(root, path), "utf8");
+      for (const match of content.matchAll(/[\p{Script=Han}，。！？：；（）【】《》「」『』—·…]/gu)) {
+        expect(covered.has(match[0].codePointAt(0)!), `${path} missing ${match[0]}`).toBe(true);
+      }
+    }
+    for (const char of "%+-−×÷=.:,，。！？（）()[]{}<>/_·:：~～…") expect(covered.has(char.codePointAt(0)!)).toBe(true);
+  });
+
+  test("official font source is pinned and no environment secrets are scanned", () => {
+    const source = readFileSync(join(import.meta.dir, "optimize_font.ts"), "utf8");
+    expect(source).toContain("e82cd9cfab909e55fcc72adfa7e21eda3b3ebc0a48fe50a57adbf054fb3a0d80");
+    expect(source).not.toContain('join(ROOT, ".env")');
+    expect(source).toContain("targetFormat: \"woff\"");
+    expect(source).toContain("CHUNK_SIZE = 3500");
+  });
+});

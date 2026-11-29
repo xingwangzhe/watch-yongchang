@@ -1,0 +1,19 @@
+[gd_resource type="FontVariation" load_steps=15 format=3]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular.woff" id="font_0"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-01.woff" id="font_1"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-02.woff" id="font_2"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-03.woff" id="font_3"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-04.woff" id="font_4"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-05.woff" id="font_5"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-06.woff" id="font_6"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-07.woff" id="font_7"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-08.woff" id="font_8"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-09.woff" id="font_9"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-10.woff" id="font_10"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-11.woff" id="font_11"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-12.woff" id="font_12"]
+[ext_resource type="FontFile" path="res://assets/fonts/LXGWWenKai-Regular-13.woff" id="font_13"]
+
+[resource]
+base_font = ExtResource("font_0")
+fallbacks = Array[Font]([ExtResource("font_1"), ExtResource("font_2"), ExtResource("font_3"), ExtResource("font_4"), ExtResource("font_5"), ExtResource("font_6"), ExtResource("font_7"), ExtResource("font_8"), ExtResource("font_9"), ExtResource("font_10"), ExtResource("font_11"), ExtResource("font_12"), ExtResource("font_13")])

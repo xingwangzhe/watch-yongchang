@@ -623,6 +623,7 @@ def main() -> int:
     RESULTS["game_version"] = game_version
     save_results(output)
     run("dora-static-check", ["python3", "dora/build.py", "--check"], output)
+    run("font-subset", ["bun", "run", "assets:font"], output, timeout=300)
     run("import", [godot, "--headless", "--path", "game", "--import"], output, timeout=300)
     gut = run(
         "gut-full",

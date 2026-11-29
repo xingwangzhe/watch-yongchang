@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="守望·永昌"
-config/version="1.12.4"
+config/version="1.13.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/max_fps=60
@@ -43,7 +43,12 @@ enabled=PackedStringArray("res://addons/gut/plugin.cfg", "res://addons/godot_mcp
 
 [gui]
 
-theme/custom_font="res://assets/fonts/LXGWWenKai-Regular.woff2"
+theme/custom_font="res://assets/fonts/LXGWWenKai-Regular.tres"
+
+[input_devices]
+
+[input_devices/pointing]
+emulate_touch_from_mouse=true
 
 [input]
 

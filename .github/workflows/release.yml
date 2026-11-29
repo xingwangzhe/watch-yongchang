@@ -609,6 +609,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p game/build/web ci-artifacts/web/site
+          bun run assets:font
           CHECK_LOG="$RUNNER_TEMP/web-build-check.log"
           {
             "$GODOT_BIN" --headless --path game --export-release Web
@@ -858,3 +859,68 @@ jobs:
               --notes "$NOTES" \
               --generate-notes
           fi
+
+      - name: Mirror release to AtomGit
+        shell: bash
+        env:
+          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$ATOMGIT_TOKEN" || {
+            echo "::error::ATOMGIT_TOKEN secret is required to mirror releases."
+            exit 1
+          }
+          API="https://api.atomgit.com/api/v5/repos/xingwangzhe/watch-yongchang"
+          AUTH_HEADER="Authorization: Bearer ${ATOMGIT_TOKEN}"
+          RESPONSE="$RUNNER_TEMP/atomgit-release.json"
+          ENCODED_TAG="$(jq -rn --arg value "$GITHUB_REF_NAME" '$value|@uri')"
+          RELEASE_BODY="$(jq -n --arg tag "$GITHUB_REF_NAME" \
+            --arg name "守望 · 永昌 $GITHUB_REF_NAME" \
+            --arg body "$NOTES" \
+            --arg commit "$GITHUB_SHA" \
+            '{tag_name:$tag,name:$name,body:$body,target_commitish:$commit,release_status:"latest"}')"
+          STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
+            --header "$AUTH_HEADER" --get "${API}/releases/${ENCODED_TAG}")"
+          if [[ "$STATUS" == 2* ]]; then
+            STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
+              --request PATCH "${API}/releases/${ENCODED_TAG}" \
+              --header "$AUTH_HEADER" \
+              --header 'Content-Type: application/json' \
+              --data "$(jq -n --arg name "守望 · 永昌 $GITHUB_REF_NAME" \
+                --arg body "$NOTES" '{name:$name,body:$body,release_status:"latest"}')")"
+          else
+            STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
+              --request POST "${API}/releases" \
+              --header "$AUTH_HEADER" \
+              --header 'Content-Type: application/json' \
+              --data "$RELEASE_BODY")"
+          fi
+          if [[ "$STATUS" != 2* ]]; then
+            echo "::error::AtomGit release creation failed with HTTP ${STATUS}."
+            cat "$RESPONSE"
+            exit 1
+          fi
+          for file in "${FILES[@]}"; do
+            name="$(basename "$file")"
+            ENCODED_NAME="$(jq -rn --arg value "$name" '$value|@uri')"
+            UPLOAD_META="$RUNNER_TEMP/atomgit-upload.json"
+            UPLOAD_STATUS="$(curl --silent --show-error --output "$UPLOAD_META" --write-out '%{http_code}' \
+              --header "$AUTH_HEADER" --get \
+              --data-urlencode "file_name=$name" \
+              "${API}/releases/${ENCODED_TAG}/upload_url")"
+            if [[ "$UPLOAD_STATUS" != 2* ]]; then
+              echo "::error::AtomGit upload URL request failed for ${name} (HTTP ${UPLOAD_STATUS})."
+              cat "$UPLOAD_META"
+              exit 1
+            fi
+            UPLOAD_URL="$(jq -er '.url' "$UPLOAD_META")"
+            jq -e '.headers|type=="object"' "$UPLOAD_META" >/dev/null
+            HEADER_ARGS=()
+            while IFS=$'\t' read -r key value; do
+              HEADER_ARGS+=(--header "$key: $value")
+            done < <(jq -r '.headers|to_entries[]|[.key,.value]|@tsv' "$UPLOAD_META")
+            curl --fail --silent --show-error --request PUT \
+              --upload-file "$file" --header "Content-Disposition: attachment; filename*=UTF-8''${ENCODED_NAME}" \
+              "${HEADER_ARGS[@]}" "$UPLOAD_URL" >/dev/null
+            echo "Mirrored ${name} to AtomGit."
+          done

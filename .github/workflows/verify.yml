@@ -511,6 +511,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p game/build/web
+          bun run assets:font
           "$GODOT_BIN" --headless --path game --export-release Web
           for file in index.html index.js index.wasm index.pck; do
             test -s "game/build/web/$file"

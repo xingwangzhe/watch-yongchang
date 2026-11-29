@@ -1661,7 +1661,7 @@
       "license": "SIL Open Font License 1.1",
       "license_url": "https://openfontlicense.org/open-font-license-official-text/",
       "url": "https://github.com/lxgw/LxgwWenKai",
-      "file": "res://assets/fonts/LXGWWenKai-Regular.woff2",
+      "file": "res://assets/fonts/LXGWWenKai-Regular.tres",
       "notice_zh": "Copyright 2021-2026 LXGW；Copyright 2020 The Klee Project Authors。保留字体名称：霞鹜、霞鶩、落霞孤鹜、落霞孤鶩、LXGW。运行时字体按实际界面文案子集化并以 WOFF2 内嵌；依据 OFL 附加许可仅用于游戏内嵌，不提供可安装桌面字体。许可全文：game/assets/fonts/OFL.txt。",
       "notice_en": "Copyright 2021-2026 LXGW; Copyright 2020 The Klee Project Authors. Reserved font names: 霞鹜, 霞鶩, 落霞孤鹜, 落霞孤鶩, LXGW. The runtime font is subsetted to shipped interface text and embedded as WOFF2 under the OFL additional permission for web-font delivery; it is not distributed as an installable desktop font. Full license: game/assets/fonts/OFL.txt."
     }

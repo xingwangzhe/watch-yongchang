@@ -8,11 +8,25 @@
     "env:test": "bun test tools/sync_project_env.test.ts",
     "verify:env": "bun run env:check && bun run env:test",
     "assets:font": "bun tools/optimize_font.ts",
+    "prebuild": "bun run assets:font",
+    "prebuild:web": "bun run assets:font",
+    "prebuild:web:debug": "bun run assets:font",
+    "prebuild:android": "bun run assets:font",
+    "prebuild:windows": "bun run assets:font",
+    "prebuild:macos": "bun run assets:font",
+    "build": "bun tools/build_game.ts Linux",
+    "build:web": "bun tools/build_game.ts Web",
+    "build:web:debug": "bun tools/build_game.ts Web --debug",
+    "debug:web:phone": "bun tools/mobile_web_scenes.ts",
+    "build:android": "bun tools/build_game.ts \"Android Phone and Handheld\"",
+    "build:windows": "bun tools/build_game.ts Windows",
+    "build:macos": "bun tools/build_game.ts macOS",
     "assets:images": "bun tools/optimize_runtime_images.ts",
     "assets:optimize": "bun run assets:font && bun run assets:images",
     "assets:check": "bun run assets:font -- --check && bun run assets:images -- --check"
   },
   "devDependencies": {
+    "fontkit": "^3.0.0",
     "sharp": "0.35.5",
     "subset-font": "2.9.0"
   }

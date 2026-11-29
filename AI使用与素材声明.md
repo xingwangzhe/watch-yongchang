@@ -107,7 +107,7 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
 | GUT 9.7.1 | Bitwes 与贡献者 | MIT | 仅测试，不进入发行包 |
 | Pixel Art Studio | Gamezxz | MIT | 开发期像素工具；不进入发行包 |
 | game-icons.net SVG 98 个 | Delapouite、Lorc、Skoll、Willdabeast、Faithtoken、Caro Asercion | CC BY 3.0 | 武器、UI 与卡牌图标统一使用该图标集；逐项来源见 `ATTRIBUTION.md` 和 `credits.json` |
-| LXGW WenKai / 霞鹜文楷 | LXGW / Klee Project | SIL OFL 1.1 | 全局字体；按运行时文案子集化为 WOFF2 以缩小包体，依据 OFL 附加许可仅作游戏内嵌，不提供可安装字体 |
+| LXGW WenKai / 霞鹜文楷 | LXGW / Klee Project | SIL OFL 1.1 | 全局字体；保留完整源 cmap，校验后无损转换为 WOFF 以避免子集裁剪丢字，依据 OFL 附加许可仅作游戏内嵌，不提供可安装字体 |
 | Samurai Nights | Maik Hoffmann (Majadroid) | CC BY 4.0 | 主菜单/选择页 BGM；MP3 转 OGG |
 | Views From Atop the Jade Kings Throne | Hitctrl | CC BY 3.0 | 关于页 BGM；原始 OGG |
 | Hard Battle 1 | MintoDog | CC0 1.0 | 正篇战斗 BGM；原始 OGG |
