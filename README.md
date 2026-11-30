@@ -175,7 +175,7 @@ bun run verify:env
 python3 dora/build.py --check
 ```
 
-当前 GUT 基线：`289 tests / 289 passed / 182584 asserts`。
+当前 GUT 基线：`289 tests / 289 passed / 237174 asserts`。
 
 CI 与发版：
 

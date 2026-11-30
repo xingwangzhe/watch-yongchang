@@ -45,6 +45,8 @@ var _scroll: ScrollContainer
 var _page_host: VBoxContainer
 var _tabs: GridContainer
 var _tab_buttons: Dictionary = {}
+var _tab_styles: Dictionary = {}
+var _page_cache: Dictionary = {}
 var _detail_overlay: Control
 var _detail_panel: PanelContainer
 var _detail_title: Label
@@ -175,6 +177,8 @@ func _rebuild() -> void:
 		_content.remove_child(child)
 		child.free()
 	_tab_buttons.clear()
+	_tab_styles.clear()
+	_page_cache.clear()
 	_build_header()
 	_build_tabs()
 	_build_scroll_shell()
@@ -604,6 +608,15 @@ func _build_tabs() -> void:
 		button.pressed.connect(select_tab.bind(tab_id))
 		_tabs.add_child(button)
 		_tab_buttons[tab_id] = button
+		var styles := {
+			"normal": _flat_box(Color(0.035, 0.050, 0.050, 0.88), Color(MUTED, 0.20), 4, 9),
+			"hover": _flat_box(Color(GOLD, 0.24), Color(MUTED, 0.20), 4, 9),
+			"pressed": _flat_box(Color(GOLD, 0.30), Color(MUTED, 0.20), 4, 9),
+			"focus": _flat_box(Color(GOLD, 0.22), Color(GOLD, 0.98), 4, 9),
+		}
+		_tab_styles[tab_id] = styles
+		for style_name in styles.keys():
+			button.add_theme_stylebox_override(style_name, styles[style_name])
 	_update_tab_styles()
 
 
@@ -634,19 +647,18 @@ func _update_tab_styles() -> void:
 		var font := INK if active else Color(PAPER, 0.86)
 		button.add_theme_color_override("font_color", font)
 		button.add_theme_color_override("font_hover_color", INK if active else PAPER)
-		button.add_theme_stylebox_override("normal", _flat_box(fill, border, 4, 9))
-		button.add_theme_stylebox_override(
-			"hover",
-			_flat_box(Color(GOLD, 0.24) if not active else Color(GOLD, 0.98), border, 4, 9)
-		)
-		button.add_theme_stylebox_override(
-			"pressed",
-			_flat_box(Color(GOLD, 0.30) if not active else GOLD, border, 4, 9)
-		)
-		button.add_theme_stylebox_override(
-			"focus",
-			_flat_box(Color(GOLD, 0.22), Color(GOLD, 0.98), 4, 9)
-		)
+		var styles: Dictionary = _tab_styles.get(tab_id, {})
+		if styles.is_empty():
+			continue
+		var normal := styles["normal"] as StyleBoxFlat
+		normal.bg_color = fill
+		normal.border_color = border
+		var hover := styles["hover"] as StyleBoxFlat
+		hover.bg_color = Color(GOLD, 0.24) if not active else Color(GOLD, 0.98)
+		hover.border_color = border
+		var pressed := styles["pressed"] as StyleBoxFlat
+		pressed.bg_color = Color(GOLD, 0.30) if not active else GOLD
+		pressed.border_color = border
 
 
 func _build_scroll_shell() -> void:
@@ -679,25 +691,37 @@ func _build_scroll_shell() -> void:
 func _build_active_page() -> void:
 	if _page_host == null:
 		return
+	var page := _page_cache.get(active_tab) as Control
+	var rebuilt := page == null
+	if rebuilt:
+		var container := VBoxContainer.new()
+		container.name = "CodexPage_%s" % active_tab
+		container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		container.add_theme_constant_override("separation", 16)
+		var host := _page_host
+		_page_host = container
+		match active_tab:
+			"cards":
+				_build_cards_page()
+			"upgrades":
+				_build_upgrades_page()
+			"equipment":
+				_build_equipment_page()
+			"weapons":
+				_build_weapons_page()
+			"enemies":
+				_build_enemies_page()
+			"maps":
+				_build_maps_page()
+			"history":
+				_build_history_page()
+		_page_host = host
+		host.add_child(container)
+		_page_cache[active_tab] = container
+		page = container
 	for child in _page_host.get_children():
-		_page_host.remove_child(child)
-		child.free()
-	match active_tab:
-		"cards":
-			_build_cards_page()
-		"upgrades":
-			_build_upgrades_page()
-		"equipment":
-			_build_equipment_page()
-		"weapons":
-			_build_weapons_page()
-		"enemies":
-			_build_enemies_page()
-		"maps":
-			_build_maps_page()
-		"history":
-			_build_history_page()
-	if is_inside_tree():
+		child.visible = child == page
+	if rebuilt and is_inside_tree():
 		_apply_responsive_layout()
 
 
@@ -1090,19 +1114,26 @@ func _upgrade_card(family: String, card_id: String, definition: Dictionary) -> P
 	culture.tooltip_text = culture_text
 	culture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(culture)
+	var source_text := GameData.source_label(definition)
 	column.add_child(_source_line("%s · %s" % [
 		Locale.t("codex.upgrades.source"),
-		GameData.source_label(definition),
+		source_text,
 	]))
-	_attach_detail(panel, _upgrade_detail(family, definition))
+	_attach_detail(panel, _upgrade_detail(family, definition, effects, source_text, true))
 	return panel
 
 
-func _upgrade_detail(family: String, definition: Dictionary) -> Dictionary:
+func _upgrade_detail(
+	family: String,
+	definition: Dictionary,
+	effects_text: String = "",
+	source_text: String = "",
+	effects_ready: bool = false
+) -> Dictionary:
 	var spec := _upgrade_family_spec(family)
 	var accent := Color(str(spec.get("accent", "#79a9bf")))
 	var rarity := str(definition.get("rarity", "common"))
-	var effects := _upgrade_effect_text(definition)
+	var effects := effects_text if effects_ready else _upgrade_effect_text(definition)
 	var badges: Array = [
 		{"text": _upgrade_kind_label(family), "color": accent},
 		{"text": UpgradeCatalog.rarity_label(rarity), "color": _rarity_color(rarity)},
@@ -1133,7 +1164,7 @@ func _upgrade_detail(family: String, definition: Dictionary) -> Dictionary:
 		"icon_path": str(definition.get("icon", "")),
 		"badges": badges,
 		"sections": sections,
-		"source": GameData.source_label(definition),
+		"source": source_text if not source_text.is_empty() else GameData.source_label(definition),
 	}
 
 

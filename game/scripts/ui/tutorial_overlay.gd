@@ -38,6 +38,8 @@ var _content_margin: MarginContainer
 var _content_scroll: ScrollContainer
 var _portrait := false
 var _ui_scale := 1.0
+var _layout_screen_size := Vector2.ZERO
+var _layout_safe := Vector4.ZERO
 
 
 func _ready() -> void:
@@ -138,7 +140,8 @@ func _refresh(_code: String = "") -> void:
 		tab.text = Locale.t("tutorial.tab_%s" % ["controls", "culture", "systems", "attributes"][index])
 		tab.button_pressed = index == _page
 		tab.add_theme_stylebox_override("normal", _tab_style(index == _page))
-	_apply_responsive_layout()
+	# 翻页与打开复用已缓存的屏幕尺寸，避免重复同步 JS 调用与 DOM reflow。
+	_apply_responsive_layout_cached()
 
 
 func _apply_responsive_layout() -> void:
@@ -153,9 +156,17 @@ func _apply_responsive_layout() -> void:
 	_apply_responsive_layout_for(viewport_size, screen_size, UILayout.safe_area_insets())
 
 
+func _apply_responsive_layout_cached() -> void:
+	if _layout_screen_size.x <= 0.0 or _layout_screen_size.y <= 0.0:
+		return
+	_apply_responsive_layout_for(get_viewport_rect().size, _layout_screen_size, _layout_safe)
+
+
 func _apply_responsive_layout_for(viewport_size: Vector2, screen_size: Vector2, safe: Vector4) -> void:
 	if not is_instance_valid(_panel):
 		return
+	_layout_screen_size = screen_size
+	_layout_safe = safe
 	_ui_scale = UILayout.display_scale(viewport_size, screen_size)
 	_portrait = screen_size.y > screen_size.x
 	if _portrait:
