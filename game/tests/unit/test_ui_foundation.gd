@@ -16,6 +16,7 @@ func before_each() -> void:
 	GameSettings.sfx_volume = 0.78
 	GameSettings.fps_limit = GameSettings.DEFAULT_FPS_LIMIT
 	GameSettings.vsync = true
+	GameSettings.touch_hud_enabled = false
 	GameSettings.renderer_mode = GameSettings.RENDERER_AUTO
 	GameSettings.vulkan_probe_override = 1
 	GameSettings.web_platform_override = -1
@@ -43,6 +44,7 @@ func after_each() -> void:
 	GameSettings.language = "zh"
 	GameSettings.fps_limit = GameSettings.DEFAULT_FPS_LIMIT
 	GameSettings.vsync = true
+	GameSettings.touch_hud_enabled = false
 	GameSettings.renderer_mode = GameSettings.RENDERER_AUTO
 	GameSettings.vulkan_probe_override = -1
 	GameSettings.web_platform_override = -1
@@ -164,11 +166,13 @@ func test_settings_file_persists_audio_values() -> void:
 func test_settings_file_persists_fps_and_vsync() -> void:
 	GameSettings.set_fps_limit(0)
 	GameSettings.set_vsync(false)
+	GameSettings.set_touch_hud_enabled(true)
 	assert_true(FileAccess.file_exists(TEST_SETTINGS))
 	var config := ConfigFile.new()
 	assert_eq(config.load(TEST_SETTINGS), OK)
 	assert_eq(int(config.get_value("display", "fps_limit", -1)), 0)
 	assert_false(bool(config.get_value("display", "vsync", true)))
+	assert_true(bool(config.get_value("display", "touch_hud_enabled", false)))
 	assert_eq(Engine.max_fps, 0, "unlimited frame limit must clear the engine cap")
 
 
@@ -178,6 +182,16 @@ func test_platform_default_frame_limit_is_capped_on_every_platform() -> void:
 	assert_eq(GameSettings.default_fps_limit(), 60)
 	GameSettings.web_platform_override = 0
 	assert_eq(GameSettings.default_fps_limit(), GameSettings.DEFAULT_FPS_LIMIT)
+
+
+func test_touch_hud_default_follows_mobile_capability() -> void:
+	GameSettings.web_platform_override = 1
+	GameSettings.web_capabilities["touch"] = true
+	assert_true(GameSettings.default_touch_hud_enabled())
+	GameSettings.web_capabilities["touch"] = false
+	assert_false(GameSettings.default_touch_hud_enabled())
+	GameSettings.web_platform_override = 0
+	assert_false(GameSettings.default_touch_hud_enabled())
 
 
 func test_settings_file_persists_custom_bindings() -> void:
@@ -650,6 +664,7 @@ func test_main_menu_builds_and_opens_settings() -> void:
 	var timer: Timer = menu.find_child("AutosaveTimer", true, false)
 	var fps_option: OptionButton = menu.find_child("FpsLimitOption", true, false)
 	var vsync_toggle: CheckButton = menu.find_child("VsyncToggle", true, false)
+	var touch_hud_toggle: CheckButton = menu.find_child("TouchHudToggle", true, false)
 	var renderer_option: OptionButton = menu.find_child("RendererOption", true, false)
 	var renderer_status: Label = menu.find_child("RendererStatus", true, false)
 	var restart_button: Button = menu.find_child("RestartRendererButton", true, false)
@@ -659,6 +674,7 @@ func test_main_menu_builds_and_opens_settings() -> void:
 	assert_not_null(timer, "the menu must own its autosave timer")
 	assert_not_null(fps_option, "the menu must expose a frame limit setting")
 	assert_not_null(vsync_toggle, "the menu must expose a VSync setting")
+	assert_not_null(touch_hud_toggle, "the menu must expose a touch HUD setting on every platform")
 	assert_not_null(renderer_option, "the menu must expose a renderer setting")
 	assert_not_null(renderer_status)
 	assert_not_null(restart_button)
@@ -669,6 +685,7 @@ func test_main_menu_builds_and_opens_settings() -> void:
 	assert_eq(about.text, Locale.t("menu.about"))
 	assert_eq(fps_option.get_item_text(fps_option.selected), "60 FPS")
 	assert_eq(vsync_toggle.text, Locale.t("settings.on"))
+	assert_false(touch_hud_toggle.button_pressed, "desktop touch HUD must default off")
 	var renderer_modes := GameSettings.renderer_modes_for_ui()
 	assert_eq(renderer_option.item_count, renderer_modes.size())
 	for index in range(renderer_modes.size()):
@@ -691,9 +708,12 @@ func test_main_menu_builds_and_opens_settings() -> void:
 	fps_option.item_selected.emit(unlimited_index)
 	vsync_toggle.set_pressed_no_signal(false)
 	vsync_toggle.toggled.emit(false)
+	touch_hud_toggle.set_pressed_no_signal(true)
+	touch_hud_toggle.toggled.emit(true)
 	await wait_process_frames(1)
 	assert_eq(GameSettings.fps_limit, 0, "unlimited option must reach GameSettings")
 	assert_false(GameSettings.vsync, "VSync toggle must reach GameSettings")
+	assert_true(GameSettings.touch_hud_enabled, "touch HUD toggle must reach GameSettings")
 	assert_eq(Engine.max_fps, 0)
 	var opengl_index := -1
 	for index in range(renderer_option.item_count):
@@ -813,6 +833,7 @@ func test_debug_invincible_mode_blocks_player_damage() -> void:
 	var run := (load("res://scenes/run.tscn") as PackedScene).instantiate()
 	add_child_autofree(run)
 	await wait_process_frames(3)
+	assert_false(run.touch_controls.visible, "non-touch desktop must hide the touch HUD")
 	run.story._skip_all()
 	await wait_process_frames(2)
 	var start_hp := float(run.player["hp"])
@@ -882,6 +903,14 @@ func test_run_codex_overlay_pauses_and_returns_to_the_run() -> void:
 	await wait_process_frames(2)
 	assert_false(run._paused, "closing the embedded codex must resume the watch")
 	assert_null(run.codex_overlay)
+	var cached_codex: Control = run._codex_cache
+	assert_not_null(cached_codex)
+	run._open_codex()
+	await wait_process_frames(2)
+	assert_same(cached_codex, run._codex_cache, "in-run codex must reuse its cached overlay")
+	assert_same(cached_codex, run.codex_overlay)
+	run.codex_overlay._return_to_menu()
+	await wait_process_frames(1)
 
 
 func test_result_lists_new_unlocks_and_keeps_codex_paused() -> void:

@@ -36,6 +36,7 @@ var _page_margin: MarginContainer
 var _backdrop: Control
 var _status: Label
 var _progress_fill: ColorRect
+var _back_button: Button
 var _about_player: AudioStreamPlayer
 var _about_stream: AudioStream
 var _mobile_portrait := false
@@ -59,6 +60,7 @@ var _activated := false
 var overlay_mode := false
 var prewarm_mode := false
 var defer_content := false
+var cache_on_close := false
 
 
 func _ready() -> void:
@@ -71,11 +73,11 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
 	GameSettings.changed.connect(_sync_about_volume)
-	if GameSettings.is_web_platform():
+	if GameSettings.is_web_platform() or defer_content:
 		_pending_content = true
 		_building = false
 		_status.text = Locale.t("about.loading", {"percent": 0})
-		if not prewarm_mode or not defer_content:
+		if not defer_content:
 			call_deferred("_start_web_roll_build")
 	else:
 		_load_roll_content()
@@ -84,6 +86,8 @@ func _ready() -> void:
 			_build_index += 1
 		_finish_build()
 	if prewarm_mode:
+		if defer_content:
+			_prepare_roll_data()
 		visible = not defer_content
 		modulate = Color.WHITE
 		_auto_scroll = false
@@ -117,6 +121,19 @@ func activate() -> void:
 		_update_build_status()
 	elif _ready_for_scroll:
 		_status.text = Locale.t("about.auto")
+
+
+func park_overlay() -> void:
+	_activated = false
+	_auto_scroll = false
+	visible = false
+	process_mode = Node.PROCESS_MODE_DISABLED
+	set_process(false)
+	if is_instance_valid(_about_player):
+		if OS.has_feature("web") and _about_player == AudioBus.about_player:
+			_about_player.stream_paused = true
+		else:
+			_about_player.stop()
 
 
 func is_auto_scrolling() -> bool:
@@ -339,7 +356,17 @@ func _on_scroll_value_changed(_value: float) -> void:
 func _input(event: InputEvent) -> void:
 	if prewarm_mode or not _activated:
 		return
-	if event is InputEventMouseButton:
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if (
+			touch.pressed
+			and is_instance_valid(_back_button)
+			and _back_button.is_visible_in_tree()
+			and _back_button.get_global_rect().has_point(touch.position)
+		):
+			_return_to_menu()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
 		var mouse_event := event as InputEventMouseButton
 		if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_take_over_scroll()
@@ -475,13 +502,13 @@ func _apply_responsive_layout() -> void:
 	_display_scale = scale
 	var header := get_node_or_null("AboutHeader") as Label
 	var brand := get_node_or_null("AboutBrand") as Label
-	var footer := get_node_or_null("AboutBackButton") as Button
+	var footer := find_child("AboutBackButton", true, false) as Button
 	var footer_row := footer.get_parent() as HBoxContainer if is_instance_valid(footer) else null
-	var hint := get_node_or_null("AboutHint") as Label
+	var hint := find_child("AboutHint", true, false) as Label
 	if is_instance_valid(header):
 		UILayout.place(header, UILayout.display_units(18.0 + safe.x, scale), UILayout.display_units(10.0 + safe.y, scale), viewport_size.x - UILayout.display_units(36.0 + safe.x + safe.z, scale), UILayout.display_units(34.0, scale))
 		header.add_theme_font_size_override("font_size", maxi(19, roundi((22.0 if portrait else 20.0) / scale)))
-	var status := get_node_or_null("ScrollStatus") as Label
+	var status := find_child("ScrollStatus", true, false) as Label
 	if is_instance_valid(status):
 		status.add_theme_font_size_override("font_size", maxi(16, roundi(12.0 / scale)) if portrait else 13)
 	if is_instance_valid(brand):
@@ -491,7 +518,12 @@ func _apply_responsive_layout() -> void:
 	if is_instance_valid(footer_row):
 		var footer_h := UILayout.display_units(62.0 if portrait else 40.0, scale)
 		var footer_side := UILayout.display_units(8.0, scale)
-		UILayout.place(footer_row, footer_side + UILayout.display_units(safe.x, scale), -footer_h - UILayout.display_units(6.0 + safe.w, scale), viewport_size.x - footer_side * 2.0 - UILayout.display_units(safe.x + safe.z, scale), footer_h, 0.0, 1.0)
+		var footer_bottom := UILayout.display_units(6.0 + safe.w, scale)
+		footer_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		footer_row.offset_left = footer_side + UILayout.display_units(safe.x, scale)
+		footer_row.offset_right = -footer_side - UILayout.display_units(safe.z, scale)
+		footer_row.offset_top = -footer_h - footer_bottom
+		footer_row.offset_bottom = -footer_bottom
 	_scroll.offset_top = UILayout.display_units((52.0 if portrait else 48.0) + safe.y, scale)
 	_scroll.offset_bottom = -UILayout.display_units((76.0 if portrait else 56.0) + safe.w, scale)
 	_page_margin.add_theme_constant_override("margin_left", int(UILayout.display_units(20.0 if portrait else 72.0, scale)))
@@ -509,7 +541,8 @@ func _start_web_roll_build() -> void:
 		return
 	_web_content_started = true
 	_pending_content = false
-	_load_roll_content()
+	if _build_queue.is_empty():
+		_load_roll_content()
 	_building = not _build_queue.is_empty()
 	if _building:
 		_update_build_status()
@@ -521,6 +554,12 @@ func _start_web_roll_build() -> void:
 			_finish_web_build()
 	else:
 		_finish_web_build()
+
+
+func _prepare_roll_data() -> void:
+	if not _build_queue.is_empty():
+		return
+	_load_roll_content()
 
 
 func _load_roll_content() -> void:
@@ -892,6 +931,7 @@ func _build_chrome() -> void:
 
 	var back := Button.new()
 	back.name = "AboutBackButton"
+	_back_button = back
 	back.text = Locale.t("about.return")
 	back.custom_minimum_size = Vector2(166.0, 36.0)
 	back.add_theme_font_override("font", UI_FONT)
@@ -981,8 +1021,11 @@ func _return_to_menu() -> void:
 	SaveSystem.autosave({"last_mode": "menu"})
 	AudioBus.resume_bgm()
 	if overlay_mode:
+		if cache_on_close:
+			park_overlay()
 		closed.emit()
-		queue_free()
+		if not cache_on_close:
+			queue_free()
 		return
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 

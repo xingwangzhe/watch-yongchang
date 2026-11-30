@@ -38,6 +38,7 @@
 	"settings.fps": "Frame limit",
 	"settings.fps_unlimited": "Unlimited",
 	"settings.vsync": "VSync",
+	"settings.touch_hud": "Touch HUD",
 	"settings.renderer": "Renderer",
 	"settings.renderer_auto": "Auto · {name}",
 	"settings.renderer_vulkan": "Vulkan",

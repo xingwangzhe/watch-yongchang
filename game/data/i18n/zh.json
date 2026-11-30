@@ -38,6 +38,7 @@
 	"settings.fps": "帧率上限",
 	"settings.fps_unlimited": "不限",
 	"settings.vsync": "垂直同步",
+	"settings.touch_hud": "触屏 HUD",
 	"settings.renderer": "渲染后端",
 	"settings.renderer_auto": "自动 · {name}",
 	"settings.renderer_vulkan": "Vulkan",

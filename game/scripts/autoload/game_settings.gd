@@ -25,6 +25,7 @@ var sfx_volume: float = 0.78
 var fullscreen: bool = false
 var fps_limit: int = DEFAULT_FPS_LIMIT
 var vsync: bool = true
+var touch_hud_enabled: bool = false
 var renderer_mode: String = RENDERER_AUTO
 var web_orientation: String = "portrait"
 var vulkan_probe_override: int = -1
@@ -49,10 +50,11 @@ var _vulkan_available := -1
 
 func _ready() -> void:
 	fps_limit = default_fps_limit()
+	_probe_web_capabilities()
+	touch_hud_enabled = default_touch_hud_enabled()
 	load_settings()
 	if is_web_platform():
 		renderer_mode = RENDERER_OPENGL
-	_probe_web_capabilities()
 	_apply_display()
 	_apply_performance()
 	InputSetup.ensure_defaults()
@@ -73,6 +75,7 @@ func load_settings() -> void:
 	fullscreen = bool(_config.get_value("display", "fullscreen", fullscreen))
 	fps_limit = _valid_fps_limit(int(_config.get_value("display", "fps_limit", fps_limit)))
 	vsync = bool(_config.get_value("display", "vsync", vsync))
+	touch_hud_enabled = bool(_config.get_value("display", "touch_hud_enabled", touch_hud_enabled))
 	var stored_mode := str(_config.get_value("rendering", "renderer_mode", ""))
 	if stored_mode.is_empty():
 		stored_mode = _read_renderer_mirror()
@@ -88,6 +91,7 @@ func save_settings(notify: bool = true) -> void:
 	_config.set_value("display", "fullscreen", fullscreen)
 	_config.set_value("display", "fps_limit", fps_limit)
 	_config.set_value("display", "vsync", vsync)
+	_config.set_value("display", "touch_hud_enabled", touch_hud_enabled)
 	_config.set_value("display", "web_orientation", web_orientation)
 	_config.set_value("rendering", "renderer_mode", renderer_mode)
 	_config.set_value("input", "bindings", bindings)
@@ -189,6 +193,13 @@ func set_vsync(enabled: bool) -> void:
 	save_settings()
 
 
+func set_touch_hud_enabled(enabled: bool) -> void:
+	if touch_hud_enabled == enabled:
+		return
+	touch_hud_enabled = enabled
+	save_settings()
+
+
 func set_web_orientation(orientation: String) -> void:
 	var next := _valid_web_orientation(orientation)
 	if web_orientation == next:
@@ -247,6 +258,12 @@ func is_web_platform() -> bool:
 
 func default_fps_limit() -> int:
 	return DEFAULT_FPS_LIMIT_WEB if is_web_platform() else DEFAULT_FPS_LIMIT
+
+
+func default_touch_hud_enabled() -> bool:
+	if OS.has_feature("mobile"):
+		return true
+	return is_web_platform() and bool(web_capabilities.get("touch", false))
 
 
 func renderer_modes_for_ui() -> Array:
@@ -377,6 +394,7 @@ func to_dict() -> Dictionary:
 		"fullscreen": fullscreen,
 		"fps_limit": fps_limit,
 		"vsync": vsync,
+		"touch_hud_enabled": touch_hud_enabled,
 		"renderer_mode": renderer_mode,
 		"web_orientation": web_orientation,
 	}

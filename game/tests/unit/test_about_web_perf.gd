@@ -18,7 +18,7 @@ func test_web_menu_prewarm_keeps_only_a_stopped_shell() -> void:
 	add_child_autofree(menu)
 	await wait_process_frames(2)
 
-	assert_null(menu._about_prewarm_timer, "web menu must not prebuild About in the background")
+	assert_not_null(menu._about_prewarm_timer, "menu must schedule a lightweight About shell prewarm")
 	menu._prewarm_about_overlay()
 	await wait_process_frames(1)
 

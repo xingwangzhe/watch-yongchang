@@ -5,6 +5,7 @@ const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
 const IconChips := preload("res://scripts/ui/icon_chip.gd")
 const WebExitBridge := preload("res://scripts/ui/web_exit.gd")
 const ABOUT_SCENE := preload("res://scenes/about.tscn")
+const CODEX_SCENE := preload("res://scenes/codex.tscn")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const ICON_LANTERN := preload("res://assets/icons/game_icons/ui_lantern.svg")
@@ -45,6 +46,7 @@ var _sfx_value: Label
 var _fullscreen_toggle: CheckButton
 var _fps_option: OptionButton
 var _vsync_toggle: CheckButton
+var _touch_hud_toggle: CheckButton
 var _renderer_option: OptionButton
 var _orientation_option: OptionButton
 var _settings_close_button: Button
@@ -68,7 +70,15 @@ var _web_exit_reload_button: Button
 var _web_exit_repo_button: Button
 var _web_exit_dismiss_button: Button
 var _about_overlay: Control
+var _about_cache: Control
 var _about_prewarm_timer: Timer
+var _codex_overlay: Control
+var _codex_cache: Control
+var _codex_prewarm_timer: Timer
+var _codex_visual_warming := false
+var _codex_visual_warmed := false
+var _codex_visual_warm_generation := 0
+var _codex_open := false
 var _binding_labels: Dictionary = {}
 var _capture_action := ""
 var web_platform_override := -1
@@ -105,6 +115,7 @@ func _ready() -> void:
 	SaveSystem.autosave({"last_mode": "menu"})
 	AudioBus.resume_bgm()
 	_start_button.grab_focus()
+	_schedule_overlay_prewarm()
 
 
 func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_override: Vector2 = Vector2.ZERO) -> void:
@@ -416,11 +427,18 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
+	_cancel_codex_visual_warm()
 	AudioBus.pause_about_bgm()
-	if is_instance_valid(_about_overlay) and bool(_about_overlay.prewarm_mode):
-		_about_overlay.queue_free()
+	if is_instance_valid(_about_cache):
+		_about_cache.queue_free()
+	if is_instance_valid(_codex_cache):
+		_codex_cache.queue_free()
+	_about_cache = null
+	_codex_cache = null
 	_about_overlay = null
+	_codex_overlay = null
 	_about_prewarm_timer = null
+	_codex_prewarm_timer = null
 
 
 func _build_theme() -> void:
@@ -690,7 +708,6 @@ func _build_settings_overlay() -> void:
 	_settings_panel.add_child(margin)
 
 	var column := VBoxContainer.new()
-	_settings_column = column
 	column.add_theme_constant_override("separation", 8)
 	margin.add_child(column)
 
@@ -707,6 +724,21 @@ func _build_settings_overlay() -> void:
 
 	column.add_child(_rule())
 
+	var settings_scroll := ScrollContainer.new()
+	settings_scroll.name = "SettingsScroll"
+	settings_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	settings_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	settings_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	TouchScroll.enable(settings_scroll)
+	column.add_child(settings_scroll)
+
+	var settings_rows := VBoxContainer.new()
+	settings_rows.name = "SettingsRows"
+	settings_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_rows.add_theme_constant_override("separation", 8)
+	settings_scroll.add_child(settings_rows)
+
 	var bgm_row := HBoxContainer.new()
 	bgm_row.add_theme_constant_override("separation", 12)
 	_bgm_slider = _make_slider(GameSettings.bgm_volume)
@@ -718,7 +750,7 @@ func _build_settings_overlay() -> void:
 	_bgm_value.custom_minimum_size = Vector2(54.0, 0.0)
 	_bgm_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	bgm_row.add_child(_bgm_value)
-	_setting_row(column, "settings.bgm", bgm_row)
+	_setting_row(settings_rows, "settings.bgm", bgm_row)
 
 	var sfx_row := HBoxContainer.new()
 	sfx_row.add_theme_constant_override("separation", 12)
@@ -731,14 +763,14 @@ func _build_settings_overlay() -> void:
 	_sfx_value.custom_minimum_size = Vector2(54.0, 0.0)
 	_sfx_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sfx_row.add_child(_sfx_value)
-	_setting_row(column, "settings.sfx", sfx_row)
+	_setting_row(settings_rows, "settings.sfx", sfx_row)
 
 	_fullscreen_toggle = CheckButton.new()
 	_fullscreen_toggle.name = "FullscreenToggle"
 	_fullscreen_toggle.button_pressed = GameSettings.fullscreen
 	_fullscreen_toggle.add_theme_font_size_override("font_size", 17)
 	_fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
-	_setting_row(column, "settings.fullscreen", _fullscreen_toggle)
+	_setting_row(settings_rows, "settings.fullscreen", _fullscreen_toggle)
 
 	_fps_option = OptionButton.new()
 	_fps_option.name = "FpsLimitOption"
@@ -747,13 +779,19 @@ func _build_settings_overlay() -> void:
 		_fps_option.add_item(_fps_option_text(int(limit)))
 	_fps_option.item_selected.connect(_on_fps_selected)
 	UIControls.apply_option(_fps_option)
-	_setting_row(column, "settings.fps", _fps_option)
+	_setting_row(settings_rows, "settings.fps", _fps_option)
 
 	_vsync_toggle = CheckButton.new()
 	_vsync_toggle.name = "VsyncToggle"
 	_vsync_toggle.add_theme_font_size_override("font_size", 17)
 	_vsync_toggle.toggled.connect(_on_vsync_toggled)
-	_setting_row(column, "settings.vsync", _vsync_toggle)
+	_setting_row(settings_rows, "settings.vsync", _vsync_toggle)
+
+	_touch_hud_toggle = CheckButton.new()
+	_touch_hud_toggle.name = "TouchHudToggle"
+	_touch_hud_toggle.add_theme_font_size_override("font_size", 17)
+	_touch_hud_toggle.toggled.connect(_on_touch_hud_toggled)
+	_setting_row(settings_rows, "settings.touch_hud", _touch_hud_toggle)
 
 	_renderer_option = OptionButton.new()
 	_renderer_option.name = "RendererOption"
@@ -761,7 +799,7 @@ func _build_settings_overlay() -> void:
 	_sync_renderer_option_items()
 	_renderer_option.item_selected.connect(_on_renderer_selected)
 	UIControls.apply_option(_renderer_option)
-	_setting_row(column, "settings.renderer", _renderer_option)
+	_setting_row(settings_rows, "settings.renderer", _renderer_option)
 
 	var renderer_status_row := HBoxContainer.new()
 	renderer_status_row.name = "RendererStatusRow"
@@ -778,7 +816,7 @@ func _build_settings_overlay() -> void:
 	)
 	_renderer_restart_button.pressed.connect(_on_restart_renderer_pressed)
 	renderer_status_row.add_child(_renderer_restart_button)
-	column.add_child(renderer_status_row)
+	settings_rows.add_child(renderer_status_row)
 
 	_orientation_option = OptionButton.new()
 	_orientation_option.name = "WebOrientationOption"
@@ -789,8 +827,8 @@ func _build_settings_overlay() -> void:
 	# in embedded WebViews, and screen orientation locking remains best effort.
 	_orientation_option.visible = GameSettings.is_web_platform()
 	UIControls.apply_option(_orientation_option)
-	_setting_row(column, "settings.orientation", _orientation_option)
-	column.get_child(column.get_child_count() - 1).visible = _orientation_option.visible
+	_setting_row(settings_rows, "settings.orientation", _orientation_option)
+	settings_rows.get_child(settings_rows.get_child_count() - 1).visible = _orientation_option.visible
 
 	_language_option = OptionButton.new()
 	_language_option.name = "LanguageOption"
@@ -799,19 +837,19 @@ func _build_settings_overlay() -> void:
 	_language_option.add_item("English", 1)
 	_language_option.item_selected.connect(_on_language_selected)
 	UIControls.apply_option(_language_option)
-	_setting_row(column, "settings.language", _language_option)
+	_setting_row(settings_rows, "settings.language", _language_option)
 
-	column.add_child(_rule())
+	settings_rows.add_child(_rule())
 	_settings_note = _make_label("SettingsNote", "", 12, Color(MUTED, 0.54))
 	_settings_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_settings_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_register_label(_settings_note, "settings.note")
-	column.add_child(_settings_note)
-
+	settings_rows.add_child(_settings_note)
+	_settings_column = settings_rows
 	var grow := Control.new()
 	_settings_grow = grow
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(grow)
+	settings_rows.add_child(grow)
 
 	var back_row := HBoxContainer.new()
 	back_row.add_theme_constant_override("separation", 12)
@@ -1139,75 +1177,210 @@ func _on_language_pressed() -> void:
 
 
 func _on_about_pressed() -> void:
-	if WebExitBridge.is_web_platform(web_platform_override):
-		_open_about_overlay()
-		return
-	AudioBus.stop_bgm()
-	SaveSystem.autosave({"last_mode": "about"})
-	get_tree().change_scene_to_file("res://scenes/about.tscn")
+	_open_about_overlay()
 
 
 func _open_about_overlay() -> void:
-	if is_instance_valid(_about_overlay):
-		_hide_menu_for_about()
-		get_tree().root.move_child(_about_overlay, -1)
-		_about_overlay.activate()
+	_cancel_codex_visual_warm()
+	if is_instance_valid(_about_cache):
+		_about_overlay = _about_cache
+		_hide_menu_for_overlay()
+		get_tree().root.move_child(_about_cache, -1)
+		_about_cache.activate()
 		return
 	SaveSystem.autosave({"last_mode": "about"})
-	_about_overlay = ABOUT_SCENE.instantiate()
-	_about_overlay.overlay_mode = true
-	_about_overlay.closed.connect(_close_about_overlay)
-	_hide_menu_for_about()
-	get_tree().root.add_child(_about_overlay)
+	var overlay := ABOUT_SCENE.instantiate()
+	overlay.overlay_mode = true
+	overlay.cache_on_close = true
+	overlay.defer_content = true
+	overlay.closed.connect(_close_about_overlay)
+	_about_cache = overlay
+	_about_overlay = overlay
+	_hide_menu_for_overlay()
+	get_tree().root.add_child(overlay)
 
 
-func _hide_menu_for_about() -> void:
+func _hide_menu_for_overlay() -> void:
 	visible = false
 	process_mode = Node.PROCESS_MODE_DISABLED
 
 
-func _schedule_about_prewarm() -> void:
-	if not WebExitBridge.is_web_platform(web_platform_override):
+func _restore_menu_after_overlay() -> void:
+	visible = true
+	process_mode = Node.PROCESS_MODE_INHERIT
+	if is_instance_valid(_start_button):
+		_start_button.grab_focus()
+
+
+func _schedule_overlay_prewarm() -> void:
+	if not is_inside_tree() or is_instance_valid(_about_cache) or is_instance_valid(_about_prewarm_timer):
 		return
-	if is_instance_valid(_about_overlay) or is_instance_valid(_about_prewarm_timer):
-		return
-	_about_prewarm_timer = Timer.new()
-	_about_prewarm_timer.one_shot = true
-	_about_prewarm_timer.wait_time = 0.5
-	_about_prewarm_timer.timeout.connect(_prewarm_about_overlay)
-	add_child(_about_prewarm_timer)
-	_about_prewarm_timer.start()
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.wait_time = 0.45
+	timer.timeout.connect(_prewarm_about_overlay)
+	add_child(timer)
+	_about_prewarm_timer = timer
+	timer.start()
 
 
 func _prewarm_about_overlay() -> void:
 	_about_prewarm_timer = null
-	if not is_inside_tree() or is_instance_valid(_about_overlay):
+	if not is_inside_tree() or is_instance_valid(_about_cache):
 		return
-	if not WebExitBridge.is_web_platform(web_platform_override):
-		return
-	_about_overlay = ABOUT_SCENE.instantiate()
-	_about_overlay.overlay_mode = true
-	_about_overlay.prewarm_mode = true
-	_about_overlay.defer_content = true
-	_about_overlay.visible = false
-	_about_overlay.process_mode = Node.PROCESS_MODE_DISABLED
-	_about_overlay.closed.connect(_close_about_overlay)
+	var overlay := ABOUT_SCENE.instantiate()
+	overlay.overlay_mode = true
+	overlay.prewarm_mode = true
+	overlay.defer_content = true
+	overlay.cache_on_close = true
+	overlay.visible = false
+	overlay.process_mode = Node.PROCESS_MODE_DISABLED
+	overlay.closed.connect(_close_about_overlay)
+	_about_cache = overlay
+	_about_overlay = overlay
 	var menu_index := get_index()
-	get_tree().root.add_child(_about_overlay)
-	get_tree().root.move_child(_about_overlay, menu_index)
+	get_tree().root.add_child(overlay)
+	get_tree().root.move_child(overlay, menu_index)
+	call_deferred("_schedule_codex_prewarm")
 
 
 func _close_about_overlay() -> void:
 	_about_overlay = null
-	visible = true
-	process_mode = Node.PROCESS_MODE_INHERIT
-	_start_button.grab_focus()
-	_schedule_about_prewarm()
+	_restore_menu_after_overlay()
+	_schedule_codex_prewarm()
+	_resume_codex_visual_warm()
 
 
 func _on_codex_pressed() -> void:
 	SaveSystem.autosave({"last_mode": "codex"})
-	get_tree().change_scene_to_file("res://scenes/codex.tscn")
+	_open_codex_overlay()
+
+
+func _open_codex_overlay() -> void:
+	_cancel_codex_visual_warm()
+	if is_instance_valid(_codex_cache):
+		_codex_overlay = _codex_cache
+		_codex_open = true
+		_hide_menu_for_overlay()
+		get_tree().root.move_child(_codex_cache, -1)
+		_codex_cache.activate_overlay()
+		return
+	var overlay := CODEX_SCENE.instantiate()
+	overlay.embedded = true
+	overlay.defer_page_build = true
+	overlay.cache_on_close = true
+	overlay.z_index = 80
+	overlay.closed.connect(_close_codex_overlay)
+	_codex_cache = overlay
+	_codex_overlay = overlay
+	_codex_open = true
+	_hide_menu_for_overlay()
+	get_tree().root.add_child(overlay)
+
+
+func _schedule_codex_prewarm() -> void:
+	if not is_inside_tree() or is_instance_valid(_codex_cache) or is_instance_valid(_codex_prewarm_timer):
+		return
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.wait_time = 0.18
+	timer.timeout.connect(_prewarm_codex_overlay)
+	add_child(timer)
+	_codex_prewarm_timer = timer
+	timer.start()
+
+
+func _prewarm_codex_overlay() -> void:
+	_codex_prewarm_timer = null
+	if not is_inside_tree() or is_instance_valid(_codex_cache):
+		return
+	var overlay := CODEX_SCENE.instantiate()
+	overlay.embedded = true
+	overlay.defer_page_build = true
+	overlay.cache_on_close = true
+	overlay.z_index = 80
+	overlay.visible = false
+	overlay.process_mode = Node.PROCESS_MODE_DISABLED
+	overlay.closed.connect(_close_codex_overlay)
+	_codex_cache = overlay
+	_codex_overlay = overlay
+	_codex_visual_warmed = false
+	var menu_index := get_index()
+	get_tree().root.add_child(overlay)
+	get_tree().root.move_child(overlay, menu_index)
+	if DisplayServer.get_name() != "headless":
+		call_deferred("_warm_codex_visual", _codex_visual_warm_generation)
+
+
+func _close_codex_overlay() -> void:
+	_codex_open = false
+	_codex_overlay = null
+	_restore_menu_after_overlay()
+
+
+func _warm_codex_visual(generation: int) -> void:
+	if not _codex_visual_warm_is_valid(generation):
+		return
+	_codex_visual_warming = true
+	_codex_visual_warmed = false
+	var overlay := _codex_cache
+	var overlay_z := overlay.z_index
+	overlay.z_index = -100
+	overlay.visible = true
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var warm_tabs := ["cards", "upgrades", "equipment", "weapons", "enemies", "maps", "history"]
+	for tab_id in warm_tabs:
+		if not _codex_visual_warm_is_valid(generation):
+			return
+		overlay.call("select_tab", tab_id)
+		overlay.call("_materialize_visible_cards")
+		await get_tree().process_frame
+		await get_tree().process_frame
+	if not _codex_visual_warm_is_valid(generation):
+		return
+	overlay.call("select_tab", "cards")
+	await get_tree().process_frame
+	overlay.visible = false
+	overlay.z_index = overlay_z
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_codex_visual_warming = false
+	_codex_visual_warmed = true
+	if is_instance_valid(_start_button) and visible:
+		_start_button.grab_focus()
+
+
+func _codex_visual_warm_is_valid(generation: int) -> bool:
+	return (
+		generation == _codex_visual_warm_generation
+		and is_inside_tree()
+		and visible
+		and not _codex_open
+		and is_instance_valid(_codex_cache)
+	)
+
+
+func _cancel_codex_visual_warm() -> void:
+	_codex_visual_warm_generation += 1
+	if not _codex_visual_warming:
+		return
+	_codex_visual_warming = false
+	if _codex_open or not is_instance_valid(_codex_cache):
+		return
+	_codex_cache.visible = false
+	_codex_cache.z_index = 80
+	_codex_cache.mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _resume_codex_visual_warm() -> void:
+	if (
+		DisplayServer.get_name() == "headless"
+		or _codex_visual_warmed
+		or _codex_visual_warming
+		or not is_instance_valid(_codex_cache)
+		or _codex_open
+	):
+		return
+	call_deferred("_warm_codex_visual", _codex_visual_warm_generation)
 
 
 func quit_route() -> String:
@@ -1261,10 +1434,11 @@ func _refresh_web_exit_texts() -> void:
 
 
 func _on_language_changed(_code: String) -> void:
-	if is_instance_valid(_about_overlay) and bool(_about_overlay.prewarm_mode):
-		_about_overlay.queue_free()
+	if is_instance_valid(_about_cache) and bool(_about_cache.prewarm_mode):
+		_about_cache.queue_free()
+		_about_cache = null
 		_about_overlay = null
-		_schedule_about_prewarm()
+		_schedule_overlay_prewarm()
 	_refresh_texts()
 	_update_stats()
 	_sync_settings_controls()
@@ -1306,6 +1480,12 @@ func _on_fps_selected(index: int) -> void:
 
 func _on_vsync_toggled(enabled: bool) -> void:
 	GameSettings.set_vsync(enabled)
+	_sync_settings_controls()
+	SaveSystem.autosave({"settings": GameSettings.to_dict()})
+
+
+func _on_touch_hud_toggled(enabled: bool) -> void:
+	GameSettings.set_touch_hud_enabled(enabled)
 	_sync_settings_controls()
 	SaveSystem.autosave({"settings": GameSettings.to_dict()})
 
@@ -1362,6 +1542,9 @@ func _refresh_texts() -> void:
 	for index in range(GameSettings.FPS_LIMITS.size()):
 		_fps_option.set_item_text(index, _fps_option_text(int(GameSettings.FPS_LIMITS[index])))
 	_vsync_toggle.text = Locale.t("settings.on" if GameSettings.vsync else "settings.off")
+	_touch_hud_toggle.text = Locale.t(
+		"settings.on" if GameSettings.touch_hud_enabled else "settings.off"
+	)
 	_renderer_restart_button.text = Locale.t("settings.renderer_restart")
 	_refresh_renderer_texts()
 	_update_renderer_status()
@@ -1379,6 +1562,10 @@ func _sync_settings_controls() -> void:
 	_fps_option.selected = fps_index if fps_index >= 0 else GameSettings.FPS_LIMITS.find(GameSettings.DEFAULT_FPS_LIMIT)
 	_vsync_toggle.set_pressed_no_signal(GameSettings.vsync)
 	_vsync_toggle.text = Locale.t("settings.on" if GameSettings.vsync else "settings.off")
+	_touch_hud_toggle.set_pressed_no_signal(GameSettings.touch_hud_enabled)
+	_touch_hud_toggle.text = Locale.t(
+		"settings.on" if GameSettings.touch_hud_enabled else "settings.off"
+	)
 	_sync_renderer_option_items()
 	var renderer_index := _renderer_mode_index(GameSettings.renderer_mode)
 	_renderer_option.selected = renderer_index if renderer_index >= 0 else 0

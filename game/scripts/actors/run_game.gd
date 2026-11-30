@@ -70,6 +70,7 @@ var _pause_panel: PanelContainer
 var result_overlay: Control
 var _result_panel: PanelContainer
 var codex_overlay: Control
+var _codex_cache: Control
 var result_title: Label
 var result_body: Label
 var result_stats: Label
@@ -392,11 +393,16 @@ func _open_codex() -> void:
 	AudioBus.play_confirm()
 	_paused = true
 	_release_attack()
-	codex_overlay = (load("res://scenes/codex.tscn") as PackedScene).instantiate()
-	codex_overlay.embedded = true
-	codex_overlay.z_index = 80
-	overlay_layer.add_child(codex_overlay)
-	codex_overlay.closed.connect(_close_codex)
+	if not is_instance_valid(_codex_cache):
+		_codex_cache = (load("res://scenes/codex.tscn") as PackedScene).instantiate()
+		_codex_cache.embedded = true
+		_codex_cache.defer_page_build = true
+		_codex_cache.cache_on_close = true
+		_codex_cache.z_index = 80
+		overlay_layer.add_child(_codex_cache)
+		_codex_cache.closed.connect(_close_codex)
+	codex_overlay = _codex_cache
+	codex_overlay.activate_overlay()
 	_sync_gameplay_cursor()
 
 

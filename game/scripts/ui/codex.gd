@@ -4,6 +4,7 @@ signal closed
 
 const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
+const VirtualGrid := preload("res://scripts/ui/codex_virtual_grid.gd")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
 const GOLD := Color("#e1b35a")
@@ -31,6 +32,9 @@ const UPGRADE_FAMILY_SPECS := [
 ]
 const RARITY_ORDER := ["legendary", "rare", "uncommon", "common"]
 const TONE_ORDER := ["boon", "mixed", "risk"]
+const MATERIALIZE_INTERVAL := 0.08
+const MATERIALIZE_PER_PASS := 1
+const MATERIALIZE_LOOKAHEAD := 620.0
 var _data: Dictionary = {}
 var _characters: Dictionary = {}
 var _weapons: Dictionary = {}
@@ -47,6 +51,7 @@ var _tabs: GridContainer
 var _tab_buttons: Dictionary = {}
 var _tab_styles: Dictionary = {}
 var _page_cache: Dictionary = {}
+var _materialize_clock := 0.0
 var _detail_overlay: Control
 var _detail_panel: PanelContainer
 var _detail_title: Label
@@ -69,6 +74,8 @@ var _zoom_close: Button
 var _zoom_hint: Label
 var active_tab := "cards"
 var embedded := false
+var defer_page_build := false
+var cache_on_close := false
 var _portrait_layout := false
 var _safe_insets_screen := Vector4.ZERO
 
@@ -91,6 +98,18 @@ func _ready() -> void:
 	Locale.language_changed.connect(_on_language_changed)
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	if not defer_page_build or _page_pending_count(active_tab) <= 0:
+		set_process(false)
+		return
+	_materialize_clock -= delta
+	if _materialize_clock > 0.0:
+		return
+	_materialize_clock = MATERIALIZE_INTERVAL
+	_materialize_visible_cards()
 
 
 func _load_catalog_data() -> void:
@@ -179,6 +198,7 @@ func _rebuild() -> void:
 	_tab_buttons.clear()
 	_tab_styles.clear()
 	_page_cache.clear()
+	set_process(false)
 	_build_header()
 	_build_tabs()
 	_build_scroll_shell()
@@ -265,8 +285,13 @@ func _apply_responsive_layout_for(
 			viewport_size.x, viewport_size.y
 		)
 		_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		for node in _page_host.find_children("*", "GridContainer", true, false):
-			(node as GridContainer).columns = 1
+		for node in _page_host.find_children("*", "", true, false):
+			if node.has_method("set_columns"):
+				node.call("set_columns", 1)
+			elif node is GridContainer:
+				(node as GridContainer).columns = 1
+			if node.has_method("set_height_scale"):
+				node.call("set_height_scale", 1.0 / scale)
 		_apply_detail_layout(viewport_size, screen_size, safe_insets_screen, scale)
 	else:
 		_tabs.columns = TAB_SPECS.size()
@@ -285,15 +310,25 @@ func _apply_responsive_layout_for(
 			maxf(0.0, viewport_size.y - 200.0), viewport_size.x, viewport_size.y
 		)
 		_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		for node in _page_host.find_children("*", "GridContainer", true, false):
-			var grid := node as GridContainer
-			grid.columns = int(grid.get_meta("desktop_columns", 1))
+		for node in _page_host.find_children("*", "", true, false):
+			var desktop_columns := int(node.get_meta("desktop_columns", 1))
+			if node.has_method("set_columns"):
+				node.call("set_columns", desktop_columns)
+			elif node is GridContainer:
+				(node as GridContainer).columns = desktop_columns
+			if node.has_method("set_height_scale"):
+				node.call("set_height_scale", 1.0)
 		_apply_detail_layout(viewport_size, screen_size, safe_insets_screen, 1.0)
 	if DisplayServer.get_name() != "headless" and get_viewport().gui_get_focus_owner() == null and _tabs.get_child_count() > 0:
 		_focus_control(_tabs.get_child(0) as Button)
 
 
 func _apply_control_metrics(root: Control, factor: float) -> void:
+	if is_equal_approx(factor, 1.0):
+		# Desktop 1:1 layout: every control already carries its base metrics.
+		# Re-writing theme overrides here invalidates the theme cache and forces
+		# a full relayout of every cached codex page, which dominated tab switches.
+		return
 	var controls: Array[Control] = [root]
 	for node in root.find_children("*", "Control", true, false):
 		controls.append(node as Control)
@@ -327,11 +362,7 @@ func _apply_control_metrics(root: Control, factor: float) -> void:
 				var label := control as Label
 				if not label.has_meta("codex_base_autowrap"):
 					label.set_meta("codex_base_autowrap", label.autowrap_mode)
-				label.autowrap_mode = (
-					TextServer.AUTOWRAP_WORD_SMART
-					if factor > 1.0
-					else int(label.get_meta("codex_base_autowrap"))
-				)
+				label.autowrap_mode = int(label.get_meta("codex_base_autowrap"))
 		var base_constants: Dictionary = control.get_meta("codex_base_constants", {}) as Dictionary
 		for key in ["separation", "h_separation", "v_separation", "margin_left", "margin_right", "margin_top", "margin_bottom", "outline_size"]:
 			if not base_constants.has(key) and control.has_theme_constant_override(key):
@@ -674,6 +705,7 @@ func _build_scroll_shell() -> void:
 	_scroll.offset_top = 178.0
 	_scroll.offset_bottom = -22.0
 	_content.add_child(_scroll)
+	_scroll.get_v_scroll_bar().value_changed.connect(_on_scroll_value_changed)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_theme_constant_override("margin_left", 4)
@@ -723,6 +755,80 @@ func _build_active_page() -> void:
 		child.visible = child == page
 	if rebuilt and is_inside_tree():
 		_apply_responsive_layout()
+	_materialize_clock = 0.0
+	if defer_page_build and _page_pending_count(active_tab) > 0:
+		set_process(true)
+
+
+func _add_deferred_card(
+	grid: Control,
+	node_name: String,
+	minimum_size: Vector2,
+	builder: Callable
+) -> Control:
+	if not defer_page_build:
+		var immediate := builder.call() as Control
+		if immediate != null:
+			grid.add_child(immediate)
+		return immediate
+	if grid.has_method("add_entry"):
+		grid.call("add_entry", node_name, builder, minimum_size.y)
+	return null
+
+
+func materialize_all_cards() -> void:
+	for raw_page in _page_cache.values():
+		var page := raw_page as Control
+		if not is_instance_valid(page):
+			continue
+		for node in page.find_children("*", "", true, false):
+			if node.has_method("materialize_all"):
+				node.call("materialize_all")
+
+
+func pending_card_count() -> int:
+	var total := 0
+	for tab_id in _page_cache.keys():
+		total += _page_pending_count(str(tab_id))
+	return total
+
+
+func _page_pending_count(tab_id: String) -> int:
+	var page := _page_cache.get(tab_id) as Control
+	if not is_instance_valid(page):
+		return 0
+	var total := 0
+	for node in page.find_children("*", "", true, false):
+		if node.has_method("pending_count"):
+			total += int(node.call("pending_count"))
+	return total
+
+
+func _materialize_visible_cards(force_all: bool = false) -> int:
+	if not is_instance_valid(_scroll):
+		return 0
+	var page := _page_cache.get(active_tab) as Control
+	if not is_instance_valid(page) or not page.is_visible_in_tree():
+		return 0
+	var scroll_rect := _scroll.get_global_rect()
+	var built := 0
+	for node in page.find_children("*", "", true, false):
+		if not node.has_method("materialize_visible"):
+			continue
+		if force_all:
+			node.call("materialize_all")
+			continue
+		var remaining := MATERIALIZE_PER_PASS - built
+		if remaining <= 0:
+			break
+		built += int(node.call("materialize_visible", scroll_rect, MATERIALIZE_LOOKAHEAD, remaining))
+	return built
+
+
+func _on_scroll_value_changed(_value: float) -> void:
+	if defer_page_build and _page_pending_count(active_tab) > 0:
+		_materialize_clock = 0.0
+		set_process(true)
 
 
 func _build_page_header(title_key: String, lead_key: String) -> void:
@@ -746,7 +852,13 @@ func _build_cards_page() -> void:
 	var grid := _grid(3, 14)
 	var ids := _card_ids()
 	for index in range(ids.size()):
-		grid.add_child(_character_card(ids[index], index))
+		var character_id := ids[index]
+		_add_deferred_card(
+			grid,
+			"Card_%s" % character_id,
+			Vector2(0, 370),
+			_character_card.bind(character_id, index)
+		)
 	_page_host.add_child(grid)
 	_add_section_heading(Locale.t("codex.cards.allies_heading"), _mercenary_ids().size(), TEAL)
 	var ally_lead := _label(Locale.t("codex.cards.allies_lead"), 13, Color(MUTED, 0.82))
@@ -754,7 +866,12 @@ func _build_cards_page() -> void:
 	_page_host.add_child(ally_lead)
 	var ally_grid := _grid(4, 12)
 	for mercenary_id in _mercenary_ids():
-		ally_grid.add_child(_mercenary_card(mercenary_id))
+		_add_deferred_card(
+			ally_grid,
+			"Ally_%s" % mercenary_id,
+			Vector2(0, 245),
+			_mercenary_card.bind(mercenary_id)
+		)
 	_page_host.add_child(ally_grid)
 	_source_footer()
 
@@ -1027,7 +1144,13 @@ func _build_upgrades_page() -> void:
 		ids.sort()
 		var grid := _grid(3, 12)
 		for card_id in ids:
-			grid.add_child(_upgrade_card(family, card_id, entries[card_id] as Dictionary))
+			var definition := entries[card_id] as Dictionary
+			_add_deferred_card(
+				grid,
+				"Upgrade_%s_%s" % [family, card_id],
+				Vector2(0, 214),
+				_upgrade_card.bind(family, card_id, definition)
+			)
 		_page_host.add_child(grid)
 	_source_footer()
 
@@ -1184,7 +1307,12 @@ func _build_equipment_page() -> void:
 		passive_ids.append(str(raw_id))
 	passive_ids.sort()
 	for passive_id in passive_ids:
-		passive_grid.add_child(_passive_card(passive_id))
+		_add_deferred_card(
+			passive_grid,
+			"GearPassive_%s" % passive_id,
+			Vector2(0, 184),
+			_passive_card.bind(passive_id)
+		)
 	_page_host.add_child(passive_grid)
 	var attributes := _upgrades.get("attributes", {}) as Dictionary
 	_add_section_heading(Locale.t("codex.equipment.trait_heading"), attributes.size(), GOLD)
@@ -1211,7 +1339,13 @@ func _build_equipment_page() -> void:
 		_page_host.add_child(rarity_row)
 		var rarity_grid := _grid(3, 12)
 		for attribute_id in ids:
-			rarity_grid.add_child(_attribute_card(attribute_id, attributes[attribute_id] as Dictionary))
+			var definition := attributes[attribute_id] as Dictionary
+			_add_deferred_card(
+				rarity_grid,
+				"GearTrait_%s" % attribute_id,
+				Vector2(0, 168),
+				_attribute_card.bind(attribute_id, definition)
+			)
 		_page_host.add_child(rarity_grid)
 	_source_footer()
 
@@ -1311,7 +1445,12 @@ func _build_weapons_page() -> void:
 	var starters := _starter_posts_by_weapon()
 	var grid := _grid(2, 14)
 	for weapon_id in _ordered_ids(_data.get("weapon_order", []) as Array, _weapons):
-		grid.add_child(_weapon_card(weapon_id, starters))
+		_add_deferred_card(
+			grid,
+			"Weapon_%s" % weapon_id,
+			Vector2(0, 286),
+			_weapon_card.bind(weapon_id, starters)
+		)
 	_page_host.add_child(grid)
 	_source_footer()
 
@@ -1448,12 +1587,22 @@ func _build_enemies_page() -> void:
 	_add_section_heading(Locale.t("codex.enemies.normal_heading"), normal_ids.size(), VERMILION)
 	var normal_grid := _grid(2, 14)
 	for enemy_id in normal_ids:
-		normal_grid.add_child(_enemy_card(enemy_id))
+		_add_deferred_card(
+			normal_grid,
+			"Enemy_%s" % enemy_id,
+			Vector2(0, 258),
+			_enemy_card.bind(enemy_id)
+		)
 	_page_host.add_child(normal_grid)
 	_add_section_heading(Locale.t("codex.enemies.elite_heading"), elite_ids.size(), GOLD)
 	var elite_grid := _grid(2, 14)
 	for enemy_id in elite_ids:
-		elite_grid.add_child(_enemy_card(enemy_id))
+		_add_deferred_card(
+			elite_grid,
+			"Enemy_%s" % enemy_id,
+			Vector2(0, 258),
+			_enemy_card.bind(enemy_id)
+		)
 	_page_host.add_child(elite_grid)
 	_source_footer()
 
@@ -1627,7 +1776,12 @@ func _build_maps_page() -> void:
 	_add_section_heading(Locale.t("codex.tab.maps"), _maps.size(), BLUE)
 	var map_grid := _grid(3, 14)
 	for map_id in _ordered_ids(_data.get("map_order", []) as Array, _maps):
-		map_grid.add_child(_map_card(map_id))
+		_add_deferred_card(
+			map_grid,
+			"Map_%s" % map_id,
+			Vector2(0, 278),
+			_map_card.bind(map_id)
+		)
 	_page_host.add_child(map_grid)
 	var events := _upgrades.get("events", {}) as Dictionary
 	_add_section_heading(
@@ -1640,7 +1794,13 @@ func _build_maps_page() -> void:
 	_page_host.add_child(encounters_lead)
 	var encounter_grid := _grid(3, 12)
 	for event_id in _encounter_ids(events):
-		encounter_grid.add_child(_encounter_card(event_id, events[event_id] as Dictionary))
+		var definition := events[event_id] as Dictionary
+		_add_deferred_card(
+			encounter_grid,
+			"Event_%s" % event_id,
+			Vector2(0, 206),
+			_encounter_card.bind(event_id, definition)
+		)
 	_page_host.add_child(encounter_grid)
 	_source_footer()
 
@@ -1851,9 +2011,19 @@ func _build_history_page() -> void:
 		facts_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_page_host.add_child(facts_label)
 	var grid := _grid(3, 14)
-	grid.add_child(_history_panel(_data.get("left", {}) as Dictionary, Color("#d1ad62"), "HistoryLeft"))
-	grid.add_child(_bridge_panel())
-	grid.add_child(_history_panel(_data.get("right", {}) as Dictionary, Color("#b95a43"), "HistoryRight"))
+	_add_deferred_card(
+		grid,
+		"HistoryLeft",
+		Vector2(0, 330),
+		_history_panel.bind(_data.get("left", {}) as Dictionary, Color("#d1ad62"), "HistoryLeft")
+	)
+	_add_deferred_card(grid, "HistoryBridge", Vector2(0, 330), _bridge_panel)
+	_add_deferred_card(
+		grid,
+		"HistoryRight",
+		Vector2(0, 330),
+		_history_panel.bind(_data.get("right", {}) as Dictionary, Color("#b95a43"), "HistoryRight")
+	)
 	_page_host.add_child(grid)
 	var culture_sections := _data.get("culture_sections", []) as Array
 	_add_section_heading(Locale.t("codex.history.deep_heading"), culture_sections.size(), PURPLE)
@@ -1862,35 +2032,50 @@ func _build_history_page() -> void:
 	_page_host.add_child(deep_lead)
 	var culture_grid := _grid(2, 14)
 	for raw_section in culture_sections:
-		culture_grid.add_child(_culture_card(raw_section as Dictionary))
+		var section := raw_section as Dictionary
+		_add_deferred_card(
+			culture_grid,
+			"Culture_%s" % str(section.get("id", "")),
+			Vector2(0, 252),
+			_culture_card.bind(section)
+		)
 	_page_host.add_child(culture_grid)
 	_add_section_heading(Locale.t("codex.timeline"), (_data.get("timeline", []) as Array).size(), GOLD)
 	var timeline_grid := _grid(3, 10)
 	for raw_entry in _data.get("timeline", []) as Array:
 		var entry := raw_entry as Dictionary
-		var panel := _flat_panel(Color(0.045, 0.058, 0.058, 0.92), Color(GOLD, 0.20))
-		panel.name = "Timeline_%s" % str(entry.get("year", ""))
-		panel.custom_minimum_size = Vector2(0, 104)
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", 4)
-		panel.add_child(column)
-		var year := _label(str(entry.get("year", "")), 20, GOLD)
-		year.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(year)
-		var text := _label(str(entry.get(
-			"zh" if Locale.current == "zh" else "en",
-			entry.get("zh", "")
-		)), 12, Color(PAPER, 0.82))
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(text)
-		_attach_detail(panel, _timeline_detail(entry))
-		timeline_grid.add_child(panel)
+		_add_deferred_card(
+			timeline_grid,
+			"Timeline_%s" % str(entry.get("year", "")),
+			Vector2(0, 104),
+			_timeline_card.bind(entry)
+		)
 	_page_host.add_child(timeline_grid)
 	_add_section_heading(Locale.t("codex.sources"), _localized_array(_data, "sources").size(), MUTED)
 	var sources := _label(" · ".join(_localized_array(_data, "sources")), 11, Color(MUTED, 0.74))
 	sources.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_page_host.add_child(sources)
+
+
+func _timeline_card(entry: Dictionary) -> PanelContainer:
+	var panel := _flat_panel(Color(0.045, 0.058, 0.058, 0.92), Color(GOLD, 0.20))
+	panel.name = "Timeline_%s" % str(entry.get("year", ""))
+	panel.custom_minimum_size = Vector2(0, 104)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	panel.add_child(column)
+	var year := _label(str(entry.get("year", "")), 20, GOLD)
+	year.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(year)
+	var text := _label(str(entry.get(
+		"zh" if Locale.current == "zh" else "en",
+		entry.get("zh", "")
+	)), 12, Color(PAPER, 0.82))
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(text)
+	_attach_detail(panel, _timeline_detail(entry))
+	return panel
 
 
 func _culture_card(section: Dictionary) -> PanelContainer:
@@ -2119,7 +2304,8 @@ func _add_section_heading(text: String, count: int, accent: Color) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var heading := _label(text, 20, accent)
-	heading.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(heading)
 	if count > 0:
 		row.add_child(_badge(
@@ -2135,7 +2321,13 @@ func _add_section_heading(text: String, count: int, accent: Color) -> void:
 	_page_host.add_child(row)
 
 
-func _grid(columns: int, separation: int) -> GridContainer:
+func _grid(columns: int, separation: int) -> Control:
+	if defer_page_build:
+		var virtual_grid := VirtualGrid.new()
+		virtual_grid.name = "CodexVirtualGrid"
+		virtual_grid.configure(columns, float(separation), float(separation))
+		virtual_grid.card_built.connect(_on_virtual_card_built)
+		return virtual_grid
 	var grid := GridContainer.new()
 	grid.columns = columns
 	grid.set_meta("desktop_columns", columns)
@@ -2143,6 +2335,13 @@ func _grid(columns: int, separation: int) -> GridContainer:
 	grid.add_theme_constant_override("h_separation", separation)
 	grid.add_theme_constant_override("v_separation", separation)
 	return grid
+
+
+func _on_virtual_card_built(card: Control) -> void:
+	if not _portrait_layout or not is_instance_valid(card):
+		return
+	var scale := UILayout.display_scale(get_viewport_rect().size, _display_size())
+	_apply_control_metrics(card, 1.0 / scale)
 
 
 func _card_panel(accent_hex: String) -> PanelContainer:
@@ -2686,10 +2885,32 @@ func _category_label(category: String) -> String:
 	return UpgradeCatalog.localized_category(category)
 
 
+func activate_overlay() -> void:
+	visible = true
+	process_mode = Node.PROCESS_MODE_INHERIT
+	_materialize_clock = 0.0
+	_apply_responsive_layout()
+	if _page_pending_count(active_tab) > 0:
+		set_process(true)
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
+
+
+func park_overlay() -> void:
+	close_detail()
+	close_zoom()
+	visible = false
+	process_mode = Node.PROCESS_MODE_DISABLED
+	set_process(false)
+
+
 func _return_to_menu() -> void:
 	if embedded:
+		if cache_on_close:
+			park_overlay()
 		closed.emit()
-		queue_free()
+		if not cache_on_close:
+			queue_free()
 		return
 	SaveSystem.autosave({"last_mode": "menu"})
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")

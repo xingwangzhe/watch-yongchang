@@ -24,8 +24,6 @@ const AUTO_RADIUS := 32.0
 const REFERENCE_SIZE := Vector2(1280.0, 720.0)
 const MIN_UI_SCALE := 0.72
 const MAX_UI_SCALE := 1.3
-const NARROW_WIDTH := 900.0
-const WEB_NARROW_WIDTH := 1100.0
 
 var move_vector := Vector2.ZERO
 var enabled := true
@@ -79,6 +77,7 @@ func _ready() -> void:
 	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
 		_update_safe_area()
 	get_viewport().size_changed.connect(_on_resized)
+	GameSettings.changed.connect(_on_game_settings_changed)
 
 	_apply_visibility()
 	_build_labels()
@@ -88,23 +87,15 @@ func _ready() -> void:
 	set_process_input(visible)
 
 
-## 触控 HUD 的默认显示判定（force_visible 优先于本函数）。
-## 规则：
-## - 原生移动端（Android/iOS，含横屏）：始终显示；
-## - Web 移动触屏：按 CSS 宽度判定，窄屏显示（手机横屏仍在阈值内）；
-## - 桌面（含触屏笔记本）：横屏一律隐藏，仅竖屏窄窗口保留兜底。
-## 不再用 is_touchscreen_available() 作判据 —— 触屏桌面笔记本同样返回 true。
+## 触控 HUD 的显示判定（force_visible 优先于本函数）。
+## 平台默认值由 GameSettings 决定；显式开启后，桌面也可用于触屏笔记本。
 static func should_show_by_default(
-		display_size: Vector2,
-		native_mobile: bool,
-		web_mobile_touch: bool,
-		portrait: bool) -> bool:
-	if native_mobile:
-		return true
-	if web_mobile_touch:
-		return display_size.x < WEB_NARROW_WIDTH
-	# 桌面 / Web 桌面：仅竖屏窄窗口保留兜底，横屏一律隐藏。
-	return portrait and display_size.x < NARROW_WIDTH
+		_display_size: Vector2,
+		_native_mobile: bool,
+		_web_mobile_touch: bool,
+		_portrait: bool,
+		enabled: bool) -> bool:
+	return enabled
 
 
 func _default_visible() -> bool:
@@ -113,7 +104,8 @@ func _default_visible() -> bool:
 		_display_size(),
 		OS.has_feature("mobile"),
 		_is_mobile_web,
-		viewport_size.y > viewport_size.x
+		viewport_size.y > viewport_size.x,
+		GameSettings.touch_hud_enabled
 	)
 
 
@@ -133,8 +125,14 @@ func _display_size() -> Vector2:
 
 func _apply_visibility() -> void:
 	var should_show := force_visible or _default_visible()
+	if visible and not should_show:
+		release_all()
 	visible = should_show
 	set_process_input(should_show)
+
+
+func _on_game_settings_changed() -> void:
+	_apply_visibility()
 
 
 func _on_resized() -> void:

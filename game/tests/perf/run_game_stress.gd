@@ -1,6 +1,7 @@
 extends Node
 
 const STRESS_ENEMY_IDS := ["scout", "ronin", "archer", "shield", "gun", "banner", "cavalry", "general"]
+const MOVE_KEYS := [KEY_D, KEY_S, KEY_A, KEY_W]
 
 var run: Node
 var _frame := 0
@@ -17,6 +18,11 @@ var _frame_capture_dir := ""
 var _target_enemy_count := 0
 var _frame_limit := 120
 var _enemy_spawn_index := 0
+var _static_enemies := true
+var _move_mode := "wasd"
+var _move_key := -1
+var _move_distance := 0.0
+var _last_player_position := Vector2.ZERO
 var _walk_hist: Array[int] = []
 var _idle_hist: Array[int] = []
 var _enemy_frame_hist: Array[int] = []
@@ -27,6 +33,13 @@ func _ready() -> void:
 	OS.set_environment("WATCH_RUN_WORLD_BREAKDOWN", "1")
 	_capture = OS.get_environment("WATCH_RUN_CAPTURE")
 	_frame_capture_dir = OS.get_environment("WATCH_RUN_FRAME_CAPTURE_DIR")
+	_static_enemies = OS.get_environment("WATCH_RUN_STATIC_ENEMIES") != "0"
+	_move_mode = OS.get_environment("WATCH_RUN_MOVE").to_lower()
+	if _move_mode.is_empty():
+		_move_mode = "wasd"
+	var requested_map := OS.get_environment("WATCH_RUN_MAP")
+	if not requested_map.is_empty() and GameData.get_maps().has(requested_map):
+		SaveSystem.data["selected_map"] = requested_map
 	if OS.has_feature("web"):
 		var web_frames := str(JavaScriptBridge.eval(
 			"new URLSearchParams(location.search).get('stress_frames') || ''",
@@ -56,10 +69,13 @@ func _ready() -> void:
 	run._boss_spawned = true
 	run._scale_event_index = run._scale_events.size()
 	# Keep the full battle active without an XP card overlay blocking the visual capture.
-	run.battlefield.xp_collected.disconnect(run._on_xp_collected)
-	run.touch_controls.force_visible = true
-	run.touch_controls._apply_visibility()
+	if run.battlefield.xp_awarded.is_connected(run._on_xp_awarded):
+		run.battlefield.xp_awarded.disconnect(run._on_xp_awarded)
+	if OS.get_environment("WATCH_RUN_FORCE_TOUCH_HUD") == "1":
+		run.touch_controls.force_visible = true
+		run.touch_controls._apply_visibility()
 	var center: Vector2 = run.player["pos"]
+	_last_player_position = center
 	_target_enemy_count = int(run.battlefield.max_alive_enemies())
 	var requested_enemy_count := OS.get_environment("WATCH_RUN_ENEMY_COUNT")
 	if not requested_enemy_count.is_empty():
@@ -81,7 +97,12 @@ func _ready() -> void:
 	# Preserve the full enemy load while keeping the visual allies present.
 	for ally in run.battlefield.allies:
 		ally["damage"] = 0.0
-	print("[run_stress] target_enemies=%d spawned_enemies=%d allies=%d invincible=%s auto_attack=%s" % [_target_enemy_count, run.battlefield.alive_count(), run.battlefield.allies.size(), run.debug_invincible, run._auto_attack])
+	print(
+		"[run_stress] map=%s static_enemies=%s move=%s target_enemies=%d spawned_enemies=%d allies=%d invincible=%s auto_attack=%s"
+		% [run.map_id, _static_enemies, _move_mode, _target_enemy_count,
+		run.battlefield.alive_count(), run.battlefield.allies.size(),
+		run.debug_invincible, run._auto_attack]
+	)
 	if run.battlefield.alive_count() != _target_enemy_count:
 		push_warning("stress spawn did not reach enemy cap: %d/%d" % [run.battlefield.alive_count(), _target_enemy_count])
 
@@ -116,8 +137,12 @@ func _process(delta: float) -> void:
 	if OS.has_feature("web"):
 		run.touch_controls.move_vector = Vector2.ZERO
 	else:
-		var phase := float(_frame) * 0.025
-		run.touch_controls.move_vector = Vector2(cos(phase), sin(phase)).normalized()
+		run.touch_controls.move_vector = Vector2.ZERO
+		_drive_wasd()
+	var player_position := run.player["pos"] as Vector2
+	if _frame > 0:
+		_move_distance += _last_player_position.distance_to(player_position)
+	_last_player_position = player_position
 	_step_sum += int(run._last_step_usec)
 	_world_sum += int(run._last_world_usec)
 	_flow_sum += int(run._last_flow_usec)
@@ -181,8 +206,9 @@ func _process(delta: float) -> void:
 		var world_parts_ms: Dictionary = {}
 		for key in _world_part_sum:
 			world_parts_ms[key] = snappedf(float(_world_part_sum[key]) / float(_sample_count) / 1000.0, 0.01)
-		print("[run_stress] frames=%d fps=%.1f frame_ms=%.2f step_ms=%.2f world_ms=%.2f flow_ms=%.2f hud_ms=%.2f engine_fps=%.1f enemies=%d player_frames=%d/%d allies=%d draw_calls=%d primitives=%d" % [
-			_frame, fps, ms, step_ms, world_ms, flow_ms, hud_ms, Engine.get_frames_per_second(), run.battlefield.alive_count(),
+		print("[run_stress] frames=%d map=%s static_enemies=%s move=%s player_distance=%.1f fps=%.1f frame_ms=%.2f step_ms=%.2f world_ms=%.2f flow_ms=%.2f hud_ms=%.2f engine_fps=%.1f enemies=%d player_frames=%d/%d allies=%d draw_calls=%d primitives=%d" % [
+			_frame, run.map_id, _static_enemies, _move_mode, _move_distance, fps, ms, step_ms,
+			world_ms, flow_ms, hud_ms, Engine.get_frames_per_second(), run.battlefield.alive_count(),
 			run.battlefield.player_walk_frames.size(), run.battlefield.player_idle_frames.size(), run.battlefield.allies.size(),
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
@@ -197,6 +223,7 @@ func _process(delta: float) -> void:
 		_world_part_sum.clear()
 		_sample_count = 0
 	if _frame >= _frame_limit:
+		_release_move_key()
 		print("[run_stress] walk_frame_hist=%s idle_frame_hist=%s ally_frame_hist=%s enemy_frame_hist=%s" % [JSON.stringify(_walk_hist), JSON.stringify(_idle_hist), JSON.stringify(_ally_frame_hist), JSON.stringify(_enemy_frame_hist)])
 		if not _capture.is_empty():
 			var viewport_texture := get_viewport().get_texture()
@@ -234,6 +261,35 @@ func _spawn_stress_enemy(index: int, center: Vector2) -> bool:
 	if enemy_index < 0:
 		return false
 	var enemy: Dictionary = run.battlefield.enemies[enemy_index] as Dictionary
-	enemy["speed"] = 0.0
-	enemy["knockback"] = Vector2.ZERO
+	if _static_enemies:
+		enemy["speed"] = 0.0
+		enemy["knockback"] = Vector2.ZERO
 	return true
+
+
+func _drive_wasd() -> void:
+	if _move_mode != "wasd":
+		_release_move_key()
+		return
+	@warning_ignore("integer_division")
+	var next_key := floori(float(_frame) / 30.0) % MOVE_KEYS.size()
+	if next_key == _move_key and Input.is_physical_key_pressed(MOVE_KEYS[next_key]):
+		return
+	_release_move_key()
+	_move_key = next_key
+	_send_move_key(MOVE_KEYS[_move_key], true)
+
+
+func _release_move_key() -> void:
+	if _move_key < 0 or _move_key >= MOVE_KEYS.size():
+		_move_key = 0
+		return
+	_send_move_key(MOVE_KEYS[_move_key], false)
+
+
+func _send_move_key(keycode: int, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = pressed
+	Input.parse_input_event(event)

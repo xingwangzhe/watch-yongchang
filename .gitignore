@@ -138,6 +138,8 @@ skills/pixel-art-studio/docs/
 skills/pixel-art-studio/examples/
 
 # ----- Godot 缓存、工具 harness、导出与打包产物 -----
+.godot/
+**/.godot/
 game/.godot/
 game/.import/
 game/addons/gda_harness/

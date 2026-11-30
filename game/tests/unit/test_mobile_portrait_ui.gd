@@ -406,41 +406,53 @@ func test_portrait_hud_stacks_readable_status_and_exposes_pause_button() -> void
 func test_desktop_landscape_hides_touch_controls() -> void:
 	# 桌面横屏（含触屏笔记本：native_mobile=false, web_mobile_touch=false）
 	assert_false(
-		TouchControlsScript.should_show_by_default(Vector2(1920.0, 1080.0), false, false, false),
+		TouchControlsScript.should_show_by_default(Vector2(1920.0, 1080.0), false, false, false, false),
 		"desktop landscape must hide touch controls even on touchscreen laptops"
 	)
 	# 桌面窄横窗口同样隐藏
 	assert_false(
-		TouchControlsScript.should_show_by_default(Vector2(860.0, 500.0), false, false, false),
+		TouchControlsScript.should_show_by_default(Vector2(860.0, 500.0), false, false, false, false),
 		"narrow desktop landscape must not show touch controls"
 	)
 	# Web 桌面横屏（触屏笔记本浏览器也上报 touch 能力）
 	assert_false(
-		TouchControlsScript.should_show_by_default(Vector2(1920.0, 1080.0), false, true, false),
+		TouchControlsScript.should_show_by_default(Vector2(1920.0, 1080.0), false, true, false, false),
 		"web desktop landscape must hide touch controls even when touch is reported"
+	)
+	assert_false(
+		TouchControlsScript.should_show_by_default(Vector2(720.0, 1280.0), false, false, true, false),
+		"desktop portrait must hide touch controls on non-touch devices"
 	)
 
 
 func test_mobile_and_portrait_keep_touch_controls() -> void:
 	# Android 横屏
 	assert_true(
-		TouchControlsScript.should_show_by_default(Vector2(932.0, 430.0), true, false, false),
+		TouchControlsScript.should_show_by_default(Vector2(932.0, 430.0), true, false, false, true),
 		"native Android landscape must keep touch controls"
 	)
 	# Android 竖屏
 	assert_true(
-		TouchControlsScript.should_show_by_default(Vector2(390.0, 844.0), true, false, true),
+		TouchControlsScript.should_show_by_default(Vector2(390.0, 844.0), true, false, true, true),
 		"native Android portrait must keep touch controls"
 	)
 	# Web 移动触屏横屏（CSS 宽度在阈值内）
 	assert_true(
-		TouchControlsScript.should_show_by_default(Vector2(844.0, 390.0), false, true, false),
+		TouchControlsScript.should_show_by_default(Vector2(844.0, 390.0), false, true, false, true),
 		"web mobile landscape must keep touch controls"
 	)
-	# 桌面竖屏窄窗口兜底
+	# 桌面竖屏仍不显示触屏 HUD
+	assert_false(
+		TouchControlsScript.should_show_by_default(Vector2(720.0, 1280.0), false, false, true, false),
+		"narrow desktop portrait must hide touch controls"
+	)
+	assert_false(
+		TouchControlsScript.should_show_by_default(Vector2(932.0, 430.0), true, false, false, false),
+		"the touch HUD setting must be able to hide controls on native mobile"
+	)
 	assert_true(
-		TouchControlsScript.should_show_by_default(Vector2(720.0, 1280.0), false, false, true),
-		"narrow desktop portrait may keep touch controls"
+		TouchControlsScript.should_show_by_default(Vector2(1280.0, 720.0), false, false, false, true),
+		"the touch HUD setting must be able to show controls on desktop"
 	)
 
 

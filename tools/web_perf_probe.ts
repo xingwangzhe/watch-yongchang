@@ -82,6 +82,35 @@ async function metricsSnapshot(): Promise<Record<string, number>> {
   return Object.fromEntries(result.metrics.map((entry: { name: string; value: number }) => [entry.name, entry.value]));
 }
 
+async function waitForPageReady(timeoutMs = 20000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const ready = await evaluate(
+        `document.readyState === "complete" && !!document.querySelector("canvas")`,
+        3000,
+      );
+      if (ready) return;
+    } catch {
+      // Navigation tears down the execution context; retry on the new document.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  throw new Error("Page did not become ready after reload");
+}
+
+async function tap(x: number, y: number): Promise<void> {
+  await command("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y, radiusX: 2, radiusY: 2, force: 1, id: 1 }],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 90));
+  await command("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+}
+
 function sampleExpression(seconds: number): string {
   return `(async()=>{
     const intervals=[];
@@ -129,6 +158,24 @@ function sampleExpression(seconds: number): string {
 
 await command("Page.bringToFront");
 await command("Emulation.setFocusEmulationEnabled", { enabled: true });
+const viewportSpec = process.env.CDP_VIEWPORT ?? "";
+if (viewportSpec.length > 0) {
+  const [width, height] = viewportSpec.split("x").map(Number);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    throw new Error(`Invalid CDP_VIEWPORT: ${viewportSpec}`);
+  }
+  const mobile = process.env.CDP_MOBILE === "1";
+  await command("Emulation.setDeviceMetricsOverride", {
+    width,
+    height,
+    deviceScaleFactor: Number(process.env.CDP_SCALE ?? "1"),
+    mobile,
+  });
+  await command("Emulation.setTouchEmulationEnabled", {
+    enabled: mobile,
+    maxTouchPoints: mobile ? 5 : 1,
+  });
+}
 await new Promise((resolve) => setTimeout(resolve, 300));
 const [action, ...args] = process.argv.slice(2);
 
@@ -142,6 +189,77 @@ if (action === "click") {
   await new Promise((resolve) => setTimeout(resolve, 800));
   if (output) await screenshot(output);
   console.log(JSON.stringify({ action, x, y, output: output || null }));
+} else if (action === "reload") {
+  const waitSeconds = Number(args[0] ?? "10");
+  const output = args[1] ?? "";
+  if (process.env.CDP_CLEAR_STORAGE === "1") {
+    await command("Storage.clearDataForOrigin", {
+      origin: new URL(page.url).origin,
+      storageTypes: "all",
+    });
+  }
+  try {
+    await evaluate(`(async()=>{
+      for(const registration of await navigator.serviceWorker.getRegistrations()) {
+        await registration.unregister();
+      }
+      for(const key of await caches.keys()) await caches.delete(key);
+      return true;
+    })()`, 10000);
+  } catch {
+    // First navigation can briefly remove the execution context.
+  }
+  await command("Page.reload", { ignoreCache: true });
+  await waitForPageReady();
+  await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+  if (output) await screenshot(output);
+  console.log(JSON.stringify({
+    action,
+    wait_seconds: waitSeconds,
+    viewport: viewportSpec || null,
+    output: output || null,
+  }));
+} else if (action === "tap") {
+  const x = Number(args[0]);
+  const y = Number(args[1]);
+  const output = args[2] ?? "";
+  await command("Runtime.enable");
+  await tap(x, y);
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  if (output) await screenshot(output);
+  console.log(JSON.stringify({ action, x, y, console: consoleMessages.slice(-20), output: output || null }));
+} else if (action === "touch-hold") {
+  const x = Number(args[0]);
+  const y = Number(args[1]);
+  const dx = Number(args[2] ?? "70");
+  const dy = Number(args[3] ?? "0");
+  const seconds = Number(args[4] ?? "2");
+  const output = args[5] ?? "";
+  await command("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y, radiusX: 2, radiusY: 2, force: 1, id: 1 }],
+  });
+  for (let step = 1; step <= 8; step++) {
+    await command("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{
+        x: x + dx * step / 8,
+        y: y + dy * step / 8,
+        radiusX: 2,
+        radiusY: 2,
+        force: 1,
+        id: 1,
+      }],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  }
+  await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+  if (output) await screenshot(output);
+  await command("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  console.log(JSON.stringify({ action, x, y, dx, dy, seconds, output: output || null }));
 } else if (action === "click-metrics") {
   const x = Number(args[0]);
   const y = Number(args[1]);
