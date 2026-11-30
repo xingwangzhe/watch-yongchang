@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { MOBILE_WEB_ORIENTATION, injectMobileOrientationShell } from "./web_mobile";
 import { MAX_SINGLE_FILE_BYTES, partName, sha256Bytes, splitBytes } from "./split_large_files";
 import { installChunkedPckLoader, replaceServiceWorkerPckCacheList } from "./web_pck_loader";
+import { localizeShellText } from "./web_shell_text";
 
 type ProjectMeta = {
   app: {
@@ -160,6 +161,7 @@ const tags = `
 
 let html = readFileSync(INDEX_PATH, "utf8");
 html = html.replace(/<html\b[^>]*>/i, '<html lang="zh-CN">');
+html = localizeShellText(html);
 html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
 html = html.replace("</head>", `${tags}\t</head>`);
 html = injectMobileOrientationShell(html);
