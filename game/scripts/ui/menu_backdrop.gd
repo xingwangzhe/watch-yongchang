@@ -27,10 +27,22 @@ var _embers: Array[Vector4] = []
 var _mist: Array[Vector4] = []
 var _moon_shimmer: Array[Vector4] = []
 var reduced_motion := false
+var web_mode := false
+var _redraw_accum := 0.0
+
+# Web 端仍然动态，但把重绘压到 15fps：桌面全速 60fps 重绘 42 星 + 28 余烬 + 18 雾
+# 在低端设备上开销明显。降频后视觉依旧流动，重绘调用降到约四分之一。
+const WEB_REDRAW_INTERVAL := 1.0 / 15.0
 
 
 func configure_reduced_motion(enabled: bool) -> void:
 	reduced_motion = enabled
+	if is_inside_tree():
+		_apply_motion_mode()
+
+
+func configure_web_mode(enabled: bool) -> void:
+	web_mode = enabled
 	if is_inside_tree():
 		_apply_motion_mode()
 
@@ -68,8 +80,7 @@ func _ready() -> void:
 			rng.randf_range(5.0, 22.0),
 			rng.randf_range(0.0, TAU)
 		))
-	if GameSettings.is_web_platform():
-		reduced_motion = true
+	# Web 不再强制静态：仅在显式 reduced_motion（无障碍/测试）时停帧。
 	_apply_motion_mode()
 
 
@@ -81,13 +92,21 @@ func _apply_motion_mode() -> void:
 		queue_redraw()
 		return
 	set_process(true)
+	_redraw_accum = 0.0
 
 
 func _process(delta: float) -> void:
 	if reduced_motion:
 		return
 	_time += delta
-	queue_redraw()
+	if not web_mode:
+		queue_redraw()
+		return
+	# Web 端按固定间隔重绘：时间连续推进，避免降频导致动画速度变慢。
+	_redraw_accum += delta
+	if _redraw_accum >= WEB_REDRAW_INTERVAL:
+		_redraw_accum = fmod(_redraw_accum, WEB_REDRAW_INTERVAL)
+		queue_redraw()
 
 
 func _draw() -> void:

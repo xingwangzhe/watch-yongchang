@@ -5,8 +5,9 @@ const TILE_SIZE := 32.0
 const CARDINAL_DIRECTIONS := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const FLOW_MIN_REQUEST_CELLS := 2
 const PATH_CACHE_LIMIT := 96
-const MINIMAP_BRIDGE := Color("#c4a06b")
-const MINIMAP_BRIDGE_RAILING := Color("#4e3527")
+# 守夜小地图：底图整体压暗，标记/实体另用高对比色，避免暗底吞掉可读性。
+const MINIMAP_BRIDGE := Color("#7a6442")
+const MINIMAP_BRIDGE_RAILING := Color("#31251b")
 
 signal connectivity_repaired(cells: Array)
 
@@ -847,30 +848,32 @@ func cell_in_bounds(cell: Vector2i) -> bool:
 
 
 func minimap_color_for_tile(tile_name: String) -> Color:
+	# 守夜配色：整体压暗约三成并偏冷蓝，地形色相仍可区分。
+	# 水体保持最深，道路/沙地作为路径引导保持相对亮，植被压到中暗绿。
 	if tile_name.begins_with("water_deep"):
-		return Color("#163a45")
+		return Color("#102a34")
 	if tile_name.begins_with("water_shallow"):
-		return Color("#235864")
+		return Color("#1a414c")
 	if tile_name.begins_with("shore"):
 		# 岸线瓦片本质仍是可涉水水体；小地图必须按水色绘制，不能变成沙地色块。
-		return Color("#235864")
+		return Color("#1a414c")
 	if tile_name == "dock_vertical" or tile_name == "dock_horizontal":
 		return MINIMAP_BRIDGE
 	if tile_name.begins_with("stone_road") or tile_name.begins_with("wet_stone"):
-		return Color("#9f9275")
+		return Color("#6b6352")
 	if tile_name.begins_with("earth_road") or tile_name == "gravel":
-		return Color("#87785b")
+		return Color("#5b5040")
 	if tile_name.begins_with("mountain"):
-		return Color("#293331")
+		return Color("#1e2625")
 	if tile_name.begins_with("salt_pan") or tile_name.begins_with("sand"):
-		return Color("#b8a77d")
+		return Color("#7d7056")
 	if tile_name.begins_with("reed"):
-		return Color("#405d3b")
+		return Color("#2c4230")
 	if tile_name.begins_with("mud_grass"):
-		return Color("#5a6741")
+		return Color("#3d4831")
 	if tile_name.begins_with("cracked_mud") or tile_name.begins_with("mud"):
-		return Color("#72634c")
-	return Color("#6f624b")
+		return Color("#4d4235")
+	return Color("#4a4134")
 
 
 func _parse_landmarks(entries: Array) -> void:

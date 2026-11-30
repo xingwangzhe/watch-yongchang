@@ -434,7 +434,8 @@ func _build_theme() -> void:
 func _build_backdrop() -> void:
 	var backdrop := BackdropScript.new()
 	backdrop.name = "Backdrop"
-	backdrop.configure_reduced_motion(
+	# Web 端保留动态背景，改用降频重绘控制开销；reduced_motion 只留给无障碍需求。
+	backdrop.configure_web_mode(
 		WebExitBridge.is_web_platform(web_platform_override) or GameSettings.is_web_platform()
 	)
 	add_child(backdrop)

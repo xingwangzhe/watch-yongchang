@@ -170,6 +170,110 @@ class OverlayLayer extends Node2D:
 			draw_multimesh(_post_circle_batch, _circle_texture)
 
 
+## 守夜夜色层：地形/建筑之上、单位之下的独立绘制层。
+## 先铺一层冷蓝暗色基底，再用径向渐变纹理在灯火处「挖洞」提亮，
+## 让画面整体呈暗色调，同时保留灯火风险收益的可读性。
+class NightLayer extends Node2D:
+	const GRADIENT_SIZE := 128
+
+	var _dark_color := Color(0.03, 0.055, 0.10, 0.0)
+	var _gradient: ImageTexture
+	var _bounds := Rect2()
+	var _light_center := Vector2.ZERO
+	var _light_radius := 225.0
+	var _darkness := 0.74
+	var _built := false
+
+	func configure(bounds: Rect2, dark_color: Color, darkness: float) -> void:
+		_bounds = bounds
+		_dark_color = Color(dark_color.r, dark_color.g, dark_color.b, 1.0)
+		_darkness = clampf(darkness, 0.0, 0.92)
+		if _gradient == null:
+			_gradient = _make_gradient()
+		_built = true
+		queue_redraw()
+
+	func set_light(center: Vector2, radius: float) -> void:
+		var next_center := center
+		var next_radius := maxf(1.0, radius)
+		if _light_center.is_equal_approx(next_center) and is_equal_approx(_light_radius, next_radius):
+			return
+		_light_center = next_center
+		_light_radius = next_radius
+		if _built:
+			queue_redraw()
+
+	func _make_gradient() -> ImageTexture:
+		# 中心 alpha=0（灯火全亮），向外平滑变到 1（夜色全暗）。
+		# 边缘留出一段稳定全暗区，避免半径外出现硬切环。
+		var image := Image.create(GRADIENT_SIZE, GRADIENT_SIZE, false, Image.FORMAT_RGBA8)
+		var half := float(GRADIENT_SIZE) * 0.5
+		for y in range(GRADIENT_SIZE):
+			for x in range(GRADIENT_SIZE):
+				var normalized := Vector2(float(x) + 0.5, float(y) + 0.5).length() / half
+				var alpha := clampf((normalized - 0.16) / 0.70, 0.0, 1.0)
+				alpha = alpha * alpha * (3.0 - 2.0 * alpha)
+				image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+		return ImageTexture.create_from_image(image)
+
+	func _draw() -> void:
+		if not _built or _bounds.size.x <= 0.0 or _bounds.size.y <= 0.0:
+			return
+		var dark := Color(_dark_color.r, _dark_color.g, _dark_color.b, _darkness)
+		var outer := _light_radius * 1.55
+		var light_rect := Rect2(
+			_light_center - Vector2(outer, outer),
+			Vector2(outer * 2.0, outer * 2.0)
+		).intersection(_bounds)
+
+		# 灯火洞外围用四块矩形补齐暗色基底；洞内交给渐变纹理平滑过渡。
+		# 上下两块横跨整个世界，左右两块只填洞口高度，四块互不重叠。
+		if light_rect.position.y > _bounds.position.y:
+			draw_rect(
+				Rect2(_bounds.position, Vector2(_bounds.size.x, light_rect.position.y - _bounds.position.y)),
+				dark,
+				true
+			)
+		if light_rect.end.y < _bounds.end.y:
+			draw_rect(
+				Rect2(
+					Vector2(_bounds.position.x, light_rect.end.y),
+					Vector2(_bounds.size.x, _bounds.end.y - light_rect.end.y)
+				),
+				dark,
+				true
+			)
+		if light_rect.size.x > 0.0 and light_rect.size.y > 0.0:
+			if light_rect.position.x > _bounds.position.x:
+				draw_rect(
+					Rect2(
+						Vector2(_bounds.position.x, light_rect.position.y),
+						Vector2(light_rect.position.x - _bounds.position.x, light_rect.size.y)
+					),
+					dark,
+					true
+				)
+			if light_rect.end.x < _bounds.end.x:
+				draw_rect(
+					Rect2(
+						Vector2(light_rect.end.x, light_rect.position.y),
+						Vector2(_bounds.end.x - light_rect.end.x, light_rect.size.y)
+					),
+					dark,
+					true
+				)
+			if _gradient != null:
+				# 渐变纹理 alpha 从中心 0 到边缘 1，乘上 _darkness 后与四周暗色无缝衔接。
+				draw_texture_rect(
+					_gradient,
+					light_rect,
+					false,
+					Color(_dark_color.r, _dark_color.g, _dark_color.b, _darkness)
+				)
+		elif _gradient == null:
+			draw_rect(_bounds, dark, true)
+
+
 var layout: MapLayout
 var terrain_layer: TileMapLayer
 var architecture_layer: TileMapLayer
@@ -177,6 +281,7 @@ var props_layer: TileMapLayer
 var canopy_layer: TileMapLayer
 var shade_layer: OverlayLayer
 var elevation_layer: OverlayLayer
+var night_layer: NightLayer
 
 var _atlas_config: Dictionary = {}
 var _building_sprite_paths: Dictionary = {}
@@ -224,6 +329,21 @@ func build(map_layout: MapLayout, _map_definition: Dictionary, seed_value: int) 
 	_paint_repair_cells(layout.repaired_cell_list())
 	_shading_ready = true
 	_build_overlay_batches()
+	if night_layer != null:
+		# 冷蓝夜色基底；暗度可由地图定义覆盖，缺省 0.74 保证守夜基调。
+		var night_hex := str(_map_definition.get("night_tint", "#0a1526"))
+		var darkness := clampf(float(_map_definition.get("night_darkness", 0.74)), 0.0, 0.92)
+		night_layer.configure(
+			Rect2(Vector2.ZERO, layout.world_size),
+			Color(night_hex),
+			darkness
+		)
+		night_layer.set_light(layout.start_pos, 232.0)
+
+
+func set_night_light(center: Vector2, radius: float) -> void:
+	if night_layer != null:
+		night_layer.set_light(center, radius)
 
 
 func _build_tile_index() -> void:
@@ -255,6 +375,10 @@ func _make_layers() -> void:
 	elevation_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(elevation_layer)
 	props_layer = _make_layer("props", "PropsLayer", 4, shared_tile_set)
+	night_layer = NightLayer.new()
+	night_layer.name = "NightLayer"
+	night_layer.z_index = 5
+	add_child(night_layer)
 	canopy_layer = _make_layer("props", "CanopyLayer", 8, shared_tile_set)
 	# 树冠独立于地图 z 排序，始终遮住从树下经过的单位。
 	canopy_layer.z_as_relative = false
@@ -737,7 +861,7 @@ func _paint_grove_area(area: Dictionary) -> void:
 			continue
 		layout.mark_solid_rect(Rect2i(cell, Vector2i.ONE))
 		_obstacle_cells[cell] = true
-		layout.set_minimap_color(cell, Color("#263b27"))
+		layout.set_minimap_color(cell, Color("#1a2b1c"))
 		if prop_name == "tree_a" or prop_name == "tree_b":
 			_tree_cells[cell] = prop_name
 			_place_canopy(cell, "tree_canopy_a" if prop_name == "tree_a" else "tree_canopy_b")
@@ -807,7 +931,7 @@ func _paint_wall_area(rect: Rect2i, tower: bool) -> void:
 			_road_cells.erase(cell)
 			_obstacle_cells[cell] = true
 			layout.mark_solid_rect(Rect2i(cell, Vector2i.ONE))
-			layout.set_minimap_color(cell, Color("#243333") if not tower else Color("#354947"))
+			layout.set_minimap_color(cell, Color("#1b2727") if not tower else Color("#273735"))
 	if tower:
 		_place_architecture(rect.position, "wall_corner")
 		_place_architecture(Vector2i(rect.end.x - 1, rect.position.y), "wall_corner")
@@ -857,7 +981,7 @@ func _paint_building_area(area: Dictionary, rect: Rect2i) -> void:
 			_road_cells.erase(cell)
 			_obstacle_cells[cell] = true
 			layout.mark_solid_rect(Rect2i(cell, Vector2i.ONE))
-			layout.set_minimap_color(cell, Color("#503d35"))
+			layout.set_minimap_color(cell, Color("#3a2c26"))
 
 
 func _paint_mountain_area(area: Dictionary, rect: Rect2i) -> void:
@@ -949,7 +1073,7 @@ func _paint_props_area(area: Dictionary, rect: Rect2i) -> void:
 			if solid:
 				layout.mark_solid_rect(Rect2i(cell, Vector2i.ONE))
 				_obstacle_cells[cell] = true
-				layout.set_minimap_color(cell, Color("#3b3d32"))
+				layout.set_minimap_color(cell, Color("#292b23"))
 
 
 ## 只补非实心草叶/芦苇，填掉大片空地的重复感；不改变碰撞、路线或小地图。

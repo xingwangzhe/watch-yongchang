@@ -138,6 +138,7 @@ var _health_bar_batch: MultiMesh
 var _health_bar_texture: Texture2D
 var _health_bar_count := 0
 var _orb_circle_texture: Texture2D
+var _light_glow_texture: Texture2D
 var _player_shot_batch: MultiMesh
 var _player_shot_texture: Texture2D
 var _enemy_shot_glow_batch: MultiMesh
@@ -183,6 +184,7 @@ func setup(seed_value: int = 20261123, map_definition_value: Dictionary = {}) ->
 	white_pixel.fill(Color.WHITE)
 	_health_bar_texture = ImageTexture.create_from_image(white_pixel)
 	_orb_circle_texture = _make_circle_texture(32)
+	_light_glow_texture = _make_light_glow_texture()
 	_player_shot_texture = _make_player_shot_texture()
 	_player_shot_batch = _make_pickup_batch(PLAYER_SHOT_BATCH_CAPACITY)
 	_enemy_shot_glow_batch = _make_pickup_batch()
@@ -232,6 +234,21 @@ func _make_circle_texture(size: int) -> Texture2D:
 			var alpha := clampf(radius - distance + 0.75, 0.0, 1.0)
 			if alpha > 0.0:
 				image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+	return ImageTexture.create_from_image(image)
+
+
+func _make_light_glow_texture() -> Texture2D:
+	# 中心暖光不透明、边缘平滑衰减到 0；避免多层 draw_circle 留下硬边同心环。
+	const size := 64
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var center := Vector2(size, size) * 0.5
+	var radius := float(size) * 0.5 - 0.5
+	for y in range(size):
+		for x in range(size):
+			var normalized := Vector2(x + 0.5, y + 0.5).distance_to(center) / radius
+			var alpha := clampf(1.0 - normalized, 0.0, 1.0)
+			alpha = alpha * alpha * (3.0 - 2.0 * alpha)
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
 	return ImageTexture.create_from_image(image)
 
 
@@ -940,6 +957,11 @@ func update_world(delta: float, player: Dictionary, enemy_speed_mult: float = 1.
 	var part_started := Time.get_ticks_usec() if measure_parts else 0
 	time += delta
 	player_pos = player.get("pos", Vector2.ZERO) as Vector2
+	if map_renderer != null:
+		map_renderer.set_night_light(
+			player_pos,
+			float(get_meta("light_radius", 225.0))
+		)
 	_flow_timer -= delta
 	if map_layout != null:
 		if _flow_timer <= 0.0:
@@ -2863,13 +2885,25 @@ func _tower_projectile_geometry(position: Vector2, direction: Vector2) -> Dictio
 
 
 func _draw_light(center: Vector2) -> void:
-	# 灯火范围用多层柔和衰减表现，保留「照到哪」的判断依据，
-	# 但不再画一道生硬的辅助圆弧线。
+	# 灯火范围用两张径向渐变纹理叠出暖光：外圈柔和铺开、内核提亮，
+	# 与夜色层的挖洞衔接，避免硬边同心环。
+	if _light_glow_texture == null:
+		return
 	var light_radius := float(get_meta("light_radius", 225.0))
-	draw_circle(center, light_radius + 90.0, Color(0.95, 0.62, 0.22, 0.030))
-	draw_circle(center, light_radius + 58.0, Color(0.96, 0.66, 0.24, 0.034))
-	draw_circle(center, light_radius + 30.0, Color(0.98, 0.72, 0.28, 0.040))
-	draw_circle(center, light_radius + 10.0, Color(0.99, 0.78, 0.34, 0.046))
+	var outer := light_radius + 96.0
+	draw_texture_rect(
+		_light_glow_texture,
+		Rect2(center - Vector2(outer, outer), Vector2(outer * 2.0, outer * 2.0)),
+		false,
+		Color(0.97, 0.68, 0.26, 0.20)
+	)
+	var inner := light_radius * 0.74
+	draw_texture_rect(
+		_light_glow_texture,
+		Rect2(center - Vector2(inner, inner), Vector2(inner * 2.0, inner * 2.0)),
+		false,
+		Color(1.0, 0.82, 0.44, 0.22)
+	)
 
 
 func _draw_pickups() -> void:

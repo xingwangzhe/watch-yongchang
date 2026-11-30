@@ -154,7 +154,7 @@ func test_web_about_touch_drag_takes_over_from_automatic_roll() -> void:
 	assert_false(about.is_auto_scrolling(), "touch scrolling must immediately hand control to the player")
 
 
-func test_web_menu_backdrop_is_static() -> void:
+func test_web_menu_backdrop_is_animated_but_throttled() -> void:
 	var menu := MENU_SCENE.instantiate()
 	menu.web_platform_override = 1
 	add_child_autofree(menu)
@@ -162,5 +162,19 @@ func test_web_menu_backdrop_is_static() -> void:
 
 	var backdrop: Control = menu.find_child("Backdrop", true, false)
 	assert_not_null(backdrop)
-	assert_true(backdrop.reduced_motion, "web backdrop must use its static composition")
-	assert_false(backdrop.is_processing(), "web backdrop must not repaint every frame")
+	assert_false(backdrop.reduced_motion, "web backdrop must stay animated")
+	assert_true(backdrop.web_mode, "web backdrop must use throttled redraw mode")
+	assert_true(backdrop.is_processing(), "web backdrop must keep advancing its clock")
+	assert_gt(backdrop.WEB_REDRAW_INTERVAL, 0.0, "web redraw interval must throttle repaints")
+
+
+func test_web_menu_backdrop_reduced_motion_can_still_be_static() -> void:
+	var menu := MENU_SCENE.instantiate()
+	menu.web_platform_override = 1
+	add_child_autofree(menu)
+	await wait_process_frames(2)
+
+	var backdrop: Control = menu.find_child("Backdrop", true, false)
+	assert_not_null(backdrop)
+	backdrop.configure_reduced_motion(true)
+	assert_false(backdrop.is_processing(), "explicit reduced motion must stop repaints")
