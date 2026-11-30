@@ -20,7 +20,7 @@ const ATTACK_RADIUS := 58.0
 const DASH_RADIUS := 38.0
 const AUTO_RADIUS := 32.0
 
-## 以 1280×720 为设计基准。窄窗口 / Web 窄屏自动显示；桌面宽屏默认隐藏。
+## 以 1280×720 为设计基准。触屏设备与竖屏窄窗口自动显示；桌面横屏隐藏。
 const REFERENCE_SIZE := Vector2(1280.0, 720.0)
 const MIN_UI_SCALE := 0.72
 const MAX_UI_SCALE := 1.3
@@ -88,14 +88,33 @@ func _ready() -> void:
 	set_process_input(visible)
 
 
+## 触控 HUD 的默认显示判定（force_visible 优先于本函数）。
+## 规则：
+## - 原生移动端（Android/iOS，含横屏）：始终显示；
+## - Web 移动触屏：按 CSS 宽度判定，窄屏显示（手机横屏仍在阈值内）；
+## - 桌面（含触屏笔记本）：横屏一律隐藏，仅竖屏窄窗口保留兜底。
+## 不再用 is_touchscreen_available() 作判据 —— 触屏桌面笔记本同样返回 true。
+static func should_show_by_default(
+		display_size: Vector2,
+		native_mobile: bool,
+		web_mobile_touch: bool,
+		portrait: bool) -> bool:
+	if native_mobile:
+		return true
+	if web_mobile_touch:
+		return display_size.x < WEB_NARROW_WIDTH
+	# 桌面 / Web 桌面：仅竖屏窄窗口保留兜底，横屏一律隐藏。
+	return portrait and display_size.x < NARROW_WIDTH
+
+
 func _default_visible() -> bool:
-	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"):
-		return true
-	var display_size := _display_size()
-	var width := display_size.x
-	if width < NARROW_WIDTH:
-		return true
-	return OS.has_feature("web") and width < WEB_NARROW_WIDTH
+	var viewport_size := get_viewport_rect().size
+	return should_show_by_default(
+		_display_size(),
+		OS.has_feature("mobile"),
+		_is_mobile_web,
+		viewport_size.y > viewport_size.x
+	)
 
 
 func _display_size() -> Vector2:
