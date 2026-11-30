@@ -527,6 +527,11 @@ jobs:
           if [ -f game/build/web/index.pck.parts.json ]; then
             test ! -e game/build/web/index.pck
             grep -q 'index.pck.parts.json' game/build/web/index.html
+            grep -q 'await this.init(GODOT_CONFIG.executable)' game/build/web/index.html
+            if grep -q 'await this.init();' game/build/web/index.html; then
+              echo 'split PCK loader calls init without a base path' >&2
+              exit 1
+            fi
           fi
           while IFS= read -r -d '' file; do
             SIZE="$(stat -c '%s' "$file")"

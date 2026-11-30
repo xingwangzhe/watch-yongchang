@@ -7,6 +7,7 @@ export function installChunkedPckLoader(html: string): string {
   }
   const loader = `
 engine.startGame = async function (overrides = {}) {
+  await this.init(GODOT_CONFIG.executable);
   const manifestResponse = await fetch("index.pck.parts.json");
   if (!manifestResponse.ok) throw new Error("Unable to load split game data manifest.");
   const manifest = await manifestResponse.json();
@@ -35,9 +36,8 @@ engine.startGame = async function (overrides = {}) {
     const actual = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
     if (actual !== manifest.sha256) throw new Error("Reassembled game data failed SHA-256 verification.");
   }
-  await this.init();
   await this.preloadFile(joined.buffer, "index.pck");
-  const args = [...(GODOT_CONFIG.args || []), ...(overrides.args || []), "--main-pack", "index.pck"];
+  const args = ["--main-pack", "index.pck", ...(GODOT_CONFIG.args || []), ...(overrides.args || [])];
   return this.start({ ...overrides, args });
 };
 `;

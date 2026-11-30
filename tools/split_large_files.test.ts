@@ -32,8 +32,11 @@ describe("Godot Web split PCK loader", () => {
     );
 
     expect(html).toContain('fetch("index.pck.parts.json")');
+    expect(html.indexOf("this.init(GODOT_CONFIG.executable)")).toBeLessThan(html.indexOf('fetch("index.pck.parts.json")'));
+    expect(html.indexOf("this.preloadFile(joined.buffer")).toBeLessThan(html.indexOf("return this.start("));
     expect(html).toContain('this.preloadFile(joined.buffer, "index.pck")');
     expect(html).toContain('"--main-pack", "index.pck"');
+    expect(html).not.toContain("await this.init();");
     expect(worker).toContain('"index.pck.parts.json"');
     expect(worker).toContain('"index.pck.part-002"');
   });
