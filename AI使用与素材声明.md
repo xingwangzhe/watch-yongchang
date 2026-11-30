@@ -84,6 +84,7 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
 - `game/data/character_templates.json` 与角色 JSON：保留阵营与合法配装数据，供随机配装校验；它们不再驱动人物图层绘制。
 - `game/assets/units/full_sheets/`：正式主角、友军、敌军、骑兵与攻击动作的完整人物多帧分类图。每格都含完整人物；骑兵每格含骑手与坐骑；攻击姿势包含人物和手持武器。运行时只裁切整帧，不做骨骼、身体部件、马匹或武器叠层。输入与切片映射见 `pixel-art/full_composed_atlas/clean/manifest.json`。
 - `game/assets/tiles/full_sheets/`：地貌 8×5、建筑 8×6、透明场景道具 8×3、环境动效 4×4 分类图，瓦片为 32×32。河岸八方向瓦片由专用俯视岸线图切分。建筑区域直接显示完整屋顶精灵，保留瓦片网格碰撞；来源和哈希见 `pixel-art/overhead_buildings/manifest.json`。箭塔三档采用同批正俯视图，中央留白供运行时旋转连弩叠绘。
+- `game/assets/units/towers/tower_crossbow.*`：塔顶连弩**不再取自生成的武器道具图集**。原素材是 `weapon_props.png` 第 10 格的 3/4 视角物件图标，与正俯视屋顶视角冲突，且 168px 细密图案被最近邻采样到约 60px 运行尺寸后只剩斑块。现由 `pixel-art/towers/build.py` 在 56×56 像素网格上直接绘制俯视连弩（弩臂、弓弦、上弦弩矢、弩机、木托与铜箍），原生朝上，运行时补四分之一圈即对齐瞄准角；属项目原创非代码资产 CC BY 4.0。评估过但未采用的第三方包（ORHstudio《Wuxia Weapon Icons》CC0、donnie9171 像素武器包 CC-BY-SA 3.0）与原因记录在 `pixel-art/towers/README.md`。`tower_crossbow.png` 为受管源图，不随包分发；运行时使用同目录无损 WebP。
 - `game/assets/ui/menu_*.png`、`watch_cursor.png`：原创主菜单分层夜景与游戏光标。
 - `game/assets/ui/generated/aim_pointer.png`：OpenAI ImageGen 生成的透明金色像素瞄准新月弧；作者按透明边界裁切为 360×520 像素并接入战斗 HUD，替换原程序化弧形指示器。
 - `game/assets/**/*.webp` 与 `game/assets/tiles/full_sheets/*.png`：运行时纹理。完整人物图集与瓦片图集由

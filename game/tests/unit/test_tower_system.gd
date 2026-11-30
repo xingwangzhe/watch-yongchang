@@ -37,10 +37,17 @@ func test_tower_definitions_are_complete_and_bilingual() -> void:
 	assert_eq(int(data.get("starting_towers", 0)), 2)
 	assert_gte(int(data.get("max_towers", 0)), 3)
 	var weapon_art: Dictionary = data.get("weapon_art", {}) as Dictionary
-	assert_eq(str(weapon_art.get("source", "")), "pixel-art/renewed_composable/source/weapon_props.png")
-	assert_eq(int(weapon_art.get("cell", -1)), 10)
-	assert_eq(str(weapon_art.get("item", "")), "nu")
+	assert_eq(str(weapon_art.get("generator", "")), "pixel-art/towers/build.py")
+	assert_eq(str(weapon_art.get("design", "")), "topdown_nu")
+	assert_eq(str(weapon_art.get("aim_native", "")), "up")
+	assert_eq(str(weapon_art.get("texture", "")), "res://assets/units/towers/tower_crossbow.webp")
 	assert_true(ResourceLoader.exists(str(weapon_art.get("texture", ""))), "generated crossbow component must exist")
+	# The tower is drawn top-down, so the weapon art must be authored up-facing at
+	# the runtime scale instead of being an oblique prop-icon crop.
+	var weapon_texture := load(str(weapon_art.get("texture", ""))) as Texture2D
+	assert_not_null(weapon_texture)
+	assert_eq(weapon_texture.get_width(), 56)
+	assert_eq(weapon_texture.get_height(), 56)
 	var order := ["watchtower", "arrow_tower", "dragon_tower"]
 	for index in defs.size():
 		var tower_id: String = order[index]

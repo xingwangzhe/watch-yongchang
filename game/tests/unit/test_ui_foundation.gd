@@ -487,6 +487,25 @@ func test_about_page_auto_scroll_and_wheel_takeover() -> void:
 			tool_titles.append(str(tool.get("title", "")))
 	assert_true(tool_titles.has("Pixel Art Studio"))
 	assert_true(tool_titles.has("ffmpeg"))
+	# 全量素材盘点：关于页必须真的把台账与美术章节滚出来，而不只是写在 JSON 里。
+	assert_true(
+		content_labels.has(Locale.t("about.art")),
+		"the art & effects heading must be rendered in the roll"
+	)
+	assert_true(
+		content_labels.has("音美素材台账（全量盘点）"),
+		"the asset ledger section must be rendered in the roll"
+	)
+	var ledger_section: Dictionary = {}
+	for section in about_sections:
+		if section is Dictionary and str(section.get("title_zh", "")) == "音美素材台账（全量盘点）":
+			ledger_section = section
+	assert_false(ledger_section.is_empty(), "the asset ledger must exist")
+	var ledger_text := JSON.stringify(ledger_section)
+	assert_string_contains(ledger_text, "227")
+	assert_string_contains(ledger_text, "192")
+	assert_string_contains(ledger_text, "game-icons.net")
+	assert_string_contains(ledger_text, "56×56")
 
 	var wheel := InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN

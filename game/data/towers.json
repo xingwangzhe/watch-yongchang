@@ -5,13 +5,15 @@
   "starting_towers": 2,
   "max_towers": 7,
   "weapon_art": {
-    "source": "pixel-art/renewed_composable/source/weapon_props.png",
-    "cell": 10,
-    "item": "nu",
+    "generator": "pixel-art/towers/build.py",
+    "design": "topdown_nu",
+    "aim_native": "up",
+    "note_zh": "塔顶俯视连弩。三座箭塔共用一张 56x56 组件，由脚本按像素网格程序化绘制（弩臂、弓弦、上弦弩矢、弩机、木托与铜箍），原生朝向为正上方，运行时绕塔顶枢轴旋转到瞄准方向。俯视视角与俯视塔身一致，且在 60px 运行尺寸下仍能读出朝向。",
+    "note_en": "Top-down repeating crossbow mounted on the roof. All three towers share one 56x56 component drawn procedurally on a pixel grid (limbs, string, loaded bolt, trigger housing, wooden stock, bronze bands). The art points up natively and is rotated to the aim angle around the roof pivot at runtime.",
     "texture": "res://assets/units/towers/tower_crossbow.webp",
     "anchor": [
-      84,
-      84
+      28,
+      28
     ]
   },
   "towers": {

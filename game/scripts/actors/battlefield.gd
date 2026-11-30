@@ -2908,12 +2908,12 @@ func _draw_tower_weapon(tower: Dictionary, pivot: Vector2, size: float) -> void:
 	if texture == null:
 		return
 	var aim_dir := tower.get("aim_dir", Vector2.UP) as Vector2
-	# weapon_props 第 10 格的弩口原生指向左下（Godot 角度 3π/4），
-	# 绘制旋转需减去该角度，弩口才会真正对齐 aim_angle 而不是偏 90°。
-	var angle := float(tower.get("aim_angle", -PI * 0.5)) - PI * 0.75
+	# tower_crossbow 是俯视素材，弩口原生指向正上方（Godot 角度 -π/2）。
+	# 绘制旋转需补上四分之一圈，弩口才会对齐 aim_angle 而不是偏 90°。
+	var angle := float(tower.get("aim_angle", -PI * 0.5)) + PI * 0.5
 	var recoil := clampf(float(tower.get("recoil", 0.0)), 0.0, 1.0)
 	var kick := pivot - aim_dir * (size * 0.035 * recoil)
-	var weapon_size := size * 0.224
+	var weapon_size := size * 0.36
 	var pulse := 0.92 + recoil * 0.08
 	draw_set_transform(kick, angle, Vector2(pulse, pulse))
 	draw_texture_rect(

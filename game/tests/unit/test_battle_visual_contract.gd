@@ -126,8 +126,12 @@ func test_tower_weapon_is_layered_on_live_towers_not_only_on_missing_sprite() ->
 	var weapon_end := text.find("func _draw_tower_shots()", weapon_start)
 	var weapon_section := text.substr(weapon_start, weapon_end - weapon_start)
 	assert_true(
+		weapon_section.contains("+ PI * 0.5"),
+		"top-down crossbow art points up, so a quarter turn must be added to the aim angle"
+	)
+	assert_false(
 		weapon_section.contains("PI * 0.75"),
-		"crossbow cell 10 fires toward 3π/4; its native axis offset must be subtracted"
+		"the retired oblique prop-icon offset must not come back"
 	)
 
 

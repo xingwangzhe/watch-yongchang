@@ -560,6 +560,16 @@ func _load_roll_content() -> void:
 		14
 	)
 
+	_add_heading(Locale.t("about.art"))
+	_render_link_entries(
+		_array_value(_credits.get("art", [])),
+		"usage",
+		"changes",
+		22,
+		15,
+		14
+	)
+
 	_add_heading(Locale.t("about.fonts"))
 	_render_link_entries(
 		_array_value(_credits.get("fonts", [])),
