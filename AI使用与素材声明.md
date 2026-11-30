@@ -5,8 +5,8 @@
 | 作品 | 《守望 · 永昌》 / Watch of Yongchang |
 | 作者 | xingwangzhe |
 | 联系方式 | xingwangzhe@outlook.com |
-| 版本 | 1.6.0 |
-| 声明更新 | 2026-11-27 |
+| 版本 | 1.13.6 |
+| 声明更新 | 2026-11-30 |
 | 赛事 | 2026 OSGJ 开源游戏开发大赛 |
 | 代码许可 | AGPL-3.0-or-later |
 | 原创非代码资产 | CC BY 4.0；明确标注的原创音频另可选 CC0 1.0 |
@@ -15,6 +15,34 @@
 本声明按赛事“申报赛前已有代码、工具与素材；如实说明 AI 工具、用途、生成内容与人工修改”的要求编制。
 逐文件来源与许可以 [素材授权清单.csv](素材授权清单.csv) 和
 [game/data/credits.json](game/data/credits.json) 为准。
+
+## 第三方素材与 AIGC 声明（赛事核验项）
+
+本文件连同 `素材授权清单.csv`、`game/data/credits.json` 与
+`game/assets/audio/LICENSES.md` 构成完整的第三方素材与 AIGC 声明，随公开仓库、
+源码包和 Release 发行说明提供。
+
+- **第三方内容原则**：仅使用来源、作者、许可名称与链接可核验的开放许可内容；
+  代码组件采用 MIT 等许可，字体采用 SIL OFL 1.1，音频与图标采用 CC0 / CC BY。
+  未使用来源不明、仅限个人使用、禁止再分发、含 NC 或 ND 限制的素材，
+  不存在需要组委会特别审核的许可例外。
+- **署名与义务**：逐项列明来源、作者、许可名称及链接、使用范围与修改说明；
+  运行时署名进入 `credits.json` 与关于页滚幕，发行包随附许可全文。
+- **AIGC 披露**：AI 工具、用途、生成内容与人工修改逐项列于第 2、3、4 节。
+  本项目不填写无法核验的“AI率”百分比；不对纯模型输出主张超出法律允许范围的
+  排他权利。
+- **视听内容构成**：角色与地图图集、瓦片、程序化 UI 和 BGM/SFX 由项目原创或
+  按开放许可取得并注明；第三方素材仅作为引擎、工具、字体、图标与部分音频组件，
+  不构成核心玩法的复制来源。第三方素材比例若需形式化核算，以 `素材授权清单.csv`
+  的 `in_build` 与 `category` 字段逐项复核。
+
+| 核验项 | 结论 | 证据 |
+|---|---|---|
+| 赛前已有内容已申报 | 是；无赛前完成的游戏本体 | 第 1 节 |
+| 第三方来源、作者、许可与链接 | 已逐项登记 | `素材授权清单.csv`、`game/data/credits.json` |
+| 第三方许可允许公开复制与再分发 | 是；无 NC / ND / 来源不明素材 | 第 5、6 节 |
+| AI 工具、用途、生成内容、人工修改 | 已逐项披露 | 第 2、3、4 节 |
+| 未授权素材与权利未核实输出未分发 | 是；18 个生成语音 OGG 已移除 | 第 1、3.2 节 |
 
 ## 1. 申报概要
 
@@ -80,8 +108,10 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
 - `RuntimeLoadout` 在运行时按种子、阵营、档位、角色、地图与波次生成配装快照；
   人物外观读取完整分类动作帧，不把配装部件叠加到人物上。
 - 瓦片、UI 和菜单背景的生成器可由对应 `build.py` 重建；导出的运行时图不手工修改。
-- Web 构建使用 Godot 官方 SCons 参数、Emscripten 稳定工具链和 Binaryen
-  `wasm-opt`，不使用自写 wasm 分片或浏览器端拼接脚本。
+- Web 构建使用 Godot 4.7.2 官方导出模板；引擎 WASM 与 JS 由官方工具链生成，
+  不另行编写 wasm 编码器。当 `index.pck` 超过单文件 24 MB 上限时，构建脚本按
+  确定性规则拆分为分片并生成 SHA-256 清单，页面按清单重组后预载；
+  该拼接只处理本项目打包数据，不改动引擎产物。
 
 ## 4. 人工修改与质量控制
 
@@ -106,7 +136,7 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
 | Godot Engine | Godot contributors | MIT | 游戏引擎；项目锁定 4.7.2-stable |
 | GUT 9.7.1 | Bitwes 与贡献者 | MIT | 仅测试，不进入发行包 |
 | Pixel Art Studio | Gamezxz | MIT | 开发期像素工具；不进入发行包 |
-| game-icons.net SVG 98 个 | Delapouite、Lorc、Skoll、Willdabeast、Faithtoken、Caro Asercion | CC BY 3.0 | 武器、UI 与卡牌图标统一使用该图标集；逐项来源见 `ATTRIBUTION.md` 和 `credits.json` |
+| game-icons.net SVG 98 个 | Delapouite、Lorc、Skoll、Willdabeast、Faithtoken、Caro Asercion | CC BY 3.0 | 武器、UI 与卡牌图标统一使用该图标集；逐项来源见 `素材授权清单.csv` 和 `credits.json` |
 | LXGW WenKai / 霞鹜文楷 | LXGW / Klee Project | SIL OFL 1.1 | 全局字体；保留完整源 cmap，校验后无损转换为 WOFF 以避免子集裁剪丢字，依据 OFL 附加许可仅作游戏内嵌，不提供可安装字体 |
 | Samurai Nights | Maik Hoffmann (Majadroid) | CC BY 4.0 | 主菜单/选择页 BGM；MP3 转 OGG |
 | Views From Atop the Jade Kings Throne | Hitctrl | CC BY 3.0 | 关于页 BGM；原始 OGG |
@@ -114,6 +144,7 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
 | OpenGameArt 与 Kenney 音效 | 逐项见 `game/assets/audio/LICENSES.md` | CC0 1.0 | 18 个运行时 SFX；响度归一化、截短与 OGG 转码 |
 | Jeff-FX-forge 1.1 | Jeff Studio | 代码 MIT；预设特效 CC0 1.0 | 战斗特效图集；帧矩形和锚点接入项目数据 |
 | golden-ui / Free UI Asset Pack 1 | buch / ctatz | CC0 1.0 | 面板裁切与符号染色 |
+| godot-tilemap-mastery Skill | bgrenat | LGPL-3.0 | 开发期地图分层参考；仅本地 Skill，不进入运行时包或发行版 |
 | 2026 OSGJ 组委会文化资料 | 各原作者 | 原权利保留 | 仅本地考据；原始包、OCR、图片和主题密钥不进入仓库、发行包或演示视频 |
 
 完整来源链接、修改说明、逐文件许可和是否入包见
@@ -152,6 +183,7 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
 | 作品原创、来源与授权清晰 | 第 3、5、6 节；逐文件清单随仓库提供 |
 | AI 工具、用途、生成内容与人工修改 | 第 2、3、4 节 |
 | 完整 AI 使用与素材声明 | 本文件；随仓库、源码包和发行说明提供 |
+| 第三方素材与 AIGC 声明（评审版本核验项） | 本文件开头专节 + 逐项清单 + 运行时署名 |
 | 开源奖：公开源码、可运行版本与说明 | GitHub 仓库、README、四平台 Release 与在线 Web 版 |
 | Dora 开源社区奖：Dora 兼容版本 | `dora/init.lua`、`dora/build.py` 与 [DORA.md](DORA.md) |
 | 第三方素材逐项署名 | `game/data/credits.json`、关于页滚幕与 `素材授权清单.csv` |
