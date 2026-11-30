@@ -30,6 +30,12 @@ const PLAYER_WALK_CYCLE_DISTANCE := 72.0
 const AIM_POINTER_TEXTURE := preload("res://assets/ui/generated/aim_pointer.png")
 const TOWER_AGGRO := 360.0
 const TOWER_SPRITE_BASE := 168.0
+# 深度排序：单位 pos 就是脚底/地面点，塔身贴图底沿约在 pos.y + size*0.18。
+const TOWER_FOOT_OFFSET := 0.18
+# 小怪仍用 MultiMesh 批渲染；只把脚底 Y 切成少量 band 参与深度排序，
+# band 数固定，避免退化成逐敌 draw call（460 敌人 14 draw calls 的红线）。
+const ENEMY_DEPTH_BAND_COUNT := 7
+const ENEMY_DEPTH_BAND_HEIGHT := 160.0
 const TOWER_PROJECTILE_KIND := "crossbow_bolt"
 const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const PAPER := Color("#efe1c2")
@@ -92,8 +98,13 @@ var spatial: Dictionary = {}
 var _spatial_live_buckets: Array[Array] = []
 var _spatial_dirty := false
 var _query_arrays: Array = []
-var _draw_groups: Dictionary = {}
-var _draw_active_ids: Array[String] = []
+# 深度排序用的脚底 Y：塔/单位/玩家按此升序绘制，Y 越大越靠前。
+var _depth_items: Array[Dictionary] = []
+var _depth_seq := 0
+var _draw_groups: Dictionary = {}          # band_index -> {batch_id: Array}
+var _draw_shadow_groups: Dictionary = {}   # batch_id -> Array（地面影子，不受 band 限制）
+var _draw_active_ids: Array[String] = []   # 本帧提交的批键（band:batch），供性能探针读取
+var _attacking_enemies: Array[Dictionary] = []
 var player_pos := Vector2.ZERO
 var player_facing := Vector2.RIGHT
 var player_aim := Vector2.RIGHT
@@ -131,8 +142,8 @@ var _contact_cd := 0.0
 var _dead_count := 0
 var _screen_clear_timer := 0.0
 var _dragon_phase := 0.0
-var _enemy_batches: Dictionary = {}
-var _enemy_batch_counts: Dictionary = {}
+var _enemy_batch_pool: Array[MultiMesh] = []
+var _enemy_batch_pool_used := 0
 var _enemy_quad: QuadMesh
 var _health_bar_batch: MultiMesh
 var _health_bar_texture: Texture2D
@@ -2674,70 +2685,166 @@ func _draw() -> void:
 	if map_layout == null:
 		draw_rect(Rect2(center - VIEW_HALF, VIEW_HALF * 2.0), Color("#111a19"))
 	_draw_light(center)
-	_draw_towers()
 	_draw_encounters()
 	_draw_pickups()
-	_draw_enemies()
-	_draw_allies()
+	# 世界实体统一走一条按「脚底 Y」升序的深度流：塔、普通敌批、攻击敌、友军、玩家
+	# 互相遮挡，南侧（Y 更大）压住北侧。
+	_draw_world_units_by_depth()
 	_draw_aim_indicator()
 	_draw_health_bars()
 	_draw_wade_splashes()
 	_draw_projectiles()
 	_draw_tower_shots()
-	# 绘制顺序：地图 → 单位 → 环境特效 → 五龙清屏 → 主角 → 反馈数字。
-	# 五龙粗弧曾画在主角之后，相位接近零时会直接压住主角；移到主角之前后，
-	# 清屏特效仍覆盖战场，但不会再遮盖玩家角色。
+	# 绘制顺序：地面贴花 → 按 Y 排序的单位 → 环境特效 → 五龙清屏。
+	# 五龙粗弧曾画在主角之后，相位接近零时会直接压住主角；移到单位之后仍覆盖战场。
 	_draw_jeff_fx()
 	_draw_effects()
 	_draw_dragons()
-	_draw_player()
 	FeedbackManager.draw(self)
 
+
+func _draw_world_units_by_depth() -> void:
+	_depth_begin()
+	_enemy_batch_pool_used = 0
+	# 影子、地盘、塔影是地面贴花，永远垫在实体之下。
+	_draw_ground_decals()
+	# 收集阶段：只登记深度键与绘制回调，不落笔。
+	_draw_towers()
+	_draw_enemies()
+	_draw_allies()
+	_depth_push(player_pos.y, _draw_player)
+	_depth_flush()
+
+
+func _depth_begin() -> void:
+	_depth_items.clear()
+	_depth_seq = 0
+
+
+func _depth_push(foot_y: float, draw_call: Callable) -> void:
+	_depth_items.append({"y": foot_y, "seq": _depth_seq, "draw": draw_call})
+	_depth_seq += 1
+
+
+func _depth_flush() -> void:
+	for item in sort_depth_entries(_depth_items):
+		var draw_call: Callable = item["draw"]
+		draw_call.call()
+	_depth_items.clear()
+
+
+## 深度排序的纯逻辑：按脚底 Y 升序，Y 相同时保持登记顺序（seq），
+## 结果与绘制无关，单测可直接校验契约。
+static func sort_depth_entries(entries: Array) -> Array:
+	var ordered := entries.duplicate()
+	ordered.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			var ay := float(a.get("y", 0.0))
+			var by := float(b.get("y", 0.0))
+			if is_equal_approx(ay, by):
+				return int(a.get("seq", 0)) < int(b.get("seq", 0))
+			return ay < by
+	)
+	return ordered
+
+
+static func depth_band_index(foot_y: float, origin_y: float) -> int:
+	var index := int(floor((foot_y - origin_y) / ENEMY_DEPTH_BAND_HEIGHT))
+	return clampi(index, 0, ENEMY_DEPTH_BAND_COUNT - 1)
+
+
+func _enemy_depth_band_origin() -> float:
+	return player_pos.y - VIEW_HALF.y - 140.0
+
+
+func _enemy_depth_band(foot_y: float) -> int:
+	return depth_band_index(foot_y, _enemy_depth_band_origin())
+
+
+func _enemy_depth_band_y(band: int) -> float:
+	# band 用自身中点做排序键：band 内小怪的排序误差收敛到 ±半个 band，
+	# 比取上下沿更平衡（上沿会让整批偏后，下沿会让整批偏前）。
+	return _enemy_depth_band_origin() + (float(band) + 0.5) * ENEMY_DEPTH_BAND_HEIGHT
+
+
+func _draw_ground_decals() -> void:
+	for tower in towers:
+		if not _tower_in_view(tower):
+			continue
+		_draw_tower_shadow(tower)
+	for ally in allies:
+		var position := ally["pos"] as Vector2
+		var size := _unit_sprite_draw_size(PLAYER_SPRITE_SIZE, ally)
+		draw_circle(position + Vector2(0, size * 0.16), size * 0.28, Color(0.0, 0.0, 0.0, 0.25))
+		_draw_ally_ring(position, size)
+	draw_circle(player_pos + Vector2(0, 15), 21.0, Color(0.0, 0.0, 0.0, 0.28))
+
+
 func _draw_towers() -> void:
+	# 收集阶段：塔身按脚底 Y 插入统一深度流，不再无条件先于所有单位绘制。
 	if towers.is_empty():
 		return
 	for tower in towers:
+		if not _tower_in_view(tower):
+			continue
 		var position := tower["pos"] as Vector2
-		var alive := bool(tower.get("alive", false))
-		if absf(position.x - player_pos.x) > VIEW_HALF.x + 220.0:
-			continue
-		if absf(position.y - player_pos.y) > VIEW_HALF.y + 260.0:
-			continue
 		var size := TOWER_SPRITE_BASE * float(tower.get("sprite_scale", 1.0))
-		# 落地阴影
-		draw_circle(position + Vector2(0, size * 0.28), size * 0.34, Color(0.0, 0.0, 0.0, 0.26))
-		var tex := tower.get("tex", null) as Texture2D
-		if not alive:
-			# 残骸：压暗 + 半高
-			if tex != null:
-				draw_set_transform(position, 0.0, Vector2(1.0, 0.42))
-				draw_texture_rect(
-					tex,
-					Rect2(Vector2(-size * 0.5, -size * 0.79), Vector2(size, size)),
-					false,
-					Color(0.30, 0.24, 0.22, 0.85)
-				)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			continue
+		_depth_push(position.y + size * TOWER_FOOT_OFFSET, _draw_tower.bind(tower))
+
+
+func _tower_in_view(tower: Dictionary) -> bool:
+	var position := tower["pos"] as Vector2
+	if absf(position.x - player_pos.x) > VIEW_HALF.x + 220.0:
+		return false
+	if absf(position.y - player_pos.y) > VIEW_HALF.y + 260.0:
+		return false
+	return true
+
+
+func _draw_tower_shadow(tower: Dictionary) -> void:
+	var position := tower["pos"] as Vector2
+	var size := TOWER_SPRITE_BASE * float(tower.get("sprite_scale", 1.0))
+	draw_circle(position + Vector2(0, size * 0.28), size * 0.34, Color(0.0, 0.0, 0.0, 0.26))
+
+
+func _draw_tower(tower: Dictionary) -> void:
+	var position := tower["pos"] as Vector2
+	var alive := bool(tower.get("alive", false))
+	var size := TOWER_SPRITE_BASE * float(tower.get("sprite_scale", 1.0))
+	var tex := tower.get("tex", null) as Texture2D
+	if not alive:
+		# 残骸：压暗 + 半高
 		if tex != null:
-			var tint := Color.WHITE
-			if float(tower["flash"]) > 0.0:
-				tint = FeedbackManager.config.flash_color
-			draw_set_transform(position, 0.0, Vector2(1.0, 1.0))
+			draw_set_transform(position, 0.0, Vector2(1.0, 0.42))
 			draw_texture_rect(
 				tex,
 				Rect2(Vector2(-size * 0.5, -size * 0.79), Vector2(size, size)),
 				false,
-				tint
+				Color(0.30, 0.24, 0.22, 0.85)
 			)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		else:
-			draw_rect(
-				Rect2(position - Vector2(size * 0.5, size * 0.9), Vector2(size, size)),
-				Color("#6d5a42")
-			)
-			_draw_tower_weapon(tower, position + Vector2(0.0, -size * 0.30), size)
-		# 血条统一在 _draw_health_bars() 中绘制，避免与敌兵/佣兵血条层叠错位。
+		return
+	if tex != null:
+		var tint := Color.WHITE
+		if float(tower["flash"]) > 0.0:
+			tint = FeedbackManager.config.flash_color
+		draw_set_transform(position, 0.0, Vector2(1.0, 1.0))
+		draw_texture_rect(
+			tex,
+			Rect2(Vector2(-size * 0.5, -size * 0.79), Vector2(size, size)),
+			false,
+			tint
+		)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		draw_rect(
+			Rect2(position - Vector2(size * 0.5, size * 0.9), Vector2(size, size)),
+			Color("#6d5a42")
+		)
+	# 塔身贴图是俯视建筑平台，本身不含武器；弩机必须作为独立武器层
+	# 始终绘制在建筑之上（缺图回退时同样如此），否则正式游玩看不到弓箭。
+	_draw_tower_weapon(tower, position + Vector2(0.0, -size * 0.30), size)
+	# 血条统一在 _draw_health_bars() 中绘制，避免与敌兵/佣兵血条层叠错位。
 
 
 func _draw_encounters() -> void:
@@ -2801,8 +2908,9 @@ func _draw_tower_weapon(tower: Dictionary, pivot: Vector2, size: float) -> void:
 	if texture == null:
 		return
 	var aim_dir := tower.get("aim_dir", Vector2.UP) as Vector2
-	# Cell 10 points upper-right. Offset its artwork axis so it aims along aim_angle.
-	var angle := float(tower.get("aim_angle", -PI * 0.5)) - PI * 0.25
+	# weapon_props 第 10 格的弩口原生指向左下（Godot 角度 3π/4），
+	# 绘制旋转需减去该角度，弩口才会真正对齐 aim_angle 而不是偏 90°。
+	var angle := float(tower.get("aim_angle", -PI * 0.5)) - PI * 0.75
 	var recoil := clampf(float(tower.get("recoil", 0.0)), 0.0, 1.0)
 	var kick := pivot - aim_dir * (size * 0.035 * recoil)
 	var weapon_size := size * 0.224
@@ -2935,10 +3043,13 @@ func _draw_pickups() -> void:
 func _draw_enemies() -> void:
 	if not bool(get_meta("draw_enemies", true)):
 		return
-	var attacking_enemies: Array[Dictionary] = []
-	for value in _draw_groups.values():
-		(value as Array).clear()
+	_attacking_enemies.clear()
 	_draw_active_ids.clear()
+	for band_batches in _draw_groups.values():
+		for id_batch in (band_batches as Dictionary).values():
+			(id_batch as Array).clear()
+	for shadow_batch in _draw_shadow_groups.values():
+		(shadow_batch as Array).clear()
 	for enemy in enemies:
 		if not bool(enemy.get("alive", false)):
 			continue
@@ -2948,21 +3059,62 @@ func _draw_enemies() -> void:
 		if absf(position.y - player_pos.y) > VIEW_HALF.y + 120.0:
 			continue
 		var batch_id := str(enemy.get("id", ""))
+		if not _draw_shadow_groups.has(batch_id):
+			_draw_shadow_groups[batch_id] = []
+		(_draw_shadow_groups[batch_id] as Array).append(enemy)
 		if float(enemy.get("attack_until", 0.0)) > time:
-			attacking_enemies.append(enemy)
+			_attacking_enemies.append(enemy)
 			continue
-		if not _draw_groups.has(batch_id):
-			_draw_groups[batch_id] = []
-		var batch := _draw_groups[batch_id] as Array
-		if batch.is_empty():
-			_draw_active_ids.append(batch_id)
-		batch.append(enemy)
-	for batch_id in _draw_active_ids:
-		_draw_enemy_batch(batch_id, _draw_groups[batch_id] as Array, true)
-	for batch_id in _draw_active_ids:
-		_draw_enemy_batch(batch_id, _draw_groups[batch_id] as Array, false)
-	for enemy in attacking_enemies:
-		_draw_attacking_enemy(enemy)
+		var band := _enemy_depth_band(position.y)
+		if not _draw_groups.has(band):
+			_draw_groups[band] = {}
+		var band_batches := _draw_groups[band] as Dictionary
+		if not band_batches.has(batch_id):
+			band_batches[batch_id] = []
+		(band_batches[batch_id] as Array).append(enemy)
+	# 影子是地面贴花：所有身体落笔之前，按兵种一次性批渲染。
+	for batch_id in _draw_shadow_groups.keys():
+		var shadow_batch := _draw_shadow_groups[batch_id] as Array
+		if shadow_batch.is_empty():
+			continue
+		_draw_enemy_batch(str(batch_id), shadow_batch, true)
+	# 身体按 Y band 登记：band 之间按脚底 Y 排序，band 内仍是 MultiMesh 批渲染。
+	var bands := _draw_groups.keys()
+	bands.sort()
+	for band in bands:
+		var band_batches := _draw_groups[band] as Dictionary
+		var band_y := _enemy_depth_band_y(int(band))
+		for batch_id in band_batches.keys():
+			var batch := band_batches[batch_id] as Array
+			if batch.is_empty():
+				continue
+			var batch_key := "%d:%s" % [int(band), str(batch_id)]
+			_draw_active_ids.append(batch_key)
+			_depth_push(band_y, _draw_enemy_band.bind(batch_key, batch))
+	for enemy in _attacking_enemies:
+		var enemy_position := enemy["pos"] as Vector2
+		_depth_push(enemy_position.y, _draw_attacking_enemy.bind(enemy))
+
+
+func _draw_enemy_band(batch_key: String, batch: Array) -> void:
+	_draw_enemy_batch(batch_key, batch, false)
+
+
+func _take_enemy_batch() -> MultiMesh:
+	if _enemy_batch_pool_used < _enemy_batch_pool.size():
+		var pooled := _enemy_batch_pool[_enemy_batch_pool_used]
+		_enemy_batch_pool_used += 1
+		return pooled
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_2D
+	multimesh.use_colors = true
+	multimesh.mesh = _enemy_quad
+	multimesh.instance_count = ENEMY_BATCH_CAPACITY
+	multimesh.visible_instance_count = 0
+	multimesh.custom_aabb = AABB(Vector3(-2400, -1800, 0), Vector3(4800, 3600, 0))
+	_enemy_batch_pool.append(multimesh)
+	_enemy_batch_pool_used += 1
+	return multimesh
 
 
 func _draw_enemy_batch(batch_id: String, batch: Array, shadow: bool) -> void:
@@ -2981,22 +3133,10 @@ func _draw_enemy_batch(batch_id: String, batch: Array, shadow: bool) -> void:
 	if tex == null:
 		push_error("Enemy %s has a null cropped walk frame at index %d" % [enemy_id, frame_index])
 		return
-	var cache_key := "%s:%s" % [batch_id, "shadow" if shadow else "body"]
-	var multimesh: MultiMesh
-	if _enemy_batches.has(cache_key):
-		multimesh = _enemy_batches[cache_key] as MultiMesh
-	else:
-		multimesh = MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_2D
-		multimesh.use_colors = true
-		multimesh.mesh = _enemy_quad
-		multimesh.instance_count = ENEMY_BATCH_CAPACITY
-		multimesh.custom_aabb = AABB(Vector3(-2400, -1800, 0), Vector3(4800, 3600, 0))
-		for i in range(ENEMY_BATCH_CAPACITY):
-			multimesh.set_instance_transform_2d(i, Transform2D(0.0, Vector2.ZERO, 0.0, Vector2.ZERO))
-		_enemy_batches[cache_key] = multimesh
-	var previous_count := int(_enemy_batch_counts.get(cache_key, 0))
-	for i in range(batch.size()):
+	# 批对象来自每帧复用的池：band 拆分后批数量随视野变化，池化避免缓存无限增长。
+	var multimesh := _take_enemy_batch()
+	var draw_count := mini(batch.size(), multimesh.instance_count)
+	for i in range(draw_count):
 		var enemy: Dictionary = batch[i]
 		var position := enemy["pos"] as Vector2
 		var radius := float(enemy["radius"])
@@ -3024,10 +3164,7 @@ func _draw_enemy_batch(batch_id: String, batch: Array, shadow: bool) -> void:
 		var xform := _enemy_instance_transform(position, size, shadow, facing_x)
 		multimesh.set_instance_transform_2d(i, xform)
 		multimesh.set_instance_color(i, color)
-	for i in range(batch.size(), previous_count):
-		multimesh.set_instance_transform_2d(i, Transform2D(0.0, Vector2.ZERO, 0.0, Vector2.ZERO))
-	multimesh.visible_instance_count = batch.size()
-	_enemy_batch_counts[cache_key] = batch.size()
+	multimesh.visible_instance_count = draw_count
 	draw_multimesh(multimesh, tex)
 
 
@@ -3040,7 +3177,7 @@ func _draw_attacking_enemy(enemy: Dictionary) -> void:
 	var position := enemy.get("pos", Vector2.ZERO) as Vector2
 	var size := _unit_sprite_draw_size(ENEMY_SPRITE_BASE_SIZE, enemy)
 	var flip := -1.0 if float(enemy.get("facing_x", -1.0)) < 0.0 else 1.0
-	draw_circle(position + Vector2(0.0, float(enemy.get("radius", 18.0)) * 0.7), float(enemy.get("radius", 18.0)) * 0.72, Color(0.0, 0.0, 0.0, 0.22))
+	# 影子已在 _draw_ground_decals() 之前由影子批统一绘制。
 	draw_set_transform(position, 0.0, Vector2(flip, 1.0))
 	draw_texture_rect(frame_list[index] as Texture2D, Rect2(Vector2(-size * 0.5, -size * 0.79), Vector2(size, size)), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -3058,7 +3195,7 @@ func _unit_sprite_draw_size(base_size: float, unit: Dictionary) -> float:
 
 
 func _draw_player() -> void:
-	draw_circle(player_pos + Vector2(0, 15), 21.0, Color(0.0, 0.0, 0.0, 0.28))
+	# 影子已在 _draw_ground_decals() 画过，这里只画身体，让玩家参与 Y 深度排序。
 	var tint := get_meta("player_tint", Color.WHITE) as Color
 	var attacking := time < player_attack_until
 	var frames: Array = player_attack_frames if attacking else (player_walk_frames if _player_moving else player_idle_frames)
@@ -3178,36 +3315,40 @@ func _draw_wade_splashes() -> void:
 
 
 func _draw_allies() -> void:
+	# 收集阶段：友军逐个按脚底 Y 插入深度流；影子与地盘环已在 _draw_ground_decals()。
 	for ally in allies:
 		var position := ally["pos"] as Vector2
-		var size := _unit_sprite_draw_size(PLAYER_SPRITE_SIZE, ally)
-		draw_circle(position + Vector2(0, size * 0.16), size * 0.28, Color(0.0, 0.0, 0.0, 0.25))
-		_draw_ally_ring(position, size)
-		var attacking := float(ally.get("attack_until", 0.0)) > time
-		var frames: Array = ally.get("attack_frames", []) as Array if attacking else (
-			ally["walk_frames"] as Array
-			if bool(ally.get("moving", false))
-			else ally["idle_frames"] as Array
-		)
-		if frames.is_empty():
-			frames = ally["walk_frames"] as Array
-		if frames.is_empty():
-			draw_circle(position, float(ally["radius"]), Color("#6f9f8f"))
-			continue
-		var fps := 14.0 if attacking else (float(ally["walk_fps"]) if bool(ally.get("moving", false)) else float(ally["idle_fps"]))
-		var frame_index := clampi(int((0.42 - maxf(0.0, float(ally.get("attack_until", 0.0)) - time)) * fps), 0, frames.size() - 1) if attacking else posmod(
-			int(time * fps) + str(ally["id"]).hash(),
-			frames.size()
-		)
-		var flip_x := -1.0 if float(ally.get("facing_x", 1.0)) < 0.0 else 1.0
-		draw_set_transform(position, 0.0, Vector2(flip_x, 1.0))
-		draw_texture_rect(
-			frames[frame_index] as Texture2D,
-			Rect2(Vector2(-size * 0.5, -size * 0.79), Vector2(size, size)),
-			false,
-			ally.get("tint", Color.WHITE) as Color
-		)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_depth_push(position.y, _draw_ally.bind(ally))
+
+
+func _draw_ally(ally: Dictionary) -> void:
+	var position := ally["pos"] as Vector2
+	var size := _unit_sprite_draw_size(PLAYER_SPRITE_SIZE, ally)
+	var attacking := float(ally.get("attack_until", 0.0)) > time
+	var frames: Array = ally.get("attack_frames", []) as Array if attacking else (
+		ally["walk_frames"] as Array
+		if bool(ally.get("moving", false))
+		else ally["idle_frames"] as Array
+	)
+	if frames.is_empty():
+		frames = ally["walk_frames"] as Array
+	if frames.is_empty():
+		draw_circle(position, float(ally["radius"]), Color("#6f9f8f"))
+		return
+	var fps := 14.0 if attacking else (float(ally["walk_fps"]) if bool(ally.get("moving", false)) else float(ally["idle_fps"]))
+	var frame_index := clampi(int((0.42 - maxf(0.0, float(ally.get("attack_until", 0.0)) - time)) * fps), 0, frames.size() - 1) if attacking else posmod(
+		int(time * fps) + str(ally["id"]).hash(),
+		frames.size()
+	)
+	var flip_x := -1.0 if float(ally.get("facing_x", 1.0)) < 0.0 else 1.0
+	draw_set_transform(position, 0.0, Vector2(flip_x, 1.0))
+	draw_texture_rect(
+		frames[frame_index] as Texture2D,
+		Rect2(Vector2(-size * 0.5, -size * 0.79), Vector2(size, size)),
+		false,
+		ally.get("tint", Color.WHITE) as Color
+	)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_ally_ring(position: Vector2, size: float) -> void:

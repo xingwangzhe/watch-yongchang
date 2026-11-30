@@ -2772,6 +2772,38 @@ func debug_prepare_capture(mode: String, page: int = 0) -> Dictionary:
 		hud.update_hud(_hud_state())
 		_set_gameplay_cursor(false)
 		return {"mode": mode, "enemies": battlefield.enemies.size()}
+	if mode == "tower_depth":
+		# 深度排序验收：同一座箭塔，page 0 = 玩家站塔南侧（应压住塔脚），
+		# page 1 = 玩家站塔北侧（应被塔身遮住），page 2 = 塔北/塔南各放两个敌兵，
+		# 验证批渲染的小怪也参与同一套排序。其余单位清空，只看遮挡关系。
+		battlefield.enemies.clear()
+		battlefield.allies.clear()
+		battlefield.towers.clear()
+		var tower_offset := Vector2(0.0, -60.0)
+		if page == 1:
+			tower_offset = Vector2(0.0, 100.0)
+		elif page == 2:
+			tower_offset = Vector2(0.0, -140.0)
+		battlefield.spawn_tower("arrow_tower", capture_center + tower_offset)
+		if page == 2:
+			var north_offsets: Array[Vector2] = [Vector2(-86, -55), Vector2(86, -55)]
+			var south_offsets: Array[Vector2] = [Vector2(-92, 95), Vector2(92, 95)]
+			for offset in north_offsets:
+				battlefield.spawn_enemy_at("scout", capture_center + tower_offset + offset)
+			for offset in south_offsets:
+				battlefield.spawn_enemy_at("ronin", capture_center + tower_offset + offset)
+		_towers_built = battlefield.towers.size()
+		_paused = true
+		_auto_attack = false
+		battlefield.queue_redraw()
+		hud.update_hud(_hud_state())
+		_set_gameplay_cursor(false)
+		return {
+			"mode": mode,
+			"towers": battlefield.live_tower_count(),
+			"tower_offset_y": tower_offset.y,
+			"player_pos": battlefield.player_pos,
+		}
 	var ring_ids := ["scout", "ronin", "archer", "shield", "gun", "banner", "cavalry", "general"]
 	for i in range(44):
 		var angle := TAU * float(i) / 44.0

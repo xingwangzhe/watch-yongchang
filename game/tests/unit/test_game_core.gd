@@ -167,8 +167,14 @@ func test_enemy_rendering_is_multimesh_batched() -> void:
 	assert_true(source.contains("MultiMesh.new()"), "enemy rendering must use MultiMesh batching")
 	assert_true(source.contains("ENEMY_BATCH_CAPACITY"), "enemy batches need a fixed capacity")
 	assert_true(
-		source.contains("multimesh.visible_instance_count = batch.size()"),
+		source.contains("multimesh.visible_instance_count = draw_count"),
 		"enemy batches must skip unused instances"
+	)
+	# 批对象改为每帧池化 + 按 Y band 拆分后，draw_count 是「批量」与「实例容量」的较小值；
+	# 语义仍是只提交活着的实例，不再把 visible_instance_count 留在容量上限。
+	assert_true(
+		source.contains("var draw_count := mini(batch.size(), multimesh.instance_count)"),
+		"enemy batches must clamp the submitted instance count to both the batch and the capacity"
 	)
 	assert_false(source.contains("PackedScene.instantiate"), "enemies must not be node instances")
 

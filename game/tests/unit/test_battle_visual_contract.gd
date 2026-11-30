@@ -105,6 +105,32 @@ func test_tower_and_arrow_drawing_uses_real_sprites_and_shapes() -> void:
 	assert_true(shot_section.contains("draw_colored_polygon"), "tower arrows need a real arrowhead, not a debug line")
 
 
+func test_tower_weapon_is_layered_on_live_towers_not_only_on_missing_sprite() -> void:
+	var text := _source()
+	if text.is_empty():
+		return
+	var tower_start := text.find("func _draw_towers()")
+	var shots_start := text.find("func _draw_tower_shots()")
+	assert_gt(tower_start, 0)
+	assert_gt(shots_start, tower_start)
+	var tower_section := text.substr(tower_start, shots_start - tower_start)
+	var weapon_call := tower_section.find("_draw_tower_weapon(")
+	assert_gt(weapon_call, 0, "live towers must draw their crossbow")
+	var sprite_draw := tower_section.find("draw_texture_rect(")
+	assert_gt(sprite_draw, 0, "tower sprite must still be drawn")
+	assert_gt(weapon_call, sprite_draw, "crossbow must be layered above the tower sprite")
+	var fallback := tower_section.find("else:")
+	if fallback >= 0:
+		assert_gt(weapon_call, fallback, "crossbow must not be exclusive to the missing-texture fallback")
+	var weapon_start := text.find("func _draw_tower_weapon(")
+	var weapon_end := text.find("func _draw_tower_shots()", weapon_start)
+	var weapon_section := text.substr(weapon_start, weapon_end - weapon_start)
+	assert_true(
+		weapon_section.contains("PI * 0.75"),
+		"crossbow cell 10 fires toward 3π/4; its native axis offset must be subtracted"
+	)
+
+
 func test_combat_vfx_effects_are_still_present() -> void:
 	var text := _source()
 	if text.is_empty():
