@@ -527,7 +527,7 @@
       "usage_en": "Top-down roofs for the watchtower, arrow tower and dragon-head tower; the deck centre is kept clear for the live-aiming crossbow",
       "changes_zh": "由 pixel-art/towers/build.py 从 3×1 图集逐格去底、按主体边界裁切并最近邻缩放到 168×168",
       "changes_en": "pixel-art/towers/build.py keys each cell of the 3x1 atlas, crops to the subject and nearest-neighbour scales to 168x168",
-      "asset_id": "art_arrow_tower_tiers"
+      "asset_id": "watchtower_pixel_art"
     },
     {
       "title": "明式箭塔俯视连弩",
