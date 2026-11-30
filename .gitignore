@@ -177,6 +177,9 @@ godot-src/
 docs/screenshots/
 docs/video/
 .screenshots/
+.perf_web_project/
+media/
+skills-lock.json
 artifacts/
 reports/
 out/
