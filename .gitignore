@@ -72,6 +72,8 @@ docs/**
 !docs/文化来源.md
 !docs/quality-guards-2026-11.md
 !docs/git-history-cleanup-2026-11-29.md
+!docs/asset-index.md
+!docs/2026osgj-manual-notes.md
 design/
 research/
 notes/
