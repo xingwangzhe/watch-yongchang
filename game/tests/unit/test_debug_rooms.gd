@@ -4,6 +4,7 @@ const DEBUG_SCENES := [
 	"res://scenes/debug/debug_hub.tscn",
 	"res://scenes/debug/component_state_lab.tscn",
 	"res://scenes/debug/terrain_lab.tscn",
+	"res://scenes/debug/light_lab.tscn",
 	"res://scenes/debug/enemy_animation_lab.tscn",
 	"res://scenes/debug/attack_feedback_lab.tscn",
 	"res://scenes/debug/shop_lab.tscn",

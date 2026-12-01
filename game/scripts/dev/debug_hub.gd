@@ -12,6 +12,7 @@ const INK := Color("#10191c")
 const GROUP_ORDER := ["调试房间", "整屏界面", "覆盖层", "HUD 状态", "文字与图片"]
 const ROOMS := [
 	{"group": "调试房间", "title": "地形 · 河岸 · 建筑", "hint": "固定种子直接进入地图渲染场景", "path": "res://scenes/debug/terrain_lab.tscn"},
+	{"group": "调试房间", "title": "灯火圆盘 · 地图边界", "hint": "中心/四边/四角切换光源，检查渐变圆盘不随边界变形", "path": "res://scenes/debug/light_lab.tscn"},
 	{"group": "调试房间", "title": "敌兵移动与攻击帧", "hint": "完整敌兵图集，直接切换兵种与动作", "path": "res://scenes/debug/enemy_animation_lab.tscn"},
 	{"group": "调试房间", "title": "玩家攻击与反馈", "hint": "独立展示攻击范围、特效和镜头反馈", "path": "res://scenes/debug/attack_feedback_lab.tscn"},
 	{"group": "调试房间", "title": "灯下军市", "hint": "独立打开商品、购买、重掷与错误状态", "path": "res://scenes/debug/shop_lab.tscn"},

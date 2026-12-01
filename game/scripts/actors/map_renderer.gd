@@ -175,6 +175,9 @@ class OverlayLayer extends Node2D:
 ## 让画面整体呈暗色调，同时保留灯火风险收益的可读性。
 class NightLayer extends Node2D:
 	const GRADIENT_SIZE := 128
+	# 渐变纹理边长与灯火半径的比值。alpha 在 0.86 倍半边长处已到 1，
+	# 因此纹理四边全暗，圆盘外不会露出方形接缝。
+	const GLOW_TEXTURE_SCALE := 1.55
 
 	var _dark_color := Color(0.03, 0.055, 0.10, 0.0)
 	var _gradient: ImageTexture
@@ -183,6 +186,44 @@ class NightLayer extends Node2D:
 	var _light_radius := 225.0
 	var _darkness := 0.74
 	var _built := false
+
+	## 灯火渐变纹理的世界空间矩形。永不按地图边界裁剪：裁剪会改变
+	## 纹理中心与尺寸，使圆盘在主角贴边时向内漂移并缩小。
+	static func glow_rect(center: Vector2, radius: float) -> Rect2:
+		var outer := maxf(1.0, radius) * GLOW_TEXTURE_SCALE
+		return Rect2(center - Vector2(outer, outer), Vector2(outer * 2.0, outer * 2.0))
+
+	## 圆盘之外、地图之内的暗色补块。只对这些矩形做边界裁剪，
+	## 渐变纹理本身始终以主角为圆心、尺寸恒定。
+	static func dark_fill_rects(bounds: Rect2, glow: Rect2) -> Array[Rect2]:
+		var result: Array[Rect2] = []
+		var top_end := minf(glow.position.y, bounds.end.y)
+		_append_rect(result, Rect2(
+			bounds.position,
+			Vector2(bounds.size.x, top_end - bounds.position.y)
+		))
+		var bottom_start := maxf(glow.end.y, bounds.position.y)
+		_append_rect(result, Rect2(
+			Vector2(bounds.position.x, bottom_start),
+			Vector2(bounds.size.x, bounds.end.y - bottom_start)
+		))
+		var middle_start := clampf(glow.position.y, bounds.position.y, bounds.end.y)
+		var middle_end := clampf(glow.end.y, bounds.position.y, bounds.end.y)
+		var left_end := minf(glow.position.x, bounds.end.x)
+		_append_rect(result, Rect2(
+			Vector2(bounds.position.x, middle_start),
+			Vector2(left_end - bounds.position.x, middle_end - middle_start)
+		))
+		var right_start := maxf(glow.end.x, bounds.position.x)
+		_append_rect(result, Rect2(
+			Vector2(right_start, middle_start),
+			Vector2(bounds.end.x - right_start, middle_end - middle_start)
+		))
+		return result
+
+	static func _append_rect(target: Array[Rect2], rect: Rect2) -> void:
+		if rect.size.x > 0.0 and rect.size.y > 0.0:
+			target.append(rect)
 
 	func configure(bounds: Rect2, dark_color: Color, darkness: float) -> void:
 		_bounds = bounds
@@ -210,7 +251,8 @@ class NightLayer extends Node2D:
 		var half := float(GRADIENT_SIZE) * 0.5
 		for y in range(GRADIENT_SIZE):
 			for x in range(GRADIENT_SIZE):
-				var normalized := Vector2(float(x) + 0.5, float(y) + 0.5).length() / half
+				# 距纹理中心而非左上角的归一化距离：真正以主角为圆心的径向圆盘。
+				var normalized := Vector2(float(x) + 0.5 - half, float(y) + 0.5 - half).length() / half
 				var alpha := clampf((normalized - 0.16) / 0.70, 0.0, 1.0)
 				alpha = alpha * alpha * (3.0 - 2.0 * alpha)
 				image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
@@ -220,58 +262,21 @@ class NightLayer extends Node2D:
 		if not _built or _bounds.size.x <= 0.0 or _bounds.size.y <= 0.0:
 			return
 		var dark := Color(_dark_color.r, _dark_color.g, _dark_color.b, _darkness)
-		var outer := _light_radius * 1.55
-		var light_rect := Rect2(
-			_light_center - Vector2(outer, outer),
-			Vector2(outer * 2.0, outer * 2.0)
-		).intersection(_bounds)
-
-		# 灯火洞外围用四块矩形补齐暗色基底；洞内交给渐变纹理平滑过渡。
-		# 上下两块横跨整个世界，左右两块只填洞口高度，四块互不重叠。
-		if light_rect.position.y > _bounds.position.y:
-			draw_rect(
-				Rect2(_bounds.position, Vector2(_bounds.size.x, light_rect.position.y - _bounds.position.y)),
-				dark,
-				true
-			)
-		if light_rect.end.y < _bounds.end.y:
-			draw_rect(
-				Rect2(
-					Vector2(_bounds.position.x, light_rect.end.y),
-					Vector2(_bounds.size.x, _bounds.end.y - light_rect.end.y)
-				),
-				dark,
-				true
-			)
-		if light_rect.size.x > 0.0 and light_rect.size.y > 0.0:
-			if light_rect.position.x > _bounds.position.x:
-				draw_rect(
-					Rect2(
-						Vector2(_bounds.position.x, light_rect.position.y),
-						Vector2(light_rect.position.x - _bounds.position.x, light_rect.size.y)
-					),
-					dark,
-					true
-				)
-			if light_rect.end.x < _bounds.end.x:
-				draw_rect(
-					Rect2(
-						Vector2(light_rect.end.x, light_rect.position.y),
-						Vector2(_bounds.end.x - light_rect.end.x, light_rect.size.y)
-					),
-					dark,
-					true
-				)
-			if _gradient != null:
-				# 渐变纹理 alpha 从中心 0 到边缘 1，乘上 _darkness 后与四周暗色无缝衔接。
-				draw_texture_rect(
-					_gradient,
-					light_rect,
-					false,
-					Color(_dark_color.r, _dark_color.g, _dark_color.b, _darkness)
-				)
-		elif _gradient == null:
+		if _gradient == null:
 			draw_rect(_bounds, dark, true)
+			return
+		# 圆盘几何与主角位置严格绑定，不随地图边界变形；只有暗色补块被边界裁剪。
+		var glow := glow_rect(_light_center, _light_radius)
+		for rect in dark_fill_rects(_bounds, glow):
+			draw_rect(rect, dark, true)
+		# 渐变纹理 alpha 从圆心 0 平滑升到边缘 1，乘上 _darkness 后
+		# 与外围暗色无缝衔接，视觉上是一枚渐变圆盘而非矩形光斑。
+		draw_texture_rect(
+			_gradient,
+			glow,
+			false,
+			Color(_dark_color.r, _dark_color.g, _dark_color.b, _darkness)
+		)
 
 
 var layout: MapLayout
