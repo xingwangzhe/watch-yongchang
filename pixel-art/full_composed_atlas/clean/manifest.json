@@ -1,8 +1,494 @@
 {
-  "source": "OpenAI ImageGen; complete full-character and map-category atlases",
+  "source": "OpenAI ImageGen and Google Gemini web canvas; complete full-character and map-category atlases",
   "license": "CC BY 4.0",
   "author": "xingwangzhe",
   "character_sheets": {
+    "amei_dragon": {
+      "sources": [
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/13_wanglu_dragon_walk_4x2.png",
+          "sha256": "f6488ebbf7d74066518419fd078bda8883e72d42e33de01a463eeb24244f3dcd"
+        },
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/14_wanglu_dragon_walk_frames5_8.png",
+          "sha256": "1566f5bf90d9ee7b01b6a34e3d9770427d2bfb54ada8df15422475dea90558b7"
+        },
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/15_wanglu_dragon_attack_1_4.png",
+          "sha256": "dc8ff8d18c4d210923123a9039912cdada7470e5812c25b5feb98a5ebe37b85b"
+        },
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/16_wanglu_dragon_attack_5_8.png",
+          "sha256": "a48662afc5fff64cc46db40675ec532a694776884797175697c47409355edbfb"
+        },
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/17_wanglu_dragon_recovery_1_4.png",
+          "sha256": "6673b1aa1f0f6e5616f9aef7a6f3f903d281d03dbfaa0657eab2d8c075e7a712"
+        }
+      ],
+      "runtime": "assets/units/full_sheets/amei_dragon.webp",
+      "runtime_sha256": "84c1a9a45915a5647731543907b8d6800dbaad0d98e79458cff1e428d2b02b3f",
+      "columns": 8,
+      "rows": 3,
+      "cell_size": [
+        128,
+        128
+      ],
+      "row_names": [
+        "walk",
+        "dragon_attack",
+        "recovery"
+      ],
+      "bottom_inset": 8,
+      "anchor_tolerance": 12,
+      "anchor_variation_tolerance": 18,
+      "frames": [
+        {
+          "row": 0,
+          "column": 0,
+          "row_name": "walk",
+          "frame": 0,
+          "bbox": [23, 8, 81, 112],
+          "source_bbox": [0, 0, 81, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 0,
+          "column": 1,
+          "row_name": "walk",
+          "frame": 1,
+          "bbox": [151, 8, 81, 112],
+          "source_bbox": [0, 0, 81, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 0,
+          "column": 2,
+          "row_name": "walk",
+          "frame": 2,
+          "bbox": [280, 8, 80, 112],
+          "source_bbox": [0, 0, 80, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 0,
+          "column": 3,
+          "row_name": "walk",
+          "frame": 3,
+          "bbox": [408, 8, 80, 112],
+          "source_bbox": [0, 0, 80, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 0,
+          "column": 4,
+          "row_name": "walk",
+          "frame": 4,
+          "bbox": [528, 8, 96, 112],
+          "source_bbox": [0, 0, 96, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 0,
+          "column": 5,
+          "row_name": "walk",
+          "frame": 5,
+          "bbox": [654, 8, 100, 112],
+          "source_bbox": [0, 0, 100, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 0,
+          "column": 6,
+          "row_name": "walk",
+          "frame": 6,
+          "bbox": [781, 8, 102, 112],
+          "source_bbox": [0, 0, 102, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 0,
+          "column": 7,
+          "row_name": "walk",
+          "frame": 7,
+          "bbox": [912, 8, 96, 112],
+          "source_bbox": [0, 0, 96, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "row_name": "dragon_attack",
+          "frame": 0,
+          "bbox": [8, 136, 84, 112],
+          "source_bbox": [0, 0, 84, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 1,
+          "column": 1,
+          "row_name": "dragon_attack",
+          "frame": 1,
+          "bbox": [140, 136, 104, 112],
+          "source_bbox": [0, 0, 104, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 1,
+          "column": 2,
+          "row_name": "dragon_attack",
+          "frame": 2,
+          "bbox": [264, 145, 112, 103],
+          "source_bbox": [0, 0, 112, 103],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 1,
+          "column": 3,
+          "row_name": "dragon_attack",
+          "frame": 3,
+          "bbox": [392, 153, 112, 95],
+          "source_bbox": [0, 0, 112, 95],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 1,
+          "column": 4,
+          "row_name": "dragon_attack",
+          "frame": 4,
+          "bbox": [520, 151, 112, 97],
+          "source_bbox": [0, 0, 112, 97],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 1,
+          "column": 5,
+          "row_name": "dragon_attack",
+          "frame": 5,
+          "bbox": [664, 163, 96, 85],
+          "source_bbox": [0, 0, 96, 85],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 1,
+          "column": 6,
+          "row_name": "dragon_attack",
+          "frame": 6,
+          "bbox": [794, 141, 85, 107],
+          "source_bbox": [0, 0, 85, 107],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 1,
+          "column": 7,
+          "row_name": "dragon_attack",
+          "frame": 7,
+          "bbox": [923, 136, 74, 112],
+          "source_bbox": [0, 0, 74, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "row_name": "recovery",
+          "frame": 0,
+          "bbox": [13, 287, 102, 88],
+          "source_bbox": [0, 0, 102, 88],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 2,
+          "column": 1,
+          "row_name": "recovery",
+          "frame": 1,
+          "bbox": [136, 286, 112, 89],
+          "source_bbox": [0, 0, 112, 89],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 2,
+          "column": 2,
+          "row_name": "recovery",
+          "frame": 2,
+          "bbox": [276, 263, 89, 112],
+          "source_bbox": [0, 0, 89, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 2,
+          "column": 3,
+          "row_name": "recovery",
+          "frame": 3,
+          "bbox": [408, 266, 81, 109],
+          "source_bbox": [0, 0, 81, 109],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 2,
+          "column": 4,
+          "row_name": "recovery",
+          "frame": 4,
+          "bbox": [525, 287, 102, 88],
+          "source_bbox": [0, 0, 102, 88],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 2,
+          "column": 5,
+          "row_name": "recovery",
+          "frame": 5,
+          "bbox": [648, 286, 112, 89],
+          "source_bbox": [0, 0, 112, 89],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 2,
+          "column": 6,
+          "row_name": "recovery",
+          "frame": 6,
+          "bbox": [788, 263, 89, 112],
+          "source_bbox": [0, 0, 89, 112],
+          "runtime_horizontal_mass_anchor": 64
+        },
+        {
+          "row": 2,
+          "column": 7,
+          "row_name": "recovery",
+          "frame": 7,
+          "bbox": [920, 266, 81, 109],
+          "source_bbox": [0, 0, 81, 109],
+          "runtime_horizontal_mass_anchor": 64
+        }
+      ],
+      "source_mode": "RGBA / magenta keyed and footprint cleaned",
+      "source_size": [
+        1024,
+        384
+      ],
+      "runtime_size": [
+        1024,
+        384
+      ],
+      "runtime_bytes": 222476
+    },
+    "ashi_watchpost": {
+      "sources": [
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/03_wanglu_rattan_shield.png",
+          "sha256": "6c84287f0544ee59454f563bade5462f4a204fa0054a5fcf0c247c6abe2836c6"
+        },
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/20_ashi_attack_01_04.png",
+          "sha256": "9d769b4a63d4230c9d133e772c899888feaab6b41cbe415f2bee4777e59db7a3"
+        },
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/21_ashi_attack_05_08.png",
+          "sha256": "5ed842b9ab18982c5d87e7354b1b50412c861fe0f5f39ad5b09ae588d80e7a0d"
+        }
+      ],
+      "runtime": "assets/units/full_sheets/ashi_watchpost.webp",
+      "runtime_sha256": "bff1728d690c70b627f499770ac3be9a5084cfc3598dc3ec871dba1258bb6e9d",
+      "columns": 8,
+      "rows": 3,
+      "cell_size": [128, 128],
+      "row_names": ["walk", "shield_attack", "shield_guard"],
+      "frames": [
+        {"row": 0, "column": 0, "bbox": [31, 5, 69, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 1, "bbox": [155, 5, 72, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 2, "bbox": [282, 8, 74, 116], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 3, "bbox": [414, 4, 70, 120], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 4, "bbox": [541, 5, 69, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 5, "bbox": [674, 6, 59, 118], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 6, "bbox": [801, 6, 68, 118], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 7, "bbox": [927, 5, 69, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 0, "bbox": [33, 151, 63, 101], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 1, "bbox": [150, 151, 76, 101], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 2, "bbox": [272, 157, 85, 95], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 3, "bbox": [408, 151, 82, 101], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 4, "bbox": [535, 151, 78, 101], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 5, "bbox": [659, 155, 80, 97], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 6, "bbox": [774, 156, 96, 96], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 7, "bbox": [921, 151, 77, 101], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 0, "bbox": [28, 269, 74, 111], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 1, "bbox": [151, 274, 80, 106], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 2, "bbox": [280, 275, 79, 105], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 3, "bbox": [404, 276, 84, 104], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 4, "bbox": [533, 277, 82, 103], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 5, "bbox": [659, 278, 83, 102], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 6, "bbox": [793, 271, 77, 109], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 7, "bbox": [923, 269, 74, 111], "runtime_horizontal_mass_anchor": 64.5}
+      ],
+      "note": "Source row 0 supplies walk; source row 2 supplies the armor-and-shield guard. Row 1 is a dedicated eight-frame attack assembled from two Gemini 4x1 strips: frames 0-3 press and push the round rattan shield forward to a hold, frames 4-7 wind up the right-hand waist saber, cut across the body, and recover to guard. The round shield remains on the left arm and the saber remains in the right hand throughout; 24 px source cell-edge guards remove the generated separator lines.",
+      "source_mode": "RGBA / magenta keyed and footprint cleaned",
+      "source_size": [1584, 672],
+      "attack_source_size": [2064, 512],
+      "runtime_size": [1024, 384],
+      "runtime_bytes": 249798,
+      "attack_frames": [
+        {"row": 1, "column": 0, "source": "20_ashi_attack_01_04.png", "source_column": 0, "source_bbox": [161, 27, 289, 464], "bbox": [33, 151, 63, 101], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 1, "source": "20_ashi_attack_01_04.png", "source_column": 1, "source_bbox": [618, 27, 352, 464], "bbox": [150, 151, 76, 101], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 2, "source": "20_ashi_attack_01_04.png", "source_column": 2, "source_bbox": [1118, 52, 393, 439], "bbox": [272, 157, 85, 95], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 3, "source": "20_ashi_attack_01_04.png", "source_column": 3, "source_bbox": [1642, 27, 378, 464], "bbox": [408, 151, 82, 101], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 4, "source": "21_ashi_attack_05_08.png", "source_column": 0, "source_bbox": [98, 25, 364, 467], "bbox": [534, 151, 79, 101], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 5, "source": "21_ashi_attack_05_08.png", "source_column": 1, "source_bbox": [626, 46, 369, 446], "bbox": [659, 155, 80, 97], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 6, "source": "21_ashi_attack_05_08.png", "source_column": 2, "source_bbox": [1079, 51, 445, 441], "bbox": [774, 156, 96, 96], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 7, "source": "21_ashi_attack_05_08.png", "source_column": 3, "source_bbox": [1655, 25, 357, 467], "bbox": [921, 151, 77, 101], "runtime_horizontal_mass_anchor": 64.5}
+      ]
+    },
+    "achong_hand_cannon": {
+      "sources": [
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/04_wanglu_hand_cannon.png",
+          "sha256": "c137b81bde62185cc285ca4082d09a6158eb9e6478dc1039650117832eac2eb4"
+        }
+      ],
+      "runtime": "assets/units/full_sheets/achong_hand_cannon.webp",
+      "runtime_sha256": "ed191ba21692d53e81c470cfa9e92574540c5a71b83a9f10a82c5093bc330ff9",
+      "columns": 8,
+      "rows": 3,
+      "cell_size": [128, 128],
+      "row_names": ["walk", "hand_cannon_attack", "reload"],
+      "frames": [
+        {"row": 0, "column": 0, "bbox": [37, 13, 75, 111], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 1, "bbox": [165, 14, 75, 110], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 2, "bbox": [294, 14, 74, 110], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 3, "bbox": [422, 14, 74, 110], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 4, "bbox": [549, 14, 75, 110], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 5, "bbox": [677, 13, 75, 111], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 6, "bbox": [805, 14, 76, 110], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 7, "bbox": [934, 13, 74, 111], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 0, "bbox": [37, 146, 70, 106], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 1, "bbox": [165, 146, 75, 106], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 2, "bbox": [293, 146, 75, 106], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 3, "bbox": [421, 146, 75, 106], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 4, "bbox": [549, 146, 75, 106], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 5, "bbox": [677, 148, 75, 104], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 6, "bbox": [805, 147, 75, 105], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 7, "bbox": [933, 146, 75, 106], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 0, "bbox": [37, 276, 75, 104], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 1, "bbox": [165, 280, 75, 100], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 2, "bbox": [293, 278, 75, 102], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 3, "bbox": [421, 278, 72, 102], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 4, "bbox": [550, 276, 54, 104], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 5, "bbox": [677, 277, 74, 103], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 6, "bbox": [805, 276, 73, 104], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 7, "bbox": [933, 276, 75, 104], "runtime_horizontal_mass_anchor": 64.5}
+      ],
+      "note": "All three source rows preserve the same hand-cannon identity. Post-processing normalized the character to 112 px tall on a shared 124 px foot baseline.",
+      "source_mode": "RGBA / magenta keyed and footprint cleaned",
+      "source_size": [1584, 672],
+      "runtime_size": [1024, 384],
+      "runtime_bytes": 41822
+    },
+    "agong_ranged": {
+      "sources": [
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/05_wanglu_ranged.png",
+          "sha256": "0e5aa6bfbf744afe267bd1a612e0e4ac95aeabb1df74507505020df2aaf6b339"
+        }
+      ],
+      "runtime": "assets/units/full_sheets/agong_ranged.webp",
+      "runtime_sha256": "63ffa0d336dfd87b061ce0d241b87e8ee215b9a919d44ed8b507d43b64078542",
+      "columns": 8,
+      "rows": 3,
+      "cell_size": [128, 128],
+      "row_names": ["walk", "bow_attack", "walk_reuse"],
+      "frames": [
+        {"row": 0, "column": 0, "bbox": [24, 5, 92, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 1, "bbox": [153, 6, 94, 118], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 2, "bbox": [280, 6, 95, 118], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 3, "bbox": [409, 5, 93, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 4, "bbox": [536, 5, 93, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 5, "bbox": [664, 5, 92, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 6, "bbox": [792, 5, 95, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 7, "bbox": [920, 5, 92, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 0, "bbox": [22, 134, 94, 118], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 1, "bbox": [152, 135, 96, 117], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 2, "bbox": [282, 132, 98, 120], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 3, "bbox": [409, 132, 99, 120], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 4, "bbox": [538, 132, 98, 120], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 5, "bbox": [666, 135, 90, 117], "runtime_horizontal_mass_anchor": 65.5},
+        {"row": 1, "column": 6, "bbox": [788, 135, 96, 117], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 7, "bbox": [919, 134, 93, 118], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 0, "bbox": [24, 261, 92, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 1, "bbox": [153, 262, 94, 118], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 2, "bbox": [280, 262, 95, 118], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 3, "bbox": [409, 261, 93, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 4, "bbox": [536, 261, 93, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 5, "bbox": [664, 261, 92, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 6, "bbox": [792, 261, 95, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 7, "bbox": [920, 261, 92, 119], "runtime_horizontal_mass_anchor": 64.5}
+      ],
+      "note": "Source row 0 supplies walk, row 1 supplies bow attack after repairing frame 5 with the same-pose bow from frame 6 and clearing the cross-cell arrow fragments, row 2 repeats walk until a dedicated guard strip is generated.",
+      "source_mode": "RGBA / magenta keyed and footprint cleaned",
+      "source_size": [1584, 672],
+      "runtime_size": [1024, 384],
+      "runtime_bytes": 204982
+    },
+    "aqi_banner": {
+      "sources": [
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/06_wanglu_banner.png",
+          "sha256": "f901526c1b091a48b489ce8db2a34fd5325e6178ac81708b6b58c0769a60b186"
+        },
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/18_aqi_attack_01_04.png",
+          "sha256": "4754c1ac6d3c996abb7f62c7b6a14d989c2a56a355a083e1a8f885a6fb877b8a"
+        },
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/19_aqi_attack_05_08.png",
+          "sha256": "1826fcdff6c10bb6ba5fd9303028f8a9cf887a3ad99c23ab1439a8065c4ef5eb"
+        }
+      ],
+      "runtime": "assets/units/full_sheets/aqi_banner.webp",
+      "runtime_sha256": "7f69efdf9a323503965c732555e065034a5377143c64419227c92750c2483e90",
+      "columns": 8,
+      "rows": 3,
+      "cell_size": [128, 128],
+      "row_names": ["walk", "walk_reuse", "spear_attack"],
+      "frames": [
+        {"row": 0, "column": 0, "bbox": [35, 5, 57, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 1, "bbox": [162, 4, 59, 120], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 2, "bbox": [285, 5, 63, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 3, "bbox": [419, 5, 57, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 4, "bbox": [544, 5, 58, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 5, "bbox": [674, 5, 58, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 6, "bbox": [805, 4, 55, 120], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 0, "column": 7, "bbox": [932, 5, 57, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 0, "bbox": [35, 133, 57, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 1, "bbox": [162, 132, 59, 120], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 2, "bbox": [285, 133, 63, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 3, "bbox": [419, 133, 57, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 4, "bbox": [544, 133, 58, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 5, "bbox": [674, 133, 58, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 6, "bbox": [805, 132, 55, 120], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 1, "column": 7, "bbox": [932, 133, 57, 119], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 0, "bbox": [31, 281, 59, 99], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 1, "bbox": [140, 314, 99, 66], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 2, "bbox": [273, 314, 100, 66], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 3, "bbox": [398, 307, 108, 73], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 4, "bbox": [526, 307, 108, 73], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 5, "bbox": [663, 309, 99, 71], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 6, "bbox": [789, 313, 92, 67], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 7, "bbox": [930, 279, 54, 101], "runtime_horizontal_mass_anchor": 64.5}
+      ],
+      "note": "Rows 0-1 preserve the complete walk strip. Row 2 is a dedicated eight-frame spear thrust assembled from two Gemini 4x1 strips: frames 0-2 are guard, crouch and mid-thrust; frames 3-4 repeat the complete full-thrust frame as a hold; frames 5-7 retract and return to guard. The first strip's fourth frame was rejected because its blue-white pennant disappeared.",
+      "source_mode": "RGBA / magenta keyed and footprint cleaned",
+      "source_size": [1584, 672],
+      "attack_source_size": [2064, 512],
+      "runtime_size": [1024, 384],
+      "runtime_bytes": 122678,
+      "attack_frames": [
+        {"row": 2, "column": 0, "source": "18_aqi_attack_01_04.png", "source_column": 0, "source_bbox": [122, 30, 269, 454], "bbox": [31, 280, 59, 100], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 1, "source": "18_aqi_attack_01_04.png", "source_column": 1, "source_bbox": [554, 160, 450, 297], "bbox": [140, 314, 99, 66], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 2, "source": "18_aqi_attack_01_04.png", "source_column": 2, "source_bbox": [1082, 157, 454, 300], "bbox": [273, 314, 100, 66], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 3, "source": "19_aqi_attack_05_08.png", "source_column": 0, "source_bbox": [97, 152, 491, 329], "bbox": [398, 307, 108, 73], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 4, "source": "19_aqi_attack_05_08.png", "source_column": 0, "source_bbox": [97, 152, 491, 329], "bbox": [526, 307, 108, 73], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 5, "source": "19_aqi_attack_05_08.png", "source_column": 1, "source_bbox": [622, 140, 454, 320], "bbox": [662, 309, 100, 71], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 6, "source": "19_aqi_attack_05_08.png", "source_column": 2, "source_bbox": [1154, 156, 418, 304], "bbox": [789, 313, 92, 67], "runtime_horizontal_mass_anchor": 64.5},
+        {"row": 2, "column": 7, "source": "19_aqi_attack_05_08.png", "source_column": 3, "source_bbox": [1729, 29, 243, 455], "bbox": [930, 279, 54, 101], "runtime_horizontal_mass_anchor": 64.5}
+      ]
+    },
     "player_actions": {
       "sources": [
         {
@@ -2073,6 +2559,208 @@
         640
       ],
       "runtime_bytes": 450578
+    },
+    "enemy_banner_walk": {
+      "sources": [
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_unit_refs/enemy_banner_walk_01_04_v2.png",
+          "sha256": "40fbeb7d2fa5351bc63c0947be13e9bb868cac79583989805855ba77fd8e0873"
+        },
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_unit_refs/enemy_banner_walk_05_08_v1.png",
+          "sha256": "7a5480fd0c574e4806a5e43646cd077bb83d0138fffe808faad0a17a8de62d3a"
+        }
+      ],
+      "runtime": "assets/units/full_sheets/enemy_banner_walk.webp",
+      "runtime_sha256": "4d9170d6860dd886918cb41878fdcd43f572af66a5189e3da4c0f1de6a37e6f5",
+      "columns": 8,
+      "rows": 1,
+      "cell_size": [
+        128,
+        128
+      ],
+      "row_names": [
+        "walk"
+      ],
+      "scale": 0.24439918533604887,
+      "frames": [
+        {
+          "row": 0,
+          "column": 0,
+          "row_name": "walk",
+          "frame": 0,
+          "bbox": [22, 4, 94, 120],
+          "runtime_horizontal_mass_anchor": 64.5,
+          "source_bbox": [60, 3, 385, 489]
+        },
+        {
+          "row": 0,
+          "column": 1,
+          "row_name": "walk",
+          "frame": 1,
+          "bbox": [142, 4, 98, 120],
+          "runtime_horizontal_mass_anchor": 63.5,
+          "source_bbox": [642, 1, 403, 491]
+        },
+        {
+          "row": 0,
+          "column": 2,
+          "row_name": "walk",
+          "frame": 2,
+          "bbox": [272, 4, 94, 120],
+          "runtime_horizontal_mass_anchor": 63.5,
+          "source_bbox": [1165, 0, 384, 491]
+        },
+        {
+          "row": 0,
+          "column": 3,
+          "row_name": "walk",
+          "frame": 3,
+          "bbox": [400, 4, 87, 120],
+          "runtime_horizontal_mass_anchor": 63.5,
+          "source_bbox": [1652, 3, 354, 491]
+        },
+        {
+          "row": 0,
+          "column": 4,
+          "row_name": "walk",
+          "frame": 4,
+          "bbox": [538, 4, 73, 120],
+          "runtime_horizontal_mass_anchor": 63.5,
+          "source_bbox": [59, 0, 297, 491]
+        },
+        {
+          "row": 0,
+          "column": 5,
+          "row_name": "walk",
+          "frame": 5,
+          "bbox": [656, 4, 87, 120],
+          "runtime_horizontal_mass_anchor": 64.5,
+          "source_bbox": [643, 1, 354, 490]
+        },
+        {
+          "row": 0,
+          "column": 6,
+          "row_name": "walk",
+          "frame": 6,
+          "bbox": [798, 4, 66, 120],
+          "runtime_horizontal_mass_anchor": 64.5,
+          "source_bbox": [1380, 0, 272, 491]
+        },
+        {
+          "row": 0,
+          "column": 7,
+          "row_name": "walk",
+          "frame": 7,
+          "bbox": [914, 4, 87, 120],
+          "runtime_horizontal_mass_anchor": 64.5,
+          "source_bbox": [1652, 2, 354, 491]
+        }
+      ],
+      "runtime_size": [
+        1024,
+        128
+      ],
+      "runtime_bytes": 110874
+    },
+    "enemy_general_walk": {
+      "sources": [
+        {
+          "path": "pixel-art/full_composed_atlas/source/gemini_unit_refs/enemy_general_walk_v2.png",
+          "sha256": "00ab91d6571e9e22779e49feabef5ad6ca21a26d8b247ccd567cd1adf96c1848"
+        }
+      ],
+      "runtime": "assets/units/full_sheets/enemy_general_walk.webp",
+      "runtime_sha256": "1d9e4e14d8ebf00cab808776c94519562d097beb3735c1920c1a9a3d99f03b8a",
+      "columns": 8,
+      "rows": 1,
+      "cell_size": [
+        128,
+        128
+      ],
+      "row_names": [
+        "walk"
+      ],
+      "scale": 0.2803738317757009,
+      "frames": [
+        {
+          "row": 0,
+          "column": 0,
+          "row_name": "walk",
+          "frame": 0,
+          "bbox": [22, 6, 80, 118],
+          "runtime_horizontal_mass_anchor": 63.5,
+          "source_bbox": [8, 19, 284, 421]
+        },
+        {
+          "row": 0,
+          "column": 1,
+          "row_name": "walk",
+          "frame": 1,
+          "bbox": [150, 4, 80, 120],
+          "runtime_horizontal_mass_anchor": 63.5,
+          "source_bbox": [306, 12, 287, 428]
+        },
+        {
+          "row": 0,
+          "column": 2,
+          "row_name": "walk",
+          "frame": 2,
+          "bbox": [278, 4, 81, 120],
+          "runtime_horizontal_mass_anchor": 64.5,
+          "source_bbox": [604, 12, 288, 428]
+        },
+        {
+          "row": 0,
+          "column": 3,
+          "row_name": "walk",
+          "frame": 3,
+          "bbox": [406, 4, 80, 120],
+          "runtime_horizontal_mass_anchor": 63.5,
+          "source_bbox": [908, 12, 284, 428]
+        },
+        {
+          "row": 0,
+          "column": 4,
+          "row_name": "walk",
+          "frame": 4,
+          "bbox": [534, 5, 80, 119],
+          "runtime_horizontal_mass_anchor": 64.5,
+          "source_bbox": [8, 460, 284, 423]
+        },
+        {
+          "row": 0,
+          "column": 5,
+          "row_name": "walk",
+          "frame": 5,
+          "bbox": [662, 5, 80, 119],
+          "runtime_horizontal_mass_anchor": 64.5,
+          "source_bbox": [308, 459, 284, 424]
+        },
+        {
+          "row": 0,
+          "column": 6,
+          "row_name": "walk",
+          "frame": 6,
+          "bbox": [790, 5, 80, 119],
+          "runtime_horizontal_mass_anchor": 64.5,
+          "source_bbox": [607, 460, 285, 423]
+        },
+        {
+          "row": 0,
+          "column": 7,
+          "row_name": "walk",
+          "frame": 7,
+          "bbox": [918, 5, 80, 119],
+          "runtime_horizontal_mass_anchor": 64.5,
+          "source_bbox": [908, 460, 285, 423]
+        }
+      ],
+      "runtime_size": [
+        1024,
+        128
+      ],
+      "runtime_bytes": 112534
     },
     "cavalry_walk": {
       "sources": [

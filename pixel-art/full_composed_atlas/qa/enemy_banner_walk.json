@@ -1,0 +1,183 @@
+{
+  "sources": [
+    {
+      "path": "pixel-art/full_composed_atlas/source/gemini_unit_refs/enemy_banner_walk_01_04_v2.png",
+      "sha256": "40fbeb7d2fa5351bc63c0947be13e9bb868cac79583989805855ba77fd8e0873"
+    },
+    {
+      "path": "pixel-art/full_composed_atlas/source/gemini_unit_refs/enemy_banner_walk_05_08_v1.png",
+      "sha256": "7a5480fd0c574e4806a5e43646cd077bb83d0138fffe808faad0a17a8de62d3a"
+    }
+  ],
+  "runtime": "assets/units/full_sheets/enemy_banner_walk.webp",
+  "runtime_sha256": "4d9170d6860dd886918cb41878fdcd43f572af66a5189e3da4c0f1de6a37e6f5",
+  "columns": 8,
+  "rows": 1,
+  "cell_size": [
+    128,
+    128
+  ],
+  "row_names": [
+    "walk"
+  ],
+  "scale": 0.24439918533604887,
+  "frames": [
+    {
+      "row": 0,
+      "column": 0,
+      "row_name": "walk",
+      "frame": 0,
+      "bbox": [
+        22,
+        4,
+        94,
+        120
+      ],
+      "source_bbox": [
+        60,
+        3,
+        385,
+        489
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 1,
+      "row_name": "walk",
+      "frame": 1,
+      "bbox": [
+        142,
+        4,
+        98,
+        120
+      ],
+      "source_bbox": [
+        642,
+        1,
+        403,
+        491
+      ],
+      "runtime_horizontal_mass_anchor": 63.5
+    },
+    {
+      "row": 0,
+      "column": 2,
+      "row_name": "walk",
+      "frame": 2,
+      "bbox": [
+        272,
+        4,
+        94,
+        120
+      ],
+      "source_bbox": [
+        1165,
+        0,
+        384,
+        491
+      ],
+      "runtime_horizontal_mass_anchor": 63.5
+    },
+    {
+      "row": 0,
+      "column": 3,
+      "row_name": "walk",
+      "frame": 3,
+      "bbox": [
+        400,
+        4,
+        87,
+        120
+      ],
+      "source_bbox": [
+        1652,
+        3,
+        354,
+        491
+      ],
+      "runtime_horizontal_mass_anchor": 63.5
+    },
+    {
+      "row": 0,
+      "column": 4,
+      "row_name": "walk",
+      "frame": 4,
+      "bbox": [
+        538,
+        4,
+        73,
+        120
+      ],
+      "source_bbox": [
+        59,
+        0,
+        297,
+        491
+      ],
+      "runtime_horizontal_mass_anchor": 63.5
+    },
+    {
+      "row": 0,
+      "column": 5,
+      "row_name": "walk",
+      "frame": 5,
+      "bbox": [
+        656,
+        4,
+        87,
+        120
+      ],
+      "source_bbox": [
+        643,
+        1,
+        354,
+        490
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 6,
+      "row_name": "walk",
+      "frame": 6,
+      "bbox": [
+        798,
+        4,
+        66,
+        120
+      ],
+      "source_bbox": [
+        1380,
+        0,
+        272,
+        491
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 7,
+      "row_name": "walk",
+      "frame": 7,
+      "bbox": [
+        914,
+        4,
+        87,
+        120
+      ],
+      "source_bbox": [
+        1652,
+        2,
+        354,
+        491
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    }
+  ],
+  "runtime_size": [
+    1024,
+    128
+  ],
+  "runtime_bytes": 111202
+}

@@ -8,6 +8,8 @@ func test_complete_character_atlases_have_eight_128px_frames_per_row() -> void:
 		"enemies_walk": Vector2i(8, 5),
 		"cavalry_walk": Vector2i(8, 4),
 		"unit_attacks": Vector2i(8, 8),
+		"enemy_banner_walk": Vector2i(8, 1),
+		"enemy_general_walk": Vector2i(8, 1),
 	}
 	for sheet_id in sheets:
 		var path := "res://assets/units/full_sheets/%s.webp" % sheet_id
@@ -32,11 +34,10 @@ func test_actor_catalogs_point_only_to_complete_character_atlases() -> void:
 			var actor: Dictionary = root[key][actor_id] as Dictionary
 			assert_true(str(actor.get("sprite_sheet", "")).begins_with("res://assets/units/full_sheets/"))
 			assert_eq(int(actor.get("sprite_columns", 0)), 8)
-			assert_gte(int(actor.get("sprite_rows", 0)), 3)
-			if path.ends_with("enemies.json"):
-				assert_false(actor.has("attack_sheet"), "%s must keep its enemy identity in every attack frame" % actor_id)
-			else:
-				assert_true(ResourceLoader.exists(str(actor.get("attack_sheet", ""))))
+			assert_gte(int(actor.get("sprite_rows", 0)), 1)
+			assert_true(ResourceLoader.exists(str(actor.get("attack_sheet", ""))))
+			assert_gte(int(actor.get("attack_rows", 0)), 1)
+			assert_lt(int(actor.get("attack_row", 0)), int(actor.get("attack_rows", 1)))
 			assert_false(actor.has("runtime_visuals"), "%s must not select legacy baked variants" % actor_id)
 
 
@@ -58,6 +59,8 @@ func test_runtime_sprite_mass_anchor_stays_stable_across_each_animation_row() ->
 		"enemies_walk": Vector2i(8, 5),
 		"cavalry_walk": Vector2i(8, 4),
 		"unit_attacks": Vector2i(8, 8),
+		"enemy_banner_walk": Vector2i(8, 1),
+		"enemy_general_walk": Vector2i(8, 1),
 	}
 	for sheet_id in sheets:
 		var path := "res://assets/units/full_sheets/%s.webp" % sheet_id

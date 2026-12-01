@@ -135,3 +135,7 @@ func test_enemy_batches_stay_multimesh_after_band_split() -> void:
 	var batch_draw := _section(text, "func _draw_enemy_batch(")
 	assert_true(batch_draw.contains("draw_multimesh("), "banded batches still render through MultiMesh")
 	assert_true(batch_draw.contains("_take_enemy_batch()"), "batches come from the per-frame pool")
+	assert_true(
+		batch_draw.contains("tex = _enemy_shadow_texture"),
+		"enemy shadows use a ground ellipse instead of a black copy of the character frame"
+	)

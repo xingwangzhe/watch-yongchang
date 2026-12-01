@@ -1,0 +1,11 @@
+catalog,id,visual_sheet,visual_row,attack_sheet,attack_row,status,errors
+"mercenary","bird_gunner","assets/units/full_sheets/unit_attacks.webp","6","assets/units/full_sheets/unit_attacks.webp","6","ok",""
+"mercenary","qijia_guest","assets/units/full_sheets/allies_walk.webp","1","assets/units/full_sheets/allies_walk.webp","1","ok",""
+"mercenary","standard_bearer","assets/units/full_sheets/allies_walk.webp","3","assets/units/full_sheets/allies_walk.webp","3","ok",""
+"mercenary","tengpai_militia","assets/units/full_sheets/allies_walk.webp","1","assets/units/full_sheets/allies_walk.webp","1","ok",""
+"mercenary","wangde_spirit","assets/units/full_sheets/allies_walk.webp","3","assets/units/full_sheets/allies_walk.webp","3","ok",""
+"mercenary","wangpei_spirit","assets/units/full_sheets/allies_walk.webp","0","assets/units/full_sheets/allies_walk.webp","0","ok",""
+"mercenary","yishi_archer","assets/units/full_sheets/allies_walk.webp","2","assets/units/full_sheets/allies_walk.webp","2","ok",""
+"mercenary","yishi_horse_archer","assets/units/full_sheets/cavalry_walk.webp","1","assets/units/full_sheets/cavalry_walk.webp","1","ok",""
+"mercenary","yishi_rider","assets/units/full_sheets/cavalry_walk.webp","0","assets/units/full_sheets/cavalry_walk.webp","0","ok",""
+"mercenary","yishi_spear","assets/units/full_sheets/allies_walk.webp","0","assets/units/full_sheets/allies_walk.webp","0","ok",""

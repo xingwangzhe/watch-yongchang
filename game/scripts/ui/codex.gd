@@ -1052,13 +1052,15 @@ func _character_card(character_id: String, index: int) -> PanelContainer:
 	var portrait_row := CenterContainer.new()
 	var portrait_sheet := str(character.get("codex_portrait_sheet", character.get("battle_idle", "")))
 	var portrait_columns := int(character.get("codex_portrait_columns", character.get("sprite_columns", 1)))
+	var portrait_rows := int(character.get("codex_portrait_rows", 1))
+	var portrait_row_index := int(character.get("codex_portrait_row", 0))
 	portrait_row.add_child(_portrait(
 		portrait_sheet,
 		portrait_columns,
 		"Portrait_%s" % character_id,
 		160,
 		Color(str(character.get("tint", "#e1b35a"))),
-		portrait_columns, 1, 0, int(character.get("codex_portrait_frame", 0))
+		portrait_columns, portrait_rows, portrait_row_index, int(character.get("codex_portrait_frame", 0))
 	))
 	column.add_child(portrait_row)
 	var title := _label(
@@ -1152,8 +1154,16 @@ func _character_detail(character: Dictionary, index: int, unlocked: bool) -> Dic
 		"image_path": str(character.get("codex_portrait_sheet", character.get("battle_idle", ""))),
 		"image_frames": int(character.get("codex_portrait_columns", character.get("battle_idle_frames", 1))),
 		"image_columns": int(character.get("codex_portrait_columns", character.get("sprite_columns", 1))),
-		"image_rows": 1 if character.has("codex_portrait_sheet") else int(character.get("sprite_rows", 1)),
-		"image_row": 0 if character.has("codex_portrait_sheet") else int(character.get("sprite_row", 0)),
+		"image_rows": (
+			int(character.get("codex_portrait_rows", 1))
+			if character.has("codex_portrait_sheet")
+			else int(character.get("sprite_rows", 1))
+		),
+		"image_row": (
+			int(character.get("codex_portrait_row", 0))
+			if character.has("codex_portrait_sheet")
+			else int(character.get("sprite_row", 0))
+		),
 		"image_frame": int(character.get("codex_portrait_frame", 0)),
 		"badges": [
 			{"text": Locale.t("codex.cards.post", {"index": index + 1}), "color": GOLD},

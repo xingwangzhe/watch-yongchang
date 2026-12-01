@@ -56,8 +56,8 @@
         "title_en": "Asset Ledger (full inventory)",
         "lines_zh": [
           "本版对仓库内每个音频与美术文件逐项盘点，并按 export_presets.cfg 的 exclude_filter 区分「随包分发」与「仅开发源」。",
-          "随包分发 227 个文件：音频 21（3 支 BGM + 18 条音效）、字体分片 14、图像 192。合计约 24MB。",
-          "图像构成：游戏图标 105（98 枚 game-icons.net CC BY 3.0 + 7 枚项目原创 HUD 图标）、UI 控件皮肤 21、UI 功能图标与应用图标 23、主菜单分层 7、战斗特效 16、俯视建筑单体 6、地图分类图集 4、角色动作图集 6、箭塔三档 3 + 俯视连弩 1。",
+					"随包分发 234 个文件：音频 21（3 支 BGM + 18 条音效）、字体分片 14、图像 199。合计约 24MB。",
+					"图像构成：游戏图标 105（98 枚 game-icons.net CC BY 3.0 + 7 枚项目原创 HUD 图标）、UI 控件皮肤 21、UI 功能图标与应用图标 23、主菜单分层 7、战斗特效 16、俯视建筑单体 6、地图分类图集 4、角色动作图集 13、箭塔三档 3 + 俯视连弩 1。",
           "仅作开发源、不随包分发的 50 个文件：UI 控件源 PNG 21、特效源 PNG 16、主菜单与面板源 PNG 7、箭塔源 PNG 4、未启用的 2 条音效（sfx_merge / sfx_spawn）。",
           "许可构成：项目原创非代码资产 CC BY 4.0；game-icons.net 图标 CC BY 3.0；音频与第三方特效 CC0 1.0（详见 game/assets/audio/LICENSES.md 与下方条目）；字体 OFL 1.1。",
           "箭塔连弩重制：原素材取自武器道具图集第 10 格，是 3/4 视角的物件图标，叠在正俯视屋顶上再旋转瞄向时几何上不成立，且 168px 细密图案被最近邻采样到约 60px 运行尺寸后只剩斑块。本版改为 pixel-art/towers/build.py 在 56×56 像素网格上直接绘制俯视连弩（弩臂、弓弦、上弦弩矢、弩机、木托与铜箍），原生朝上，运行时只需补四分之一圈即可对齐瞄准角。",
@@ -65,8 +65,8 @@
         ],
         "lines_en": [
           "This build inventories every audio and art file in the repository and separates shipped assets from dev-only sources using the exclude_filter in export_presets.cfg.",
-          "227 files ship: 21 audio (3 BGM cues and 18 sound effects), 14 font slices, and 192 images, about 24 MB in total.",
-          "Image breakdown: 105 game icons (98 from game-icons.net under CC BY 3.0 plus 7 original HUD icons), 21 UI control skins, 23 UI function and app icons, 7 main-menu layers, 16 combat VFX, 6 top-down buildings, 4 map atlases, 6 character action atlases, and 3 arrow-tower tiers plus 1 top-down crossbow.",
+					"234 files ship: 21 audio (3 BGM cues and 18 sound effects), 14 font slices, and 199 images, about 24 MB in total.",
+					"Image breakdown: 105 game icons (98 from game-icons.net under CC BY 3.0 plus 7 original HUD icons), 21 UI control skins, 23 UI function and app icons, 7 main-menu layers, 16 combat VFX, 6 top-down buildings, 4 map atlases, 13 character action atlases, and 3 arrow-tower tiers plus 1 top-down crossbow.",
           "50 files stay dev-only and never ship: 21 UI control source PNGs, 16 VFX source PNGs, 7 menu and panel source PNGs, 4 tower source PNGs, and 2 unused sound effects (sfx_merge, sfx_spawn).",
           "Licences: original non-code art under CC BY 4.0; game-icons.net icons under CC BY 3.0; audio and third-party effects under CC0 1.0 (see game/assets/audio/LICENSES.md and the entries below); fonts under OFL 1.1.",
           "Tower crossbow rebuilt: the previous art was cell 10 of a weapon-prop sheet, a three-quarter-view object icon. Rotating that onto a strictly top-down roof is geometrically wrong, and point sampling its 168 px detail down to the ~60 px runtime footprint left only blotches. This build draws the weapon directly on a 56x56 pixel grid in pixel-art/towers/build.py (limbs, string, loaded bolt, trigger housing, wooden stock, bronze bands), authored pointing up so the runtime only adds a quarter turn to match the aim angle.",
@@ -509,6 +509,70 @@
       "changes_zh": "整格裁切、统一脚底锚点、逐帧包围盒登记后压缩为无损 WebP；不拆分身体部件、不拼接独立武器或马匹",
       "changes_en": "Cut per cell, normalized to a shared foot anchor, per-frame bounding boxes registered, then losslessly compressed to WebP; no body-part assembly and no separate weapon or horse overlays",
       "asset_id": "art_character_action_atlases"
+    },
+    {
+      "title": "王陆龙灯位完整战场动作图集",
+      "title_en": "Wang Lu Dragon-Lantern Post battle atlas",
+      "artist": "Google Gemini（Neon 高）与项目后处理",
+      "artist_en": "Google Gemini (Neon High) with project post-processing",
+      "license": "AI 生成素材；项目整理与后处理部分按 CC BY 4.0 发布",
+      "license_en": "AI-generated asset; project curation and post-processing released under CC BY 4.0",
+      "url": "https://gemini.google.com/app/a193339cd015e737",
+      "files": [
+        "res://assets/units/full_sheets/amei_dragon.webp"
+      ],
+      "usage_zh": "王陆龙灯位战场行走、双手龙灯攻击与收势；8 列 × 3 行，每格 128×128。收势行暂用已生成的收势前 4 帧循环，运行时当前只消费行走与攻击两行；完整双红灯笼全程可见",
+      "usage_en": "Dragon-Lantern Post walk, two-handed lantern attack and recovery for Wang Lu; 8 columns by 3 rows at 128x128 per cell. The recovery row temporarily loops the four generated recovery frames; runtime currently consumes only the walk and attack rows. Both red lanterns remain visible throughout",
+      "changes_zh": "通过浏览器页面 canvas 提取生成图，未使用下载按钮；按洋红背景色键去底、保留主体连通域、剔除跨格残片、统一缩放和脚底锚点，最后无损压缩为 WebP；第三行暂为 4 帧循环，待额度恢复后补独立后 4 帧",
+      "changes_en": "Generated images were captured through the page canvas rather than the download button; magenta-keyed, subject components retained, cross-cell fragments removed, scale and foot anchors normalized, then losslessly compressed to WebP. The third row loops four frames until four independent follow-up frames can be generated",
+      "asset_id": "art_amei_dragon_gemini"
+    },
+    {
+      "title": "王陆藤牌、火铳、远射与旗令位战场图集",
+      "title_en": "Wang Lu rattan-shield, hand-cannon, ranged and banner-post atlases",
+      "artist": "Google Gemini（网页会话）与项目后处理",
+      "artist_en": "Google Gemini (web session) with project post-processing",
+      "license": "AI 生成素材；项目整理与后处理部分按 CC BY 4.0 发布",
+      "license_en": "AI-generated assets; project curation and post-processing released under CC BY 4.0",
+      "url": "https://gemini.google.com/app/a193339cd015e737",
+      "source_sessions": [
+        "https://gemini.google.com/app/a193339cd015e737",
+        "https://gemini.google.com/app/3aaf448b373ef10d",
+        "https://gemini.google.com/app/55c5ccb44f5837c5"
+      ],
+      "files": [
+        "res://assets/units/full_sheets/ashi_watchpost.webp",
+        "res://assets/units/full_sheets/achong_hand_cannon.webp",
+        "res://assets/units/full_sheets/agong_ranged.webp",
+        "res://assets/units/full_sheets/aqi_banner.webp"
+      ],
+      "usage_zh": "王陆四个阵位的独立完整人物动作图集；藤牌位使用行走、八帧盾撞腰刀横斩与甲盾戒备三行，火铳位使用行走、端铳攻击与装填回位三行，远射位使用行走与弓攻击两行，旗令位使用行走与独立八帧长枪前刺",
+      "usage_en": "Independent complete-character sheets for four Wang Lu posts. The rattan post uses walk, a dedicated eight-frame shield-press and waist-saber cut, and armored shield guard; the hand-cannon post uses walk, firing and reload; the ranged post uses walk plus bow attack; the banner post uses walk plus a dedicated eight-frame spear thrust",
+      "changes_zh": "通过浏览器页面 canvas 提取生成图，不使用下载按钮；色键去底、保留主体连通域、剔除跨格残片；远射位第 5 帧用同一候选第 6 帧同姿态持弓修复，并清除分离箭矢与左缘残片；藤牌位用两条 4×1 动作条合成第 2 行，圆藤牌始终在左臂、腰刀始终在右手，并清除生成图格线；旗令位用两条 4×1 前刺条合成第 3 行，枪尖、红缨与蓝白令旗全程同杆；四阵位统一到 124px 脚底基线后无损压缩为 WebP",
+      "changes_en": "Generated images were captured through the page canvas rather than the download button; magenta-keyed, subject components retained and cross-cell fragments removed. The ranged post frame 5 was repaired with the same-pose bow from frame 6, and the detached arrow and left-edge fragments were cleared. The rattan post combines two 4x1 strips into row 2 while the round shield remains on the left arm and the saber remains in the right hand; generated cell lines are cleared. The banner post combines two 4x1 thrust strips into row 3; spearhead, red tassel and blue-white pennant stay on one shaft in every frame. All four posts share a 124 px foot baseline before lossless WebP assembly",
+      "asset_id": "art_wanglu_watchpost_gemini"
+    },
+    {
+      "title": "倭寇旗手与倭将完整战场图集",
+      "title_en": "Wokou standard bearer and general battle atlases",
+      "artist": "Google Gemini（网页会话）与项目后处理",
+      "artist_en": "Google Gemini (web session) with project post-processing",
+      "license": "AI 生成素材；项目整理与后处理部分按 CC BY 4.0 发布",
+      "license_en": "AI-generated assets; project curation and post-processing released under CC BY 4.0",
+      "url": "https://gemini.google.com/app/c503d510a5421a79",
+      "source_sessions": [
+        "https://gemini.google.com/app/c503d510a5421a79",
+        "https://gemini.google.com/app/4bbae96457bcb128"
+      ],
+      "files": [
+        "res://assets/units/full_sheets/enemy_banner_walk.webp",
+        "res://assets/units/full_sheets/enemy_general_walk.webp"
+      ],
+      "usage_zh": "旗手与倭将各自独立的 8 帧 × 1 行完整人物战场图集；旗手持长枪和撕裂暗红军旗，倭将戴铁盔红缨、穿暗紫褐甲袍并持完整长戟。图鉴头像与战斗生成均读取对应独立图集",
+      "usage_en": "Independent eight-frame by one-row complete-character battle atlases for the standard bearer and general. The bearer carries a long spear and torn dark-red banner; the general wears an iron helmet with red plume and dark purple-brown armour while carrying a complete long halberd. Both codex portraits and spawned combat units read their dedicated sheets",
+      "changes_zh": "通过浏览器页面 canvas 提取生成图，不使用下载按钮；洋红背景色键、主体连通域保留、跨格残片清理、统一缩放和 124px 脚底锚点后，以无损 WebP 组装。逐帧复核旗手身份、残旗与长枪连续性，以及倭将刀疤、铁盔红缨、披风和长戟月刃完整性",
+      "changes_en": "Generated images were captured through the page canvas rather than the download button; magenta-keyed, subject components retained, cross-cell fragments removed, scale normalized to a 124 px foot baseline, then losslessly assembled as WebP. Every frame was checked for the bearer's identity, torn banner and spear continuity, and the general's scarred face, plumed iron helmet, cloak and intact halberd blade",
+      "asset_id": "art_wokou_banner_general_gemini"
     },
     {
       "title": "明式箭塔三档贴图",
@@ -2007,6 +2071,19 @@
       "changes_zh": "按整个人物帧或整格瓦片裁切、统一锚点并压缩；不拆分身体部件，不拼接人体或叠加独立武器/马匹",
       "changes_en": "Cropped whole-character frames or whole map tiles, normalized anchors, and compressed; no body-part assembly or separate weapon/horse overlays",
       "asset_id": "full_composed_character_and_tile_atlases"
+    },
+    {
+      "title": "Google Gemini",
+      "title_en": "Google Gemini",
+      "artist": "Google",
+      "artist_en": "Google",
+      "license": "AI image generation service; output handling follows the applicable Gemini terms and the project AI statement",
+      "url": "https://gemini.google.com",
+      "usage_zh": "王陆各阵位、倭寇旗手与倭将的行走和攻击动作参考生成；通过已登录的网页会话直接出图并由页面 canvas 取回",
+      "usage_en": "Reference generation for Wang Lu's posts and the Wokou standard bearer and general; generated in signed-in web sessions and captured from the page canvas",
+      "changes_zh": "人工筛选、色键去底、连通域清理、逐帧缩放、脚底锚定与无损 WebP 组装",
+      "changes_en": "Human selection, chroma keying, connected-component cleanup, per-frame scaling, foot anchoring, and lossless WebP assembly",
+      "asset_id": "google_gemini_imagegen"
     }
   ]
 }

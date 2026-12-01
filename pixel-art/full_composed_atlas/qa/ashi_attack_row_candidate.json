@@ -1,0 +1,178 @@
+{
+  "sources": [
+    {
+      "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/20_ashi_attack_01_04.png",
+      "label": "frames 1-4"
+    },
+    {
+      "path": "pixel-art/full_composed_atlas/source/gemini_watchposts/21_ashi_attack_05_08.png",
+      "label": "frames 5-8"
+    }
+  ],
+  "runtime": "pixel-art/full_composed_atlas/qa/ashi_attack_row_candidate.webp",
+  "replaced_row": 1,
+  "columns": 8,
+  "cell_size": [
+    128,
+    128
+  ],
+  "scale": 0.21682242990654205,
+  "max_source_half_width": 267.5,
+  "max_source_height": 467,
+  "edge_guard_pixels": 24,
+  "frames": [
+    {
+      "row": 1,
+      "column": 0,
+      "source": "pixel-art/full_composed_atlas/source/gemini_watchposts/20_ashi_attack_01_04.png",
+      "source_column": 0,
+      "source_bbox": [
+        161,
+        27,
+        289,
+        464
+      ],
+      "bbox": [
+        33,
+        151,
+        63,
+        101
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 1,
+      "source": "pixel-art/full_composed_atlas/source/gemini_watchposts/20_ashi_attack_01_04.png",
+      "source_column": 1,
+      "source_bbox": [
+        618,
+        27,
+        352,
+        464
+      ],
+      "bbox": [
+        150,
+        151,
+        76,
+        101
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 2,
+      "source": "pixel-art/full_composed_atlas/source/gemini_watchposts/20_ashi_attack_01_04.png",
+      "source_column": 2,
+      "source_bbox": [
+        1118,
+        52,
+        393,
+        439
+      ],
+      "bbox": [
+        272,
+        157,
+        85,
+        95
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 3,
+      "source": "pixel-art/full_composed_atlas/source/gemini_watchposts/20_ashi_attack_01_04.png",
+      "source_column": 3,
+      "source_bbox": [
+        1642,
+        27,
+        378,
+        464
+      ],
+      "bbox": [
+        408,
+        151,
+        82,
+        101
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 4,
+      "source": "pixel-art/full_composed_atlas/source/gemini_watchposts/21_ashi_attack_05_08.png",
+      "source_column": 0,
+      "source_bbox": [
+        98,
+        25,
+        364,
+        467
+      ],
+      "bbox": [
+        534,
+        151,
+        79,
+        101
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 5,
+      "source": "pixel-art/full_composed_atlas/source/gemini_watchposts/21_ashi_attack_05_08.png",
+      "source_column": 1,
+      "source_bbox": [
+        626,
+        46,
+        369,
+        446
+      ],
+      "bbox": [
+        659,
+        155,
+        80,
+        97
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 6,
+      "source": "pixel-art/full_composed_atlas/source/gemini_watchposts/21_ashi_attack_05_08.png",
+      "source_column": 2,
+      "source_bbox": [
+        1079,
+        51,
+        445,
+        441
+      ],
+      "bbox": [
+        774,
+        156,
+        96,
+        96
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 7,
+      "source": "pixel-art/full_composed_atlas/source/gemini_watchposts/21_ashi_attack_05_08.png",
+      "source_column": 3,
+      "source_bbox": [
+        1655,
+        25,
+        357,
+        467
+      ],
+      "bbox": [
+        921,
+        151,
+        77,
+        101
+      ],
+      "runtime_horizontal_mass_anchor": 64.5
+    }
+  ],
+  "note": "Frames 1-4 use the shield-press reference strip; frames 5-8 continue with sword wind-up, cross-body slash and recovery. Cell boundary lines are cleared before component extraction."
+}

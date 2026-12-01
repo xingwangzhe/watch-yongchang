@@ -28,6 +28,10 @@ function expectRejected(anchor: unknown, label: string): void {
 
 const valid = inspectVisualManifest(fixture(64));
 if (valid.errors.length !== 0) throw new Error(`finite centered anchor should pass: ${valid.errors.join("; ")}`);
+const tolerantFixture = fixture(72) as { character_sheets: Record<string, Record<string, unknown>> };
+tolerantFixture.character_sheets.test.anchor_tolerance = 9;
+const tolerant = inspectVisualManifest(tolerantFixture);
+if (tolerant.errors.length !== 0) throw new Error(`declared prop anchor tolerance should pass: ${tolerant.errors.join("; ")}`);
 const missing = inspectVisualManifest(fixture());
 if (!missing.errors.some((error) => error.includes("runtime mass anchor is missing or invalid"))) {
 	throw new Error("missing anchor must fail validation");

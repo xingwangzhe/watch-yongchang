@@ -72,25 +72,52 @@ func test_full_character_sheets_map_complete_rows_for_runtime_units() -> void:
 			var expected := source_image.get_region(Rect2i(frame_index * 128, sprite_row * 128, 128, 128))
 			assert_eq(frame.get_image().get_data(), expected.get_data(), "%s frame %d contains only its declared atlas cell" % [enemy_id, frame_index])
 		assert_true(str(enemy.get("sprite_sheet", "")).begins_with("res://assets/units/full_sheets/"))
-		assert_false(enemy.has("attack_sheet"), "%s must not switch to a different character atlas while attacking" % enemy_id)
+		var attack_sheet := str(enemy.get("attack_sheet", ""))
+		var attack_rows := int(enemy.get("attack_rows", 0))
+		var attack_row := int(enemy.get("attack_row", -1))
+		assert_true(ResourceLoader.exists(attack_sheet), "%s attack sheet must exist" % enemy_id)
+		assert_eq(int(enemy.get("attack_columns", 8)), 8, "%s attack sheet uses eight-column cells" % enemy_id)
+		assert_gte(attack_row, 0, "%s attack row must be declared" % enemy_id)
+		assert_lt(attack_row, attack_rows, "%s attack row must fit its atlas" % enemy_id)
+		var expected_attack := field._materialize_sprite_frames(SpriteSheetFrames.path_row(
+			attack_sheet,
+			int(enemy.get("attack_columns", 8)),
+			attack_rows,
+			attack_row
+		))
+		assert_eq(expected_attack.size(), 8, "%s attack row has eight frames" % enemy_id)
 		var index := field.spawn_enemy_at(str(enemy_id), Vector2(180.0 + field.enemies.size() * 10.0, 180.0))
 		assert_gte(index, 0)
 		if index >= 0:
 			var attack_frames: Array = field.enemies[index].get("attack_frames", []) as Array
-			assert_eq(attack_frames.size(), 8)
-			assert_eq(attack_frames, frames, "%s keeps its own full-character frames during attacks" % enemy_id)
+			assert_eq(attack_frames.size(), expected_attack.size())
+			for frame_index in range(attack_frames.size()):
+				assert_eq(
+					(attack_frames[frame_index] as Texture2D).get_image().get_data(),
+					(expected_attack[frame_index] as Texture2D).get_image().get_data(),
+					"%s attack frame %d comes from its declared full-character row" % [enemy_id, frame_index]
+				)
 
 
 func test_players_and_allies_use_full_character_frames_without_rig_assembly() -> void:
-	var player: Dictionary = GameData.get_characters()["wanglu"] as Dictionary
-	var frames := SpriteSheetFrames.path_row(
-		str(player.get("sprite_sheet", "")),
-		int(player.get("sprite_columns", 8)),
-		int(player.get("sprite_rows", 3)),
-		int(player.get("sprite_row", 0))
-	)
-	assert_eq(frames.size(), 8)
-	assert_eq((frames[0] as AtlasTexture).region.size, Vector2(128, 128))
+	var characters: Dictionary = GameData.get_characters()
+	for character_id in ["wanglu", "amei", "ashi", "achong", "agong", "aqi"]:
+		var character: Dictionary = characters[character_id] as Dictionary
+		var frames := SpriteSheetFrames.path_row(
+			str(character.get("sprite_sheet", "")),
+			int(character.get("sprite_columns", 8)),
+			int(character.get("sprite_rows", 3)),
+			int(character.get("sprite_row", 0))
+		)
+		assert_eq(frames.size(), 8, "%s walk row has eight frames" % character_id)
+		assert_eq((frames[0] as AtlasTexture).region.size, Vector2(128, 128))
+		var attack_frames := SpriteSheetFrames.path_row(
+			str(character.get("attack_sheet", "")),
+			int(character.get("attack_columns", 8)),
+			int(character.get("attack_rows", 3)),
+			int(character.get("attack_row", 1))
+		)
+		assert_eq(attack_frames.size(), 8, "%s attack row has eight frames" % character_id)
 	var field := Battlefield.new()
 	add_child_autofree(field)
 	field.setup(20261127)

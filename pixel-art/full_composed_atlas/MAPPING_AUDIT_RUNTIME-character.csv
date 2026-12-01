@@ -1,0 +1,8 @@
+catalog,id,visual_sheet,visual_row,attack_sheet,attack_row,status,errors
+"character","achong","assets/units/full_sheets/achong_hand_cannon.webp","0","assets/units/full_sheets/achong_hand_cannon.webp","1","ok",""
+"character","agong","assets/units/full_sheets/agong_ranged.webp","0","assets/units/full_sheets/agong_ranged.webp","1","ok",""
+"character","amei","assets/units/full_sheets/amei_dragon.webp","0","assets/units/full_sheets/amei_dragon.webp","1","ok",""
+"character","aqi","assets/units/full_sheets/aqi_banner.webp","0","assets/units/full_sheets/aqi_banner.webp","2","ok",""
+"character","ashi","assets/units/full_sheets/ashi_watchpost.webp","0","assets/units/full_sheets/ashi_watchpost.webp","1","ok",""
+"character","tanghe","assets/units/full_sheets/unit_attacks.webp","0","assets/units/full_sheets/unit_attacks.webp","0","ok",""
+"character","wanglu","assets/units/full_sheets/player_actions.webp","0","assets/units/full_sheets/player_actions.webp","1","ok",""

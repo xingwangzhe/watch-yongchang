@@ -56,11 +56,21 @@ func test_roster_and_maps_are_complete_and_historically_bounded() -> void:
 			assert_string_contains(str(character.get("note_zh", "")), "王陆")
 	assert_eq(selectable, 6, "the 1559 screen must expose six Wang Lu watch posts")
 	assert_false(bool((characters["tanghe"] as Dictionary).get("selectable", true)))
-	for character_id in ["wanglu", "amei", "ashi", "achong", "agong", "aqi"]:
+	var expected_sheets := {
+		"wanglu": "player_actions.webp",
+		"amei": "amei_dragon.webp",
+		"ashi": "ashi_watchpost.webp",
+		"achong": "achong_hand_cannon.webp",
+		"agong": "agong_ranged.webp",
+		"aqi": "aqi_banner.webp",
+	}
+	for character_id in expected_sheets:
 		var character: Dictionary = characters[character_id]
 		assert_eq(str(character.get("name_zh", "")), "王陆")
 		assert_gt(str(character.get("preset_name_zh", "")).length(), 0)
-		assert_string_contains(str(character.get("sprite_sheet", "")), "/units/full_sheets/player_actions.webp")
+		var expected_sheet := "/units/full_sheets/%s" % expected_sheets[character_id]
+		assert_string_contains(str(character.get("sprite_sheet", "")), expected_sheet)
+		assert_string_contains(str(character.get("attack_sheet", "")), expected_sheet)
 	assert_false(characters.has("wangpei"))
 	assert_false(characters.has("wangde"))
 	for map_id in maps.keys():

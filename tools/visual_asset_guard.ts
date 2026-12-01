@@ -3,6 +3,9 @@ export type VisualManifest = {
 		columns: number;
 		rows: number;
 		cell_size: [number, number];
+		bottom_inset?: number;
+		anchor_tolerance?: number;
+		anchor_variation_tolerance?: number;
 		frames: Array<{
 			row: number;
 			column: number;
@@ -47,6 +50,13 @@ export function inspectVisualManifest(input: unknown): { sheetCount: number; fra
 			errors.push(`${sheetName}: frames must be an array`);
 			continue;
 		}
+		const bottomInset = sheet.bottom_inset ?? 4;
+		const anchorTolerance = sheet.anchor_tolerance ?? 1.5;
+		const anchorVariationTolerance = sheet.anchor_variation_tolerance ?? 1.5;
+		if (![bottomInset, anchorTolerance, anchorVariationTolerance].every((value) => typeof value === "number" && Number.isFinite(value) && value >= 0)) {
+			errors.push(`${sheetName}: baseline and anchor tolerances must be finite non-negative numbers`);
+			continue;
+		}
 		if (sheet.frames.length !== sheet.columns * sheet.rows) {
 			errors.push(`${sheetName}: frame count does not match ${sheet.columns}x${sheet.rows}`);
 		}
@@ -73,7 +83,7 @@ export function inspectVisualManifest(input: unknown): { sheetCount: number; fra
 				errors.push(`${sheetName} row=${row} frame=${column}: frame art crosses its cell`);
 				continue;
 			}
-			if (Math.abs(y + height - (row * cellHeight + cellHeight - 4)) > 1) {
+			if (Math.abs(y + height - (row * cellHeight + cellHeight - bottomInset)) > 1) {
 				errors.push(`${sheetName} row=${row} frame=${column}: feet drift from the row baseline`);
 			}
 			const anchor = frame.runtime_horizontal_mass_anchor;
@@ -84,12 +94,12 @@ export function inspectVisualManifest(input: unknown): { sheetCount: number; fra
 			const anchors = rowAnchors.get(row) ?? [];
 			anchors.push(anchor);
 			rowAnchors.set(row, anchors);
-			if (Math.abs(anchor - cellWidth / 2) > 1.5) {
+			if (Math.abs(anchor - cellWidth / 2) > anchorTolerance) {
 				errors.push(`${sheetName} row=${row} frame=${column}: visual mass drifts from the frame center`);
 			}
 		}
 		for (const [row, anchors] of rowAnchors) {
-			if (anchors.length > 1 && Math.max(...anchors) - Math.min(...anchors) > 1.5) {
+			if (anchors.length > 1 && Math.max(...anchors) - Math.min(...anchors) > anchorVariationTolerance) {
 				errors.push(`${sheetName} row=${row}: runtime mass anchor drifts across animation frames`);
 			}
 		}
@@ -106,5 +116,5 @@ if (import.meta.main) {
 		for (const error of result.errors.slice(0, 40)) console.error(`- ${error}`);
 		process.exit(1);
 	}
-	console.log(`Visual geometry guard passed: ${result.sheetCount} full-character sheets, ${result.frameCount} frames, 128x128 cells, shared foot baseline and centered visual mass.`);
+	console.log(`Visual geometry guard passed: ${result.sheetCount} full-character sheets, ${result.frameCount} frames, 128x128 cells, declared foot baselines and bounded visual mass.`);
 }

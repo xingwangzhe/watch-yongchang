@@ -1,0 +1,713 @@
+{
+  "source": "pixel-art/full_composed_atlas/source/gemini_watchposts/03_wanglu_rattan_shield.png",
+  "runtime": "pixel-art/full_composed_atlas/qa/ashi_watchpost_guard_candidate.webp",
+  "columns": 8,
+  "rows": 3,
+  "cell_size": [
+    128,
+    128
+  ],
+  "scale": 0.6122448979591837,
+  "max_source_half_width": 75.5,
+  "max_source_height": 196,
+  "rows_debug": [
+    {
+      "row": 0,
+      "source_row": 0,
+      "components": [
+        {
+          "area": 13119,
+          "bbox": [
+            639,
+            24,
+            115,
+            196
+          ],
+          "centroidX": 695.0230008620313
+        },
+        {
+          "area": 13592,
+          "bbox": [
+            48,
+            25,
+            115,
+            195
+          ],
+          "centroidX": 104.05605975319334
+        },
+        {
+          "area": 12909,
+          "bbox": [
+            1433,
+            25,
+            113,
+            195
+          ],
+          "centroidX": 1488.603541485372
+        },
+        {
+          "area": 13524,
+          "bbox": [
+            244,
+            26,
+            117,
+            194
+          ],
+          "centroidX": 302.2851715716506
+        },
+        {
+          "area": 13350,
+          "bbox": [
+            843,
+            26,
+            113,
+            194
+          ],
+          "centroidX": 899.1712629930146
+        },
+        {
+          "area": 10721,
+          "bbox": [
+            1037,
+            27,
+            97,
+            193
+          ],
+          "centroidX": 1086.3456566375519
+        },
+        {
+          "area": 12069,
+          "bbox": [
+            1240,
+            27,
+            111,
+            193
+          ],
+          "centroidX": 1292.8600384371161
+        },
+        {
+          "area": 13824,
+          "bbox": [
+            436,
+            31,
+            121,
+            189
+          ],
+          "centroidX": 497.5814549645712
+        }
+      ],
+      "clusterCounts": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "row": 1,
+      "source_row": 2,
+      "components": [
+        {
+          "area": 13261,
+          "bbox": [
+            50,
+            490,
+            121,
+            182
+          ],
+          "centroidX": 109.11653060868129
+        },
+        {
+          "area": 13179,
+          "bbox": [
+            1430,
+            490,
+            121,
+            182
+          ],
+          "centroidX": 1489.6547197204293
+        },
+        {
+          "area": 13451,
+          "bbox": [
+            1231,
+            494,
+            125,
+            178
+          ],
+          "centroidX": 1293.583641375259
+        },
+        {
+          "area": 13527,
+          "bbox": [
+            241,
+            499,
+            131,
+            173
+          ],
+          "centroidX": 307.2273767139293
+        },
+        {
+          "area": 13299,
+          "bbox": [
+            438,
+            501,
+            129,
+            171
+          ],
+          "centroidX": 502.0463270827508
+        },
+        {
+          "area": 13652,
+          "bbox": [
+            629,
+            502,
+            137,
+            170
+          ],
+          "centroidX": 700.2876653610866
+        },
+        {
+          "area": 13373,
+          "bbox": [
+            828,
+            504,
+            134,
+            168
+          ],
+          "centroidX": 897.2919840979237
+        },
+        {
+          "area": 12504,
+          "bbox": [
+            1027,
+            505,
+            137,
+            167
+          ],
+          "centroidX": 1100.8176892694441
+        }
+      ],
+      "clusterCounts": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "row": 2,
+      "source_row": 2,
+      "components": [
+        {
+          "area": 13261,
+          "bbox": [
+            50,
+            490,
+            121,
+            182
+          ],
+          "centroidX": 109.11653060868129
+        },
+        {
+          "area": 13179,
+          "bbox": [
+            1430,
+            490,
+            121,
+            182
+          ],
+          "centroidX": 1489.6547197204293
+        },
+        {
+          "area": 13451,
+          "bbox": [
+            1231,
+            494,
+            125,
+            178
+          ],
+          "centroidX": 1293.583641375259
+        },
+        {
+          "area": 13527,
+          "bbox": [
+            241,
+            499,
+            131,
+            173
+          ],
+          "centroidX": 307.2273767139293
+        },
+        {
+          "area": 13299,
+          "bbox": [
+            438,
+            501,
+            129,
+            171
+          ],
+          "centroidX": 502.0463270827508
+        },
+        {
+          "area": 13652,
+          "bbox": [
+            629,
+            502,
+            137,
+            170
+          ],
+          "centroidX": 700.2876653610866
+        },
+        {
+          "area": 13373,
+          "bbox": [
+            828,
+            504,
+            134,
+            168
+          ],
+          "centroidX": 897.2919840979237
+        },
+        {
+          "area": 12504,
+          "bbox": [
+            1027,
+            505,
+            137,
+            167
+          ],
+          "centroidX": 1100.8176892694441
+        }
+      ],
+      "clusterCounts": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "frames": [
+    {
+      "row": 0,
+      "column": 0,
+      "source_bbox": [
+        48,
+        25,
+        115,
+        195
+      ],
+      "runtime_bbox": [
+        30,
+        5,
+        70,
+        119
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 1,
+      "source_bbox": [
+        244,
+        26,
+        117,
+        194
+      ],
+      "runtime_bbox": [
+        155,
+        5,
+        72,
+        119
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 2,
+      "source_bbox": [
+        436,
+        31,
+        121,
+        189
+      ],
+      "runtime_bbox": [
+        282,
+        8,
+        74,
+        116
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 3,
+      "source_bbox": [
+        639,
+        24,
+        115,
+        196
+      ],
+      "runtime_bbox": [
+        414,
+        4,
+        70,
+        120
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 4,
+      "source_bbox": [
+        843,
+        26,
+        113,
+        194
+      ],
+      "runtime_bbox": [
+        541,
+        5,
+        69,
+        119
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 5,
+      "source_bbox": [
+        1037,
+        27,
+        97,
+        193
+      ],
+      "runtime_bbox": [
+        674,
+        6,
+        59,
+        118
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 6,
+      "source_bbox": [
+        1240,
+        27,
+        111,
+        193
+      ],
+      "runtime_bbox": [
+        801,
+        6,
+        68,
+        118
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 0,
+      "column": 7,
+      "source_bbox": [
+        1433,
+        25,
+        113,
+        195
+      ],
+      "runtime_bbox": [
+        927,
+        5,
+        69,
+        119
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 0,
+      "source_bbox": [
+        50,
+        490,
+        121,
+        182
+      ],
+      "runtime_bbox": [
+        28,
+        141,
+        74,
+        111
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 1,
+      "source_bbox": [
+        241,
+        499,
+        131,
+        173
+      ],
+      "runtime_bbox": [
+        151,
+        146,
+        80,
+        106
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 2,
+      "source_bbox": [
+        438,
+        501,
+        129,
+        171
+      ],
+      "runtime_bbox": [
+        280,
+        147,
+        79,
+        105
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 3,
+      "source_bbox": [
+        629,
+        502,
+        137,
+        170
+      ],
+      "runtime_bbox": [
+        404,
+        148,
+        84,
+        104
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 4,
+      "source_bbox": [
+        828,
+        504,
+        134,
+        168
+      ],
+      "runtime_bbox": [
+        533,
+        149,
+        82,
+        103
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 5,
+      "source_bbox": [
+        1027,
+        505,
+        137,
+        167
+      ],
+      "runtime_bbox": [
+        658,
+        150,
+        84,
+        102
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 6,
+      "source_bbox": [
+        1231,
+        494,
+        125,
+        178
+      ],
+      "runtime_bbox": [
+        793,
+        143,
+        77,
+        109
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 1,
+      "column": 7,
+      "source_bbox": [
+        1430,
+        490,
+        121,
+        182
+      ],
+      "runtime_bbox": [
+        923,
+        141,
+        74,
+        111
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 2,
+      "column": 0,
+      "source_bbox": [
+        50,
+        490,
+        121,
+        182
+      ],
+      "runtime_bbox": [
+        28,
+        269,
+        74,
+        111
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 2,
+      "column": 1,
+      "source_bbox": [
+        241,
+        499,
+        131,
+        173
+      ],
+      "runtime_bbox": [
+        151,
+        274,
+        80,
+        106
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 2,
+      "column": 2,
+      "source_bbox": [
+        438,
+        501,
+        129,
+        171
+      ],
+      "runtime_bbox": [
+        280,
+        275,
+        79,
+        105
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 2,
+      "column": 3,
+      "source_bbox": [
+        629,
+        502,
+        137,
+        170
+      ],
+      "runtime_bbox": [
+        404,
+        276,
+        84,
+        104
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 2,
+      "column": 4,
+      "source_bbox": [
+        828,
+        504,
+        134,
+        168
+      ],
+      "runtime_bbox": [
+        533,
+        277,
+        82,
+        103
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 2,
+      "column": 5,
+      "source_bbox": [
+        1027,
+        505,
+        137,
+        167
+      ],
+      "runtime_bbox": [
+        658,
+        278,
+        84,
+        102
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 2,
+      "column": 6,
+      "source_bbox": [
+        1231,
+        494,
+        125,
+        178
+      ],
+      "runtime_bbox": [
+        793,
+        271,
+        77,
+        109
+      ],
+      "runtime_anchor": 64.5
+    },
+    {
+      "row": 2,
+      "column": 7,
+      "source_bbox": [
+        1430,
+        490,
+        121,
+        182
+      ],
+      "runtime_bbox": [
+        923,
+        269,
+        74,
+        111
+      ],
+      "runtime_anchor": 64.5
+    }
+  ]
+}

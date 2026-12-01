@@ -119,6 +119,7 @@ var tower_textures: Dictionary = {}
 var tower_weapon_texture: Texture2D
 var encounter_sites: Array[Dictionary] = []
 var enemy_sprite_frames: Dictionary = {}
+var enemy_attack_frames: Dictionary = {}
 var runtime_loadout: RuntimeLoadout
 var _runtime_map_salt := ""
 var player_idle_frames: Array[Texture2D] = []
@@ -149,6 +150,7 @@ var _health_bar_batch: MultiMesh
 var _health_bar_texture: Texture2D
 var _health_bar_count := 0
 var _orb_circle_texture: Texture2D
+var _enemy_shadow_texture: Texture2D
 var _light_glow_texture: Texture2D
 var _player_shot_batch: MultiMesh
 var _player_shot_texture: Texture2D
@@ -195,6 +197,7 @@ func setup(seed_value: int = 20261123, map_definition_value: Dictionary = {}) ->
 	white_pixel.fill(Color.WHITE)
 	_health_bar_texture = ImageTexture.create_from_image(white_pixel)
 	_orb_circle_texture = _make_circle_texture(32)
+	_enemy_shadow_texture = _make_enemy_shadow_texture()
 	_light_glow_texture = _make_light_glow_texture()
 	_player_shot_texture = _make_player_shot_texture()
 	_player_shot_batch = _make_pickup_batch(PLAYER_SHOT_BATCH_CAPACITY)
@@ -230,6 +233,37 @@ func setup(seed_value: int = 20261123, map_definition_value: Dictionary = {}) ->
 				]
 			)
 		enemy_sprite_frames[enemy_id] = frames
+		var attack_frames: Array[Texture2D] = []
+		var attack_sheet := str(definition.get("attack_sheet", ""))
+		var same_as_walk := (
+			attack_sheet == str(definition.get("sprite_sheet", ""))
+			and int(definition.get("attack_rows", 1)) == int(definition.get("sprite_rows", 1))
+			and int(definition.get("attack_row", 0)) == int(definition.get("sprite_row", 0))
+		)
+		if same_as_walk:
+			attack_frames = frames
+		elif not attack_sheet.is_empty():
+			attack_frames = _unit_attack_frames(
+				attack_sheet,
+				int(definition.get("attack_rows", 1)),
+				int(definition.get("attack_row", 0))
+			)
+			attack_frames = _materialize_sprite_frames(attack_frames)
+			if attack_frames.size() != int(definition.get("sprite_frames", 8)):
+				push_error(
+					"Enemy %s has invalid cropped attack frames: expected %d, got %d (sheet=%s row=%d)"
+					% [
+						enemy_id,
+						int(definition.get("sprite_frames", 8)),
+						attack_frames.size(),
+						attack_sheet,
+						int(definition.get("attack_row", 0))
+					]
+				)
+				attack_frames = frames
+		else:
+			attack_frames = frames
+		enemy_attack_frames[enemy_id] = attack_frames
 	z_index = 0
 	set_process(true)
 
@@ -245,6 +279,24 @@ func _make_circle_texture(size: int) -> Texture2D:
 			var alpha := clampf(radius - distance + 0.75, 0.0, 1.0)
 			if alpha > 0.0:
 				image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+	return ImageTexture.create_from_image(image)
+
+
+func _make_enemy_shadow_texture() -> Texture2D:
+	# 地面阴影只留脚底软椭圆，不再把整张人物帧缩成黑色剪影。
+	const width := 32
+	const height := 32
+	var image := Image.create(width, height, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var center := Vector2(float(width), float(height)) * 0.5
+	var radius := Vector2(float(width) * 0.5 - 0.5, float(height) * 0.22)
+	for y in range(height):
+		for x in range(width):
+			var offset := Vector2(float(x) + 0.5, float(y) + 0.5) - center
+			var normalized := Vector2(offset.x / radius.x, offset.y / radius.y).length()
+			var alpha := clampf(1.0 - normalized, 0.0, 1.0)
+			alpha = alpha * alpha * (3.0 - 2.0 * alpha)
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
 	return ImageTexture.create_from_image(image)
 
 
@@ -1109,9 +1161,10 @@ func spawn_enemy_at(enemy_id: String, position: Vector2, elite_color: String = "
 	var runtime_role := str(loadout.get("role", ""))
 	if runtime_attack_class == "ranged" and definition.has("runtime_attack_range"):
 		behavior = "ranged"
-	# The current enemy attack atlas rows show allies. Preserve enemy identity
-	# during the attack pose until matching complete-enemy action frames exist.
-	var attack_frames: Array[Texture2D] = enemy_sprite_frames.get(enemy_id, []) as Array[Texture2D]
+	var attack_frames: Array[Texture2D] = enemy_attack_frames.get(
+		enemy_id,
+		enemy_sprite_frames.get(enemy_id, [])
+	) as Array[Texture2D]
 	var is_boss := base_behavior == "boss"
 	var is_elite := not elite_color.is_empty() or base_behavior == "elite"
 	var hp := float(definition.get("hp", 10.0)) * enemy_hp_mult * difficulty_hp_mult
@@ -3133,6 +3186,8 @@ func _draw_enemy_batch(batch_id: String, batch: Array, shadow: bool) -> void:
 	if tex == null:
 		push_error("Enemy %s has a null cropped walk frame at index %d" % [enemy_id, frame_index])
 		return
+	if shadow:
+		tex = _enemy_shadow_texture
 	# 批对象来自每帧复用的池：band 拆分后批数量随视野变化，池化避免缓存无限增长。
 	var multimesh := _take_enemy_batch()
 	var draw_count := mini(batch.size(), multimesh.instance_count)
@@ -3143,9 +3198,9 @@ func _draw_enemy_batch(batch_id: String, batch: Array, shadow: bool) -> void:
 		var size := _unit_sprite_draw_size(ENEMY_SPRITE_BASE_SIZE, enemy)
 		var color := Color.WHITE
 		if shadow:
-			position += Vector2(0, radius * 0.7)
-			size = radius * 1.5
-			color = Color(0.0, 0.0, 0.0, 0.22)
+			position += Vector2(0, radius * 0.38)
+			size = radius * 2.15
+			color = Color(0.0, 0.0, 0.0, 0.30)
 		else:
 			position -= Vector2(0, size * 0.16)
 			var runtime_tint := enemy.get("runtime_tint", Color.WHITE) as Color

@@ -1,0 +1,97 @@
+category,id,display_name_zh,field,current_sheet,current_row,expected_visual,actual_visual,must_be_unique,status,priority,action,evidence
+player_post,wanglu,均衡位,sprite_sheet,player_actions.webp,0,王陆基础外观：藏青乡勇袍与佩刀,普通王陆佩刀行走帧；六阵位共用；已修正午间误指向 ashi_watchpost 的映射,yes,ok,P2,保留基准外观；若要区分阵位则改为独立图集,game/data/characters.json:41-44; 2026-12-01 映射复核
+player_post,wanglu,均衡位,attack_sheet,player_actions.webp,1,王陆佩刀横斩,普通王陆佩刀攻击帧,yes,ok,P2,保留基准攻击；若要区分阵位则改为独立图集,game/data/characters.json:45-47
+player_post,amei,龙灯位,sprite_sheet,amei_dragon.webp,0,王陆持高杆龙灯；龙首、纸鳞和灯杆全程可见,已接入 8 帧龙灯行走完整人物行；白布裹头、短须、藏青袍、双红灯笼连续,yes,ok,P2,保留；图鉴头像仍用独立第 1 格,game/data/characters.json:53-99; game/assets/units/full_sheets/amei_dragon.webp
+player_post,amei,龙灯位,attack_sheet,amei_dragon.webp,1,双手龙灯扫击或突刺；龙首和纸鳞随动作移动,已接入 8 帧双手龙灯攻击行；清除跨格残片后完整双灯笼,no,ok,P2,保留；已由 4+4 帧连续攻击图集验证,game/data/characters.json:95-99; game/assets/units/full_sheets/amei_dragon.webp
+player_post,ashi,藤牌位,sprite_sheet,ashi_watchpost.webp,0,白布裹头；棕褐皮札甲；左手圆藤牌；右手腰刀,已接入 8 帧完整行走行；白布裹头、皮札甲、圆藤牌与腰刀连续,yes,ok,P0,保留；攻击行已换成真实盾撞刀斩,game/data/characters.json:103-147; game/assets/units/full_sheets/ashi_watchpost.webp
+player_post,ashi,藤牌位,attack_sheet,ashi_watchpost.webp,1,短促盾撞后接腰刀横斩；盾刀分持,已接入独立 8 帧攻击；前 4 帧压盾、举盾、盾撞与盾推到最前；后 4 帧收刀蓄力、跨身横斩、收势回甲盾戒备；圆藤牌始终在左臂、腰刀始终在右手；白布裹头、皮札甲、红腰带、米白裤与深棕靴连续,yes,ok,P0,保留；运行时 SHA-256 bff1728d690c70b627f499770ac3be9a5084cfc3598dc3ec871dba1258bb6e9d,game/data/characters.json:145-147; game/assets/units/full_sheets/ashi_watchpost.webp; pixel-art/full_composed_atlas/source/gemini_watchposts/20_ashi_attack_01_04.png; pixel-art/full_composed_atlas/source/gemini_watchposts/21_ashi_attack_05_08.png; pixel-art/full_composed_atlas/qa/ashi_attack_row_candidate.json
+player_post,achong,火铳位,sprite_sheet,achong_hand_cannon.webp,0,王陆斜持明制鸟铳；枪身和火药袋可见,已接入 8 帧完整行走行；鸟铳、火药袋、白布裹头与藏青袍连续,yes,ok,P0,保留；人物已统一到 112px 高,game/data/characters.json:153-197; game/assets/units/full_sheets/achong_hand_cannon.webp
+player_post,achong,火铳位,attack_sheet,achong_hand_cannon.webp,1,端铳瞄准、击发和回位；保留同一铳身轮廓,已接入 8 帧端铳瞄准、击发与回位；同一铳身和人物身份连续,yes,ok,P0,保留；已清除枪兵突刺旧映射,game/data/characters.json:195-197; game/assets/units/full_sheets/achong_hand_cannon.webp
+player_post,agong,远射位,sprite_sheet,agong_ranged.webp,0,王陆持传统弓，背部箭囊；弓和箭囊连续存在,已接入 8 帧完整行走行；弓、箭囊、葫芦和服装连续,yes,ok,P0,保留；人物已统一到 112px 高,game/data/characters.json:203-247; game/assets/units/full_sheets/agong_ranged.webp
+player_post,agong,远射位,attack_sheet,agong_ranged.webp,1,搭箭、拉弦、释放和回位,已接入 8 帧攻击行；第 5 帧用第 6 帧同姿态持弓修复，清除第 6 帧左缘箭矢残片；弓、箭囊与人物身份连续,yes,ok,P0,保留；候选图 qa/agong_ranged_candidate_v2_repaired.webp 已视觉验收，运行时 SHA-256 63ffa0d336dfd87b061ce0d241b87e8ee215b9a919d44ed8b507d43b64078542,game/data/characters.json:245-247; game/assets/units/full_sheets/agong_ranged.webp; pixel-art/full_composed_atlas/qa/agong_ranged_candidate_v2_repaired.webp
+player_post,aqi,旗令位,sprite_sheet,aqi_banner.webp,0,白布裹头、藏青袍、红腰带、长枪和蓝白令旗；旗与枪连接完整,已接入 8 帧完整行走行；长枪、蓝白令旗、红缨与人物身份连续,yes,ok,P0,保留；参考图无明帽与蓝札甲,game/data/characters.json:253-297; game/assets/units/full_sheets/aqi_banner.webp
+player_post,aqi,旗令位,attack_sheet,aqi_banner.webp,2,压枪、前刺、停顿、抽枪、退步、回竖直戒备；红缨与蓝白令旗全程同杆靠近枪尖,已接入独立 8 帧长枪前刺；第 3-4 帧为完整刺出停顿，第 5-7 帧抽枪退步，第 8 帧回竖直戒备；旗面在冲刺帧仍连接,yes,ok,P0,保留；运行时 SHA-256 7f69efdf9a323503965c732555e065034a5377143c64419227c92750c2483e90；已视觉验收首帧、刺出、抽枪、收势,game/data/characters.json:295-297; game/assets/units/full_sheets/aqi_banner.webp; pixel-art/full_composed_atlas/source/gemini_watchposts/18_aqi_attack_01_04.png; pixel-art/full_composed_atlas/source/gemini_watchposts/19_aqi_attack_05_08.png; pixel-art/full_composed_atlas/qa/aqi_attack_row_candidate.json
+player_post,wanglu,均衡位,codex_portrait_frame,wanglu_watchposts.webp,0,图鉴六格中的均衡位,第 0 帧独立阵位头像,no,ok,P2,保留,game/data/characters.json:49-51
+player_post,amei,龙灯位,codex_portrait_frame,wanglu_watchposts.webp,1,图鉴六格中的龙灯位,第 1 帧独立阵位头像,no,ok,P2,保留,game/data/characters.json:99-101
+player_post,ashi,藤牌位,codex_portrait_frame,wanglu_watchposts.webp,2,图鉴六格中的藤牌位,第 2 帧独立阵位头像,no,ok,P2,保留,game/data/characters.json:149-151
+player_post,achong,火铳位,codex_portrait_frame,wanglu_watchposts.webp,3,图鉴六格中的火铳位,第 3 帧独立阵位头像,no,ok,P2,保留,game/data/characters.json:199-201
+player_post,agong,远射位,codex_portrait_frame,wanglu_watchposts.webp,4,图鉴六格中的远射位,第 4 帧独立阵位头像,no,ok,P2,保留,game/data/characters.json:249-251
+player_post,aqi,旗令位,codex_portrait_frame,wanglu_watchposts.webp,5,图鉴六格中的旗令位,第 5 帧独立阵位头像,no,ok,P2,保留,game/data/characters.json:299-301
+character,tanghe,汤和,sprite_sheet,unit_attacks.webp,0,汤和：红札甲、红缨盔、红披风、长枪,红札甲红缨长枪兵；与配方接近但无红披风且当前为攻击动作行,yes,reuse,P1,制作汤和独立行走行后替换,game/data/characters.json:303-350; game/scripts/actors/prologue.gd:73-77
+character,tanghe,汤和,attack_sheet,unit_attacks.webp,0,汤和长枪攻击或序章专用攻击,红札甲红缨长枪兵攻击行；不再显示王陆佩刀,yes,reuse,P1,制作汤和独立攻击行后替换,game/data/characters.json:303-350
+character,tanghe,汤和,codex_portrait_sheet,unit_attacks.webp,0,汤和独立图鉴头像,已显式指向红札甲枪兵第 1 帧；复用战斗图集,yes,reuse,P1,生成独立头像或保留并登记复用,game/data/characters.json:303-350; game/scripts/ui/codex.gd:1053-1057
+enemy,scout,倭寇斥候,sprite_sheet,enemies_walk.webp,0,粗粝倭寇斥候持刀行走,行 0 斥候行走帧,yes,ok,P2,保留,game/data/enemies.json:3-28
+enemy,scout,倭寇斥候,attack_sheet,enemies_walk.webp,0,独立倭刀攻击帧,当前映射到行 0 同一完整倭刀行走行；运行时攻击复用行走帧，路径无缺失,yes,reuse,P1,需要独立攻击姿态时再新增整人攻击行,game/data/enemies.json:29-34; game/assets/units/full_sheets/enemies_walk.webp; MAPPING_AUDIT_RUNTIME-enemy.csv
+enemy,ronin,浪人,sprite_sheet,enemies_walk.webp,1,浪人持倭刀行走,行 1 浪人行走帧,yes,ok,P2,保留,game/data/enemies.json:34-59
+enemy,ronin,浪人,attack_sheet,enemies_walk.webp,1,独立浪人攻击帧,当前映射到行 1 同一完整浪人行走行；unit_attacks 行 4 是旧换装孤立行，不得接入,yes,reuse,P1,需要独立攻击姿态时再新增整人攻击行,game/data/enemies.json:63-68; game/assets/units/full_sheets/enemies_walk.webp; MAPPING_AUDIT_RUNTIME-enemy.csv
+enemy,shield,藤牌武士,sprite_sheet,enemies_walk.webp,2,藤牌武士持盾持刀行走,行 2 盾刀武士行走帧,yes,ok,P2,保留,game/data/enemies.json:65-91
+enemy,shield,藤牌武士,attack_sheet,enemies_walk.webp,2,独立盾撞和刀斩,当前映射到行 2 同一完整盾刀行走行；unit_attacks 行 5 是旧换装孤立行，不得接入,yes,reuse,P1,需要独立攻击姿态时再新增整人攻击行,game/data/enemies.json:98-103; game/assets/units/full_sheets/enemies_walk.webp; MAPPING_AUDIT_RUNTIME-enemy.csv
+enemy,gun,火枪倭,sprite_sheet,enemies_walk.webp,3,火枪倭持鸟铳行走,行 3 鸟铳行走帧,yes,ok,P2,保留,game/data/enemies.json:97-125
+enemy,gun,火枪倭,attack_sheet,enemies_walk.webp,3,独立举铳射击和回位,当前映射到行 3 同一完整鸟铳行走行；unit_attacks 行 6 是旧换装孤立行，不得接入,yes,reuse,P1,需要独立攻击姿态时再新增整人攻击行,game/data/enemies.json:135-140; game/assets/units/full_sheets/enemies_walk.webp; MAPPING_AUDIT_RUNTIME-enemy.csv
+enemy,archer,倭弓手,sprite_sheet,enemies_walk.webp,4,倭弓手持弓和箭囊行走,行 4 弓手行走帧,yes,ok,P2,保留,game/data/enemies.json:131-159
+enemy,archer,倭弓手,attack_sheet,enemies_walk.webp,4,独立搭箭拉弓和释放,当前映射到行 4 同一完整弓手行走行；unit_attacks 行 7 是旧换装孤立行，不得接入,yes,reuse,P1,需要独立攻击姿态时再新增整人攻击行,game/data/enemies.json:172-177; game/assets/units/full_sheets/enemies_walk.webp; MAPPING_AUDIT_RUNTIME-enemy.csv
+enemy,banner,旗手,sprite_sheet,enemy_banner_walk.webp,0,倭寇旗手持长枪和撕裂暗红军旗；旗面不可缺失,已制作 8 帧独立整人行走；同一瘦削倭寇脸、发髻、头巾与破损衣装连续；长枪和残旗同杆且无刀,yes,ok,P0,保留；图鉴与战斗均指向独立图集,game/data/enemies.json:203-216; game/assets/units/full_sheets/enemy_banner_walk.webp; visual QA 2026-12-01
+enemy,banner,旗手,attack_sheet,enemy_banner_walk.webp,0,长枪攻击动作,攻击复用同一 8 帧完整行走行；不切换成藤牌武士且不丢失军旗,yes,reuse,P1,后续可补独立攻击行；当前映射无缺失,game/assets/units/full_sheets/enemy_banner_walk.webp
+enemy,banner,旗手,character_recipe.backgear,none,0,配方道具必须存在于角色模板,backgear=none；旗帜只由正式整人图集表现而非配装叠层,yes,ok,P1,保留,game/data/enemies.json; game/data/character_templates.json
+enemy,cavalry,倭寇骑卒,sprite_sheet,cavalry_walk.webp,2,倭寇骑卒持刀骑乘,行 2 倭寇骑刀行走帧,yes,ok,P2,保留行走外观,game/data/enemies.json:197-226
+enemy,cavalry,倭寇骑卒,attack_sheet,cavalry_walk.webp,2,独立骑乘攻击或骑射攻击,当前映射到行 2 同一完整骑乘行走行；攻击复用骑乘帧，不会切成步兵,yes,reuse,P1,需要独立骑乘攻击姿态时再新增整人攻击行,game/data/enemies.json:248-253; game/assets/units/full_sheets/cavalry_walk.webp; MAPPING_AUDIT_RUNTIME-enemy.csv
+enemy,general,倭将,sprite_sheet,enemy_general_walk.webp,0,倭将：紫色将装、铁盔、长戟,已制作 8 帧独立整人行走；魁梧刀疤脸、铁盔红缨、暗紫褐甲袍、破损披风；长戟月刃全程完整,yes,ok,P0,保留；图鉴与战斗均指向独立图集,game/data/enemies.json:279-292; game/assets/units/full_sheets/enemy_general_walk.webp; visual QA 2026-12-01
+enemy,general,倭将,attack_sheet,enemy_general_walk.webp,0,长戟或武将技攻击,攻击复用同一 8 帧完整行走行；保持将装与长戟且不切换到浪人,yes,reuse,P1,后续可补独立攻击行；当前映射无缺失,game/assets/units/full_sheets/enemy_general_walk.webp
+enemy,daimyo,大名,sprite_sheet,cavalry_walk.webp,3,大名：红鬼面、重甲、长兵,已接入原未使用的鬼面重骑完整行；红鬼面与长兵可见，但仍是骑乘态,yes,reuse,P1,可保留为骑乘 Boss；若要下马大名再生成独立图集,game/data/enemies.json; game/assets/units/full_sheets/cavalry_walk.webp
+enemy,daimyo,大名,attack_sheet,cavalry_walk.webp,3,鬼面大名独立 Boss 攻击,当前映射到行 3 同一鬼面重骑行走行；攻击继续显示同一骑乘 Boss,yes,reuse,P1,需要独立骑乘攻击姿态时再新增整人攻击行,game/data/enemies.json:323-328; game/assets/units/full_sheets/cavalry_walk.webp; MAPPING_AUDIT_RUNTIME-enemy.csv
+enemy_attack_orphan,enemy_ronin,浪人攻击行,unit_attacks.row,unit_attacks.webp,4,独立浪人攻击；应与行 1 浪人身份一致,实际为笠帽长发蓝袍，和行 1 光头髻深色甲浪人不同；不得接入,yes,mismatch,P1,按 enemies_walk 行1 重做攻击行,unit_attacks manifest row 4; visual QA 2026-12-01
+enemy_attack_orphan,enemy_shield,藤牌武士攻击行,unit_attacks.row,unit_attacks.webp,5,独立藤牌武士盾撞刀斩；应与行 2 身份一致,实际为白头巾浅衣椭圆龙纹盾，和行 2 长发深肤圆盾武士不同；不得接入,yes,mismatch,P1,按 enemies_walk 行2 重做攻击行,unit_attacks manifest row 5; visual QA 2026-12-01
+enemy_attack_orphan,enemy_gunner,火枪倭攻击行,unit_attacks.row,unit_attacks.webp,6,独立火枪倭射击；应与行 3 身份一致,实际为白头巾蓝袍鸟铳手，和行 3 斗笠破损衣火枪倭不同；不得接入,yes,mismatch,P1,按 enemies_walk 行3 重做攻击行,unit_attacks manifest row 6; visual QA 2026-12-01
+enemy_attack_orphan,enemy_archer,倭弓手攻击行,unit_attacks.row,unit_attacks.webp,7,独立倭弓手射击；应与行 4 身份一致,实际为白头巾蓝袍弓手，和行 4 赤裸上身头带弓手不同；不得接入,yes,mismatch,P1,按 enemies_walk 行4 重做攻击行,unit_attacks manifest row 7; visual QA 2026-12-01
+attack_orphan,ally_spear,义师枪兵旧攻击行,unit_attacks.row,unit_attacks.webp,0,义师长枪突刺；应与 allies_walk 行0 身份一致,实际为红袍笠帽枪兵，和行 0 深蓝帽红缨枪兵不同；不得接入,yes,mismatch,P1,按 allies_walk 行0 重做攻击行,unit_attacks manifest row 0; visual QA 2026-12-01
+attack_orphan,ally_shield,藤牌乡兵旧攻击行,unit_attacks.row,unit_attacks.webp,1,藤牌乡兵盾撞刀斩；应与 allies_walk 行1 身份一致,实际为浅衣龙纹椭圆盾，和行 1 棕衣圆木盾乡兵不同；不得接入,yes,mismatch,P1,按 allies_walk 行1 重做攻击行,unit_attacks manifest row 1; visual QA 2026-12-01
+attack_orphan,ally_archer,义师弓手旧攻击行,unit_attacks.row,unit_attacks.webp,2,义师弓手拉弓放箭；应与 allies_walk 行2 身份一致,实际为红袍笠帽弓手，和行 2 深蓝帽弓手不同；不得接入,yes,mismatch,P1,按 allies_walk 行2 重做攻击行,unit_attacks manifest row 2; visual QA 2026-12-01
+attack_orphan,ally_banner,令旗手旧攻击行,unit_attacks.row,unit_attacks.webp,3,挥旗震敌；应与 allies_walk 行3 身份一致,实际为黄衣黄旗，和行 3 深蓝衣红旗手不同；不得接入,yes,mismatch,P1,按 allies_walk 行3 重做攻击行,unit_attacks manifest row 3; visual QA 2026-12-01
+ally,yishi_spear,义师枪兵,sprite_sheet,allies_walk.webp,0,明军长枪兵行走,行 0 枪兵行走帧,yes,ok,P2,保留,game/data/mercenaries.json:4-49
+ally,yishi_spear,义师枪兵,attack_sheet,allies_walk.webp,0,义师长枪突刺,暂以同一完整人物行走行承担攻击；避免 unit_attacks 行0 换装,no,reuse,P1,生成同人物长枪攻击行后替换,game/data/mercenaries.json:50-52
+ally,yishi_archer,义师弓手,sprite_sheet,allies_walk.webp,2,明军弓手行走,行 2 弓手行走帧,yes,ok,P2,保留,game/data/mercenaries.json:55-101
+ally,yishi_archer,义师弓手,attack_sheet,allies_walk.webp,2,义师弓手拉弓放箭,暂以同一完整人物行走行承担攻击；避免 unit_attacks 行2 换装,no,reuse,P1,生成同人物弓攻击行后替换,game/data/mercenaries.json:102-104
+ally,tengpai_militia,藤牌乡兵,sprite_sheet,allies_walk.webp,1,明军藤牌乡兵持盾持刀行走,行 1 盾刀乡兵行走帧,yes,ok,P2,保留,game/data/mercenaries.json:107-154
+ally,tengpai_militia,藤牌乡兵,attack_sheet,allies_walk.webp,1,藤牌乡兵盾撞刀斩,暂以同一完整人物行走行承担攻击；避免 unit_attacks 行1 换装,no,reuse,P1,生成同人物盾刀攻击行后替换,game/data/mercenaries.json:155-157
+ally,bird_gunner,鸟铳手,sprite_sheet,unit_attacks.webp,6,明军鸟铳手端鸟铳行走,暂用同图集行6 白头巾蓝袍鸟铳手射击帧；武器连续但尚无独立行走姿态,no,reuse,P1,生成鸟铳手行走行后替换,game/data/mercenaries.json:160-209
+ally,bird_gunner,鸟铳手,attack_sheet,unit_attacks.webp,6,鸟铳射击和装填,行 6 白头巾蓝袍鸟铳手端铳射击；与当前行走同身份,yes,ok,P2,保留至独立鸟铳手图集完成,game/data/mercenaries.json:207-209
+ally,standard_bearer,令旗手,sprite_sheet,allies_walk.webp,3,明军令旗手握长旗,行 3 令旗手行走帧,yes,ok,P2,保留,game/data/mercenaries.json:212-260
+ally,standard_bearer,令旗手,attack_sheet,allies_walk.webp,3,挥旗震敌,暂以同一完整人物行走行承担攻击；避免 unit_attacks 行3 换装,no,reuse,P1,生成同人物挥旗攻击行后替换,game/data/mercenaries.json:261-263
+ally,qijia_guest,戚家军客兵,sprite_sheet,allies_walk.webp,1,步战戚家军：腰刀和藤牌,已改为藤牌乡兵完整步战行；盾刀一致但尚无独立戚家军外观,no,reuse,P1,生成戚家军专属步战行走行后替换,game/data/mercenaries.json:266-314
+ally,qijia_guest,戚家军客兵,attack_sheet,allies_walk.webp,1,步战腰刀藤牌突进,暂以同一盾刀行走行承担攻击；不再显示骑兵,yes,reuse,P1,生成戚家军专属盾刀攻击行,game/data/mercenaries.json:312-314
+ally,yishi_rider,义师骑枪,sprite_sheet,cavalry_walk.webp,0,明军骑枪手骑乘,行 0 ming_lancer 行走帧,yes,ok,P2,保留,game/data/mercenaries.json:317-364
+ally,yishi_rider,义师骑枪,attack_sheet,cavalry_walk.webp,0,独立骑枪冲锋攻击,与行走同一行；攻击没有独立姿态,yes,reuse,P1,补骑兵攻击行,game/data/mercenaries.json:365-367
+ally,yishi_horse_archer,义师骑弓,sprite_sheet,cavalry_walk.webp,1,明军骑弓手骑乘,行 1 ming_archer 行走帧,yes,ok,P2,保留,game/data/mercenaries.json:370-418
+ally,yishi_horse_archer,义师骑弓,attack_sheet,cavalry_walk.webp,1,骑射拉弓或射击攻击,与行走同一行；没有独立射击姿态,yes,reuse,P1,补骑射攻击行,game/data/mercenaries.json:419-421
+ally,wangpei_spirit,王沛英魂,sprite_sheet,allies_walk.webp,0,英魂长枪与红甲；气质与王沛相符,复用行 0 完整长枪兵；配方已改为 qiang，英魂 tint 表现，路径无缺失,no,reuse,P1,需要独立英魂外观时再生成整人图集,game/data/mercenaries.json:424-472
+ally,wangpei_spirit,王沛英魂,attack_sheet,allies_walk.webp,0,长枪攻击或英魂技,暂用同人物完整行走行承担攻击；不再切到红袍枪兵，路径无缺失,no,reuse,P1,需要独立攻击姿态时再生成整人攻击行,game/data/mercenaries.json:473-475
+ally,wangde_spirit,王德英魂,sprite_sheet,allies_walk.webp,3,英魂持令旗稳住阵脚,复用行 3 完整令旗手；配方已改为 lingqi，英魂 tint 表现，路径无缺失,no,reuse,P1,需要独立英魂外观时再生成整人图集,game/data/mercenaries.json:478-527
+ally,wangde_spirit,王德英魂,attack_sheet,allies_walk.webp,3,长枪或军旗英魂攻击,暂以同一令旗手完整行承担攻击；避免 unit_attacks 行 3 换装，路径无缺失,no,reuse,P1,需要独立攻击姿态时再生成整人攻击行,game/data/mercenaries.json:528-530
+systemic,random_loadout.mount,随机配装坐骑,visual.mount_skin,固定人物图集,-,按 mount_skin、mount_tint 和 mount_motion 显示对应坐骑,只实际使用 runtime_tint；坐骑外观不随配装改变,yes,systemic,P1,消费 requires_mount_atlas 并增加坐骑图集选择,game/scripts/character/runtime_loadout.gd:150-230; game/scripts/actors/battlefield.gd:1119-1146
+systemic,random_loadout.offhand,随机配装副手,visual.recipe,-,-,按 weapon、offhand 和 pose_variant 显示真实持物组合,只读取 tint；副手、武器和姿态不改变图集,yes,systemic,P1,按 pose_variant 接入完整人物动作行,game/scripts/character/runtime_loadout.gd:139-230; game/scripts/actors/battlefield.gd:1240-1243
+systemic,random_loadout.banner,随机配装旗帜,visual.banner/emblem,-,-,按 banner、emblem 和 weapon_skin 显示对应装饰,配置生成后未消费；战场没有旗帜或纹章外观映射,yes,systemic,P2,为旗帜和纹章建立可见图层或整行图集,game/scripts/character/runtime_loadout.gd:150-230
+systemic,random_loadout.pose_motion,随机配装动作,pose_variant/mount_motion,-,-,行走、坐骑运动和武器姿态与生成的 variant 对应,只写入 loadout 字典；没有按 variant 选择动作行,yes,systemic,P1,建立 variant 到图集行的消费表,game/scripts/character/runtime_loadout.gd:156-230
+systemic,requires_mount_atlas,坐骑图集需求,loadout.requires_mount_atlas,-,-,需要坐骑时切换到有马完整帧,字段生成后从未读取；骑兵仍按固定 sheet 判断,yes,systemic,P1,在渲染器消费该字段并显式校验图集,game/scripts/character/runtime_loadout.gd:230; game/scripts/actors/battlefield.gd:1123
+prop,reed_sway,芦苇摆动,animated_props.clips,animated_props.png,0,按 placements 在 9|5、11|5、17|5 等格播放 4 帧芦苇摆动,配置和贴图存在；ambient_props.gd 未被任何场景实例化,no,orphan,P1,把 AmbientProps 挂到地图渲染流程,game/data/yongchang_tiles.json:140-190; game/scripts/dev/ambient_props.gd:1-60
+prop,beacon_fire,烽火,animated_props.clips,animated_props.png,1,在 5|4 等格播放烽火动画,配置和贴图存在；运行时没有实例,no,orphan,P1,接入地图装饰实例化,game/data/yongchang_tiles.json:140-190
+prop,ming_banner,明旗,animated_props.clips,animated_props.png,2,在 12|4 和 16|4 等格播放明旗动画,配置和贴图存在；运行时没有实例,no,orphan,P1,接入地图装饰实例化,game/data/yongchang_tiles.json:140-190
+prop,water_ripple,水波,animated_props.clips,animated_props.png,3,在 3|8 等格播放水波动画,配置和贴图存在；运行时没有实例,no,orphan,P1,接入地图装饰实例化,game/data/yongchang_tiles.json:140-190
+systemic,ambient_props,地图动态装饰接入,ambient_props.gd,-,-,地图加载后创建并更新所有 placements,脚本存在但没有被场景或地图渲染器 preload/instantiate,yes,systemic,P1,在地图渲染器完成挂载和生命周期回收,game/scripts/dev/ambient_props.gd:1-60; rg 无引用
+building,watchtower,望楼建筑键,building_sprites.watchtower,watchtower.png,-,配置键与渲染器查询键一致,配置键已改为 watchtower，与渲染器查询一致,yes,ok,P2,保留；后续补缺失键测试,game/data/yongchang_tiles.json:206-211; game/scripts/actors/map_renderer.gd:944-958
+building,gatehouse,城门楼建筑,building_sprites,-,-,城门楼可用于地图建筑或关卡入口,gatehouse.png 已存在但未配置到 building_sprites，也未用于 maps.json,no,orphan,P2,决定是否接入城门建筑；不接入则登记未使用,game/assets/tiles/buildings/gatehouse.png; game/data/credits.json:562
+building,warehouse,仓房建筑,building_sprites,-,-,仓房可用于地图建筑或装饰,warehouse.png 已存在但未配置到 building_sprites，也未用于 maps.json,no,orphan,P2,决定是否接入仓房建筑；不接入则登记未使用,game/assets/tiles/buildings/warehouse.png; game/data/credits.json:563
+path,tile_preview.atlases,像素地图预览,res:// 静态路径,terrain_atlas.png|architecture_atlas.png|props_atlas.png,-,开发预览加载 terrain_atlas.png、architecture_atlas.png、props_atlas.png,脚本与实际 PNG 文件一致，开发预览路径存在,no,ok,P2,保留；新增图集时同步校验路径,game/scripts/dev/tile_preview.gd:4-6
+recipe,wanglu,均衡位,character_recipe,player_actions.webp,0,参考图仅腰刀且无副手,recipe 已改为 offhand=none；与基础图一致,no,ok,P2,保留,game/data/characters.json:21-29; refs/01_balanced.png
+recipe,amei,龙灯位,character_recipe,amei_dragon.webp,0,藏青袍、白布裹头、龙灯,recipe 已改为 ming_navy_green + common_headwrap + longdeng,no,ok,P2,保留,game/data/characters.json:71-80; refs/02_dragon.png
+recipe,ashi,藤牌位,character_recipe,ashi_watchpost.webp,0,棕褐皮札甲、白布裹头、圆藤牌、腰刀,recipe 与整人图集外观一致；common_leather_vest + common_headwrap + tengpai + #ffffff,no,ok,P2,保留,game/data/characters.json:121-131; game/assets/units/full_sheets/ashi_watchpost.webp
+recipe,achong,火铳位,character_recipe,achong_hand_cannon.webp,0,藏青袍、白布裹头、鸟铳,recipe 与整人图集外观一致；ming_navy_green + common_headwrap + niaochong + #ffffff,no,ok,P2,保留,game/data/characters.json:171-181; game/assets/units/full_sheets/achong_hand_cannon.webp
+recipe,agong,远射位,character_recipe,agong_ranged.webp,0,藏青袍、白布裹头、弓与箭囊,recipe 与整人图集外观一致；common_headwrap + gong + ming_quiver + #ffffff,no,ok,P2,保留,game/data/characters.json:221-231; game/assets/units/full_sheets/agong_ranged.webp
+recipe,aqi,旗令位,character_recipe,aqi_banner.webp,0,藏青袍、白布裹头、长枪与蓝白令旗,recipe 与整人图集外观一致；ming_navy_green + common_headwrap + lingqi + #ffffff,no,ok,P2,保留,game/data/characters.json:271-281; game/assets/units/full_sheets/aqi_banner.webp
+atlas_row,amei_dragon,龙灯位收势行,sprite_row,amei_dragon.webp,2,收势后 8 帧独立戒备动作,当前为已生成的收势前 4 帧循环两次；运行时只消费行走与攻击行,no,reuse,P2,额度恢复后补后 4 帧独立戒备动作,pixel-art/full_composed_atlas/clean/manifest.json; game/assets/units/full_sheets/amei_dragon.webp
+atlas_row,cavalry_walk,倭寇重骑行,sprite_row,cavalry_walk.webp,3,倭寇重骑完整骑乘动作,已由大名引用；红鬼面、重甲与长兵可见,no,ok,P2,保留为大名骑乘 Boss 外观,game/assets/units/full_sheets/cavalry_walk.webp; game/data/enemies.json
+tile_atlas,terrain_atlas,地貌分类图,atlas.path,terrain_atlas.png,-,32px 地貌瓦片与河流/海岸方向格,运行时路径存在并指向同目录 PNG,no,ok,P2,保留,game/data/yongchang_tiles.json:7-52
+tile_atlas,architecture_atlas,建筑分类图,atlas.path,architecture_atlas.png,-,32px 城墙、屋顶、门窗与城门构件,运行时路径存在并指向同目录 PNG,no,ok,P2,保留,game/data/yongchang_tiles.json:54-107
+tile_atlas,props_atlas,场景道具分类图,atlas.path,props_atlas.png,-,32px 芦苇、灯、货箱、树与渔船等透明道具,运行时路径存在并指向同目录 PNG,no,ok,P2,保留,game/data/yongchang_tiles.json:109-138
+building,house,民居建筑,building_sprites.house,house.png,-,完整屋顶精灵与瓦片碰撞,配置键已接入地图渲染,no,ok,P2,保留,game/data/yongchang_tiles.json:206-211
+building,hall,厅堂建筑,building_sprites.hall,hall.png,-,完整厅堂屋顶精灵与瓦片碰撞,配置键已接入地图渲染,no,ok,P2,保留,game/data/yongchang_tiles.json:206-211
+building,shop,商铺建筑,building_sprites.shop,shop.png,-,完整商铺屋顶精灵与瓦片碰撞,配置键已接入地图渲染,no,ok,P2,保留,game/data/yongchang_tiles.json:206-211

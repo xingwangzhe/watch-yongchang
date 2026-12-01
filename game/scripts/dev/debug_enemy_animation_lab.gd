@@ -1,7 +1,7 @@
 extends "res://scripts/dev/debug_room.gd"
 
 const DEBUG_SEED := 20261128
-const ENEMY_IDS := ["scout", "ronin", "shield", "gun", "archer"]
+const ENEMY_IDS := ["scout", "ronin", "shield", "gun", "archer", "banner", "general"]
 
 var _battlefield: Battlefield
 var _camera: Camera2D
@@ -74,7 +74,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		_return_to_hub()
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode >= KEY_1 and event.keycode <= KEY_5:
+		if event.keycode >= KEY_1 and event.keycode <= KEY_7:
 			_load_enemy(event.keycode - KEY_1)
 
 
@@ -84,7 +84,7 @@ func _diagnostics() -> String:
 	var enemy: Dictionary = _battlefield.enemies[_enemy_index] if _enemy_index >= 0 and _enemy_index < _battlefield.enemies.size() else {}
 	var frame_index: int = posmod(int(_battlefield.time * maxf(1.0, float(definition.get("sprite_fps", 10)))) + posmod(_enemy_id.hash(), maxi(1, frames.size())), maxi(1, frames.size()))
 	var moving := _enemy_moved_this_frame
-	return "seed=%d enemy=%s · %s [1-5 switch]\nsheet=%s row=%d/%d cropped_frames=%d\nactual displacement=%s frame=%d/%d attacking=%s · same full person row" % [
+	return "seed=%d enemy=%s · %s [1-7 switch]\nsheet=%s row=%d/%d cropped_frames=%d\nactual displacement=%s frame=%d/%d attacking=%s · same full person row" % [
 		DEBUG_SEED,
 		_enemy_id,
 		str(definition.get("name_zh", "")),
