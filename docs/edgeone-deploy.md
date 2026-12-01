@@ -39,11 +39,14 @@ wasm、不切分 PCK、不做预压缩**；`index.wasm` 与 `index.pck` 原样�
 EdgeOne 单个存储文件上限为 25 MiB。普通 Godot Web 模板的 `index.wasm` 约 39.5 MB，
 超过上限；本项目用 Emscripten 官方 SCons 参数裁剪运行时，并用官方 Binaryen
 `wasm-opt` **两遍**优化（先 `-Oz` 再 `-Os`，档位组合是实测结论）。
-当前优化资源流水线后的本地 Web 产物为 `index.wasm` 21,115,509 B（约 20.14 MiB）、
-`index.pck` 16,290,588 B（约 15.53 MiB）。**该数值随资源流水线（字体子集化、
-音频重编码等）变动，CI 的硬断言才是准绳**，不要用本文件里的数字估算发行体积；
+当前优化资源流水线后的本地 Web 产物（采样于 2026-12-02 的一次本机构建）为
+`index.wasm` 20,525,209 B（约 19.57 MiB）、`index.pck` 15,860,444 B（约 15.12 MiB）。
+**这些数字随资源流水线（引擎模板、字体子集化、音频重编码、纹理压缩等）持续变动，
+本文件里的值只是采样、不是契约。准绳是 CI 的硬断言**：单文件 < 25,000,000 B，
+且 `index.wasm` 与 `index.pck` 各自 < 23,000,000 B（数值单一来源在
+`tools/build_web.ts` 的 `WEB_SIZE_BUDGETS`，CI 与本机共用同一份）。
+逐项体积构成看 CI 里跑的 `python3 tools/pck_size_report.py game`。
 旧构建的 `index.pck` 仍可能保留在 `game/build/`，重新导出前不要用旧产物估算发行体积。
-CI 会硬断言 wasm 与 PCK 均小于 25 MiB。
 
 ## 发布包内容校验
 
