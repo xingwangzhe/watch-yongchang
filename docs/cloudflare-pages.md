@@ -14,8 +14,39 @@ bunx -y wrangler@4.168.0 pages deploy game/build/web \
 ```
 
 根目录 `wrangler.jsonc` 固定项目名、兼容日期与默认产物目录，避免本地和 CI
-使用不同配置。Web 产物仍为单线程、无 COOP/COEP 依赖；单个文件必须低于
-Cloudflare Pages 的 25 MiB 限制。
+使用不同配置。单个文件必须低于 Cloudflare Pages 的 25 MiB 限制。
+
+## 跨源隔离响应头
+
+产物目录里已预置 `game/build/web/_headers`，由 `tools/web_deploy_config.ts` 在每次
+Web 导出后生成，**随产物一起上传**（Direct Upload 上传整个目录，文件自动落到
+站点根目录），部署命令不需要额外参数：
+
+```text
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+```
+
+`_headers` 的官方语法支持以 `#` 开头的整行注释，文件里写清了这两个头的用途与
+边界（最多 100 条规则、每行 2000 字符上限）。要点：
+
+- Web 产物当前是单线程（`GODOT_THREADS_ENABLED = false`），这两个头现在**不是运行
+  依赖**，属于「将来一键开多线程」的预置；
+- 将来开多线程时它们是**必要条件**：浏览器在缺少 COOP/COEP 时不会暴露
+  SharedArrayBuffer，官方 threads 模板无法工作；
+- 但暂不开多线程：Godot 4.7.2 官方 threads 模板是 wasm64（`arch=wasm64`），会直接
+  排除 Safari / iOS；
+- COOP/COEP 是必要**非充分**条件：COOP 只作用于顶层文档，页面被跨源 iframe 嵌入
+  （如 itch.io）时，iframe 内的 `crossOriginIsolated` 恒为 false，需要顶层页面也发
+  同样的头，或让玩家直接访问独立域名；
+- 不要给自有资源加 `Cross-Origin-Resource-Policy: same-origin`，那会堵死跨源 iframe
+  嵌入；将来若引入 CDN 字体/图片/脚本，必须由资源侧发
+  `Cross-Origin-Resource-Policy: cross-origin`，否则在 COEP 生效时会被浏览器静默拦截。
+
+EdgeOne 镜像侧的等价配置是同目录的 `edgeone.json`（官方约定放在项目根目录），
+两边的头内容保持一致。
+
 
 ## GitHub Actions 配置
 

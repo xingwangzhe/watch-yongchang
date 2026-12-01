@@ -2,9 +2,8 @@ import { copyFileSync, existsSync, readFileSync, readdirSync, unlinkSync, writeF
 import { join } from "node:path";
 import sharp from "sharp";
 import { MOBILE_WEB_ORIENTATION, injectMobileOrientationShell } from "./web_mobile";
-import { MAX_SINGLE_FILE_BYTES, partName, sha256Bytes, splitBytes } from "./split_large_files";
-import { installChunkedPckLoader, replaceServiceWorkerPckCacheList } from "./web_pck_loader";
 import { localizeShellText } from "./web_shell_text";
+import { writeDeployConfig } from "./web_deploy_config";
 
 type ProjectMeta = {
   app: {
@@ -19,14 +18,18 @@ type ProjectMeta = {
 };
 
 const ROOT = join(import.meta.dir, "..");
-const WEB_DIR = join(ROOT, "game/build/web");
+/**
+ * 产物目录。release 走 game/build/web；debug 走 game/build/web-debug，
+ * 两者必须隔离，否则 debug 产物会覆盖可发布产物（或反之）。
+ */
+const WEB_DIR = process.env.WEB_EXPORT_DIR
+  ? join(ROOT, process.env.WEB_EXPORT_DIR)
+  : join(ROOT, "game/build/web");
 const INDEX_PATH = join(WEB_DIR, "index.html");
 const META_PATH = join(ROOT, "game/data/project_meta.json");
 const BACKDROP_PATH = join(ROOT, "game/assets/ui/menu_backdrop.png");
 const ICON_PATH = join(ROOT, "game/assets/ui/icon_app_512.png");
 const PCK_PATH = join(WEB_DIR, "index.pck");
-const PCK_PARTS_PATH = join(WEB_DIR, "index.pck.parts.json");
-const SERVICE_WORKER_PATH = join(WEB_DIR, "index.service.worker.js");
 
 function escapeHtml(value: string): string {
   return value
@@ -46,41 +49,14 @@ if (!existsSync(META_PATH)) {
 const meta = JSON.parse(readFileSync(META_PATH, "utf8")) as ProjectMeta;
 if (!existsSync(PCK_PATH)) throw new Error(`Missing exported Web PCK: ${PCK_PATH}`);
 const pckBytes = readFileSync(PCK_PATH);
-let pckPartNames: string[] = [];
-if (pckBytes.byteLength > MAX_SINGLE_FILE_BYTES && !existsSync(SERVICE_WORKER_PATH)) {
-  throw new Error(`Missing exported service worker: ${SERVICE_WORKER_PATH}`);
-}
-const serviceWorkerSource = pckBytes.byteLength > MAX_SINGLE_FILE_BYTES
-  ? readFileSync(SERVICE_WORKER_PATH, "utf8")
-  : "";
-const patchedServiceWorker = pckBytes.byteLength > MAX_SINGLE_FILE_BYTES
-  ? replaceServiceWorkerPckCacheList(serviceWorkerSource, splitBytes(pckBytes).map((_part, index) => partName("index.pck", index)))
-  : "";
+// 社区通行方案：PCK 保持单个文件，靠「裁剪模板 + 压缩资源」把体积压到托管上限内，
+// 不做自研的分片/重组加载器。若 PCK 超限，构建阶段就应当红灯，而不是在这里偷偷拆分。
+const pckBytesTotal = pckBytes.byteLength;
+// 清理上一轮构建可能残留的分片产物，避免与整包同时发布。
 for (const name of readdirSync(WEB_DIR)) {
   if (name.startsWith("index.pck.part-") || name === "index.pck.parts.json") {
     unlinkSync(join(WEB_DIR, name));
   }
-}
-if (pckBytes.byteLength > MAX_SINGLE_FILE_BYTES) {
-  const parts = splitBytes(pckBytes);
-  const partRecords = parts.map((part, index) => {
-    const name = partName("index.pck", index);
-    if (part.byteLength >= 25_000_000) {
-      throw new Error(`Web PCK part exceeds the 25 MB file limit: ${name} (${part.byteLength} bytes)`);
-    }
-    writeFileSync(join(WEB_DIR, name), part);
-    pckPartNames.push(name);
-    return { name, size_bytes: part.byteLength, sha256: sha256Bytes(part) };
-  });
-  writeFileSync(PCK_PARTS_PATH, `${JSON.stringify({
-    schema_version: 1,
-    file_name: "index.pck",
-    size_bytes: pckBytes.byteLength,
-    sha256: sha256Bytes(pckBytes),
-    parts: partRecords,
-  }, null, 2)}\n`);
-  unlinkSync(PCK_PATH);
-  writeFileSync(SERVICE_WORKER_PATH, patchedServiceWorker);
 }
 const title = `${meta.app.names.zh} / ${meta.app.names.en}`;
 const description =
@@ -165,10 +141,14 @@ html = localizeShellText(html);
 html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
 html = html.replace("</head>", `${tags}\t</head>`);
 html = injectMobileOrientationShell(html);
-if (pckPartNames.length > 0) html = installChunkedPckLoader(html);
 html = html.replace(/<meta name="description"[^>]*>\s*/gi, (match, offset) =>
   offset < html.indexOf(tags) ? "" : match,
 );
 writeFileSync(INDEX_PATH, html);
 
-console.log(`enhanced ${INDEX_PATH}${pckPartNames.length ? `; split index.pck into ${pckPartNames.length} parts (max ${MAX_SINGLE_FILE_BYTES} bytes each)` : ""}`);
+// 部署响应头配置随产物一起走：Cloudflare 读 _headers，EdgeOne 读 edgeone.json。
+// 写在导出目录里，部署命令不需要额外参数，产物与配置永远同版本。
+const deployConfig = writeDeployConfig(WEB_DIR);
+
+console.log(`enhanced ${INDEX_PATH}; index.pck=${pckBytesTotal} bytes (single file, no chunked loader)`);
+console.log(`deploy config written: ${deployConfig.headersFile}, ${deployConfig.edgeoneFile}`);
