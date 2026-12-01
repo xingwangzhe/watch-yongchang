@@ -14,6 +14,25 @@
 #   done | sort | uniq -c
 set -euo pipefail
 
+# 参数集自检（自动版，比上面的手动命令更强）：本地脚本与 action.yml 的
+# module_*/disable_* 开关必须逐字一致，否则"本机与 CI 同源"就不成立。
+# 历史上出现过本地脚本少 4 个 module 开关的漂移（basis_universal / tinyexr /
+# mbedtls / objectdb_profiler），本地模板因此比 CI 胖 576,649 字节。
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ACTION_YML="$REPO_ROOT/.github/actions/build-web-engine/action.yml"
+extract_flags() {
+  grep -v '^[[:space:]]*#' "$1" \
+    | grep -oE '(module_[a-z0-9_]+_enabled|disable_[a-z0-9_]+)=(yes|no)' | sort
+}
+if [ -f "$ACTION_YML" ]; then
+  if ! diff -u <(extract_flags "$ACTION_YML") <(extract_flags "${BASH_SOURCE[0]}") > /tmp/web_template_flag_diff.txt; then
+    echo "错误：本地模板脚本与 action.yml 的 scons 开关不一致，请同步后再构建：" >&2
+    cat /tmp/web_template_flag_diff.txt >&2
+    exit 1
+  fi
+  echo "参数集自检通过：与 action.yml 的 scons 开关逐字一致"
+fi
+
 SRC="/home/xingwangzhe/godot-4.7.2-src-4.0.20"
 JOBS="${JOBS:-16}"
 export EMSDK="/home/xingwangzhe/emsdk"

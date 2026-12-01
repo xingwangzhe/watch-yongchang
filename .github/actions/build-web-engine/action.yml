@@ -101,6 +101,24 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
+        # 参数集自检：本机模板脚本 tools/build_web_template_local.sh 与本文件的
+        # scons 开关必须逐字一致，否则"本机与 CI 同源"就不成立。
+        # 历史上出现过本地脚本少 4 个 module 开关的漂移（basis_universal /
+        # tinyexr / mbedtls / objectdb_profiler），本地模板因此比 CI 胖 576,649 字节。
+        extract_flags() {
+          grep -v '^[[:space:]]*#' "$1" \
+            | grep -oE '(module_[a-z0-9_]+_enabled|disable_[a-z0-9_]+)=(yes|no)' | sort
+        }
+        LOCAL_SH="$GITHUB_WORKSPACE/tools/build_web_template_local.sh"
+        if [ -f "$LOCAL_SH" ]; then
+          if ! diff -u <(extract_flags "$GITHUB_ACTION_PATH/action.yml") \
+                           <(extract_flags "$LOCAL_SH") > /tmp/web_template_flag_diff.txt; then
+            echo "::error::tools/build_web_template_local.sh 与本 action.yml 的 scons 开关不一致，请同步后再构建"
+            cat /tmp/web_template_flag_diff.txt
+            exit 1
+          fi
+          echo "参数集自检通过：本地模板脚本与 action.yml 的 scons 开关逐字一致"
+        fi
         SRC="$RUNNER_TEMP/godot-${GODOT_VERSION}-web"
         cd "$SRC"
         CACHE_ARGS=()
