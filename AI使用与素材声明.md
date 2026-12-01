@@ -5,8 +5,8 @@
 | 作品 | 《守望 · 永昌》 / Watch of Yongchang |
 | 作者 | xingwangzhe |
 | 联系方式 | xingwangzhe@outlook.com |
-| 版本 | 1.13.6 |
-| 声明更新 | 2026-11-30 |
+| 版本 | 1.15.0 |
+| 声明更新 | 2026-12-01 |
 | 赛事 | 2026 OSGJ 开源游戏开发大赛 |
 | 代码许可 | AGPL-3.0-or-later |
 | 原创非代码资产 | CC BY 4.0；明确标注的原创音频另可选 CC0 1.0 |
