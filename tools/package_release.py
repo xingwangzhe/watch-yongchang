@@ -79,7 +79,7 @@ def read_android_checks(root: Path) -> dict:
         "target_sdk=36",
         f"version={r.project_version()}",
         "package=fun.xingwangzhe.watchyongchang",
-        "gamepad_actions=move:left_stick,dpad;attack:A;dash:B;interact:X;codex:Y;auto_attack:Back",
+        "gamepad_actions=move:left_stick,dpad;accept:A;attack:A;cancel:B;dash:B;interact:X;codex:Y;auto_attack:Back;pause:Start;focus_prev:LB;focus_next:RB",
         "controller_runtime_tests=GUT:test_android_gamepad.gd#joypad_axis_event_moves_the_live_player",
         "touch_runtime_tests=GUT:test_android_gamepad.gd#android_touch_swipe_moves_the_live_player_and_attack_button_reaches_run",
         "signature=verified_release_key",
