@@ -20,7 +20,11 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dir, "..");
 const WEB_DIR = join(ROOT, "game/build/web");
 
-/** Cloudflare Pages 单文件硬上限，CI 与本机共用。 */
+/**
+ * Cloudflare Pages 单文件硬上限，CI 与本机共用。
+ * 注意：index.wasm 必须靠 CI 模板构建里的 `wasm-opt -Oz` 压到该上限内；
+ * 未做 wasm-opt 的手工模板（约 25.8MB）会在这里被拦下。
+ */
 export const MAX_UPLOAD_FILE_BYTES = 25_000_000;
 /** 引擎 wasm 上限。 */
 export const MAX_WASM_BYTES = 25 * 1024 * 1024;
@@ -177,7 +181,7 @@ export function buildWeb(options: { godot: string; debug?: boolean; skipImport?:
   return result;
 }
 
-if (import.meta.main === join(import.meta.dir, "build_web.ts")) {
+if (import.meta.main) {
   const godot = process.env.GDA_GODOT ?? process.env.GODOT_BIN;
   if (!godot) {
     throw new Error("Set GDA_GODOT or GODOT_BIN to the pinned Godot executable.");
@@ -185,4 +189,11 @@ if (import.meta.main === join(import.meta.dir, "build_web.ts")) {
   const debug = process.argv.includes("--debug");
   const skipImport = process.argv.includes("--skip-import");
   buildWeb({ godot, debug, skipImport });
+} else {
+  // 被 build_game.ts 等模块导入时不执行主流程，仅导出函数。
+  // 断言入口判定正确：若 import.meta.main 的比较写错（例如与路径字符串
+  // 比较），脚本会静默不执行，CI 也会「假通过」。
+  if (typeof import.meta.main !== "boolean") {
+    throw new Error("import.meta.main must be a boolean for the entrypoint guard to work.");
+  }
 }
