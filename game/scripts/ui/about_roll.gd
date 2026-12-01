@@ -114,10 +114,14 @@ func activate() -> void:
 	_scroll.grab_focus()
 	_auto_scroll = true
 	_delay_left = START_DELAY
-	if start_deferred_content and not _web_content_started:
-		_status.text = Locale.t("about.loading", {"percent": 0})
+	if _pending_content or (start_deferred_content and not _ready_for_scroll):
+		# A cached shell may have a stale build flag after an interrupted prewarm.
+		# Route every pending activation back through the idempotent starter so
+		# the roll cannot stay on "loading" while its audio is already running.
+		if not _web_content_started:
+			_status.text = Locale.t("about.loading", {"percent": 0})
 		call_deferred("_start_web_roll_build")
-	elif _pending_content or _building:
+	elif _building:
 		_update_build_status()
 	elif _ready_for_scroll:
 		_status.text = Locale.t("about.auto")
@@ -499,7 +503,7 @@ func _apply_responsive_layout(
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
 		screen_size = Vector2(DisplayServer.window_get_size())
 	if OS.has_feature("web") and (screen_override.x <= 0.0 or screen_override.y <= 0.0):
-		var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
+		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
 		if parsed is Array and (parsed as Array).size() >= 2:
 			screen_size = Vector2(float(parsed[0]), float(parsed[1]))
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
@@ -571,22 +575,24 @@ func _apply_responsive_layout(
 
 
 func _start_web_roll_build() -> void:
-	if _web_content_started:
+	if _ready_for_scroll:
 		return
 	_web_content_started = true
 	_pending_content = false
-	if _build_queue.is_empty():
+	# Only rebuild the spec queue when no skeleton exists yet. A resumed start
+	# must continue from the existing queue instead of duplicating the roll.
+	if _build_queue.is_empty() and _web_slots.is_empty():
 		_load_roll_content()
 	_building = not _build_queue.is_empty()
-	if _building:
-		_update_build_status()
-		if prewarm_mode:
-			while _build_index < _build_queue.size():
-				_add_web_slot(_build_queue[_build_index])
-				_build_index += 1
-			_building = false
-			_finish_web_build()
-	else:
+	if not _building:
+		_finish_web_build()
+		return
+	_update_build_status()
+	if prewarm_mode:
+		while _build_index < _build_queue.size():
+			_add_web_slot(_build_queue[_build_index])
+			_build_index += 1
+		_building = false
 		_finish_web_build()
 
 
@@ -1005,14 +1011,19 @@ func _start_about_music() -> void:
 		_about_player = AudioBus.about_player
 		_sync_about_volume()
 		return
-	_about_player = AudioStreamPlayer.new()
-	_about_player.name = "AboutBgmPlayer"
-	_about_player.stream = _about_stream
-	_about_player.bus = "Master"
-	add_child(_about_player)
+	# Reuse the dedicated player on every activation. Recreating it on a cached
+	# overlay leaves a second, silent AudioStreamPlayer behind and can make the
+	# visible roll and its music fall out of sync.
+	if not is_instance_valid(_about_player):
+		_about_player = AudioStreamPlayer.new()
+		_about_player.name = "AboutBgmPlayer"
+		_about_player.bus = "Master"
+		add_child(_about_player)
+	elif _about_player.get_parent() != self:
+		add_child(_about_player)
+	if _about_player.stream != _about_stream:
+		_about_player.stream = _about_stream
 	_sync_about_volume()
-	if DisplayServer.get_name() != "headless":
-		_about_player.play()
 
 
 func _sync_about_volume() -> void:
@@ -1020,11 +1031,13 @@ func _sync_about_volume() -> void:
 		return
 	var volume := clampf(GameSettings.bgm_volume * 0.9, 0.0, 1.0)
 	_about_player.volume_db = -80.0 if volume <= 0.001 else linear_to_db(volume)
-	if DisplayServer.get_name() == "headless" or volume <= 0.001:
+	if volume <= 0.001:
 		return
 	if _about_player.stream_paused:
 		_about_player.stream_paused = false
 	elif not _about_player.playing:
+		# Do not gate on the display server name: embedded hosts may report a
+		# headless display while still routing audio to the real output.
 		_about_player.play()
 
 

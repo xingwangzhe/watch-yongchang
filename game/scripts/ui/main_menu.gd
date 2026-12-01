@@ -130,7 +130,7 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 	var size := size_override
 	if size.x <= 0.0 or size.y <= 0.0:
 		if OS.has_feature("web"):
-			var screen_value: Variant = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
+			var screen_value: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
 			if screen_value is Array and (screen_value as Array).size() >= 2:
 				size = Vector2(float(screen_value[0]), float(screen_value[1]))
 		if size.x <= 0.0 or size.y <= 0.0:
@@ -581,6 +581,14 @@ func _read_safe_area_insets(_viewport_size: Vector2, _screen_size: Vector2) -> V
 	return UILayout.safe_area_insets()
 
 
+func _show_scrollbar_on_touch(scroll: ScrollContainer) -> void:
+	# Touch and Web layouts keep more settings rows behind a scroll container.
+	# A permanently visible bar makes the hidden rows discoverable instead of
+	# relying on an invisible swipe gesture.
+	if GameSettings.is_web_platform() or DisplayServer.is_touchscreen_available():
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+
+
 func _disable_web_page_scrolling() -> void:
 	if not OS.has_feature("web"):
 		return
@@ -950,6 +958,7 @@ func _build_settings_overlay() -> void:
 	settings_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	settings_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	TouchScroll.enable(settings_scroll)
+	_show_scrollbar_on_touch(settings_scroll)
 	column.add_child(settings_scroll)
 
 	var settings_rows := VBoxContainer.new()
@@ -1158,6 +1167,7 @@ func _build_controls_overlay() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	TouchScroll.enable(scroll)
+	_show_scrollbar_on_touch(scroll)
 	column.add_child(scroll)
 
 	var rows := VBoxContainer.new()

@@ -303,7 +303,7 @@ func _on_viewport_resized() -> void:
 func _css_view_size() -> Vector2:
 	if OS.has_feature("web"):
 		var raw: Variant = JavaScriptBridge.eval("JSON.stringify([window.innerWidth, window.innerHeight])", true)
-		var parsed: Variant = JSON.parse_string(str(raw))
+		var parsed: Variant = GameSettings.parse_web_json(str(raw))
 		if parsed is Array and (parsed as Array).size() >= 2:
 			return Vector2(float(parsed[0]), float(parsed[1]))
 	var window_size := DisplayServer.window_get_size()

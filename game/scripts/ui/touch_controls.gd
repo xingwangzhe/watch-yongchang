@@ -124,7 +124,7 @@ func _default_visible() -> bool:
 func _display_size() -> Vector2:
 	if OS.has_feature("web"):
 		var raw := str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true))
-		var parsed: Variant = JSON.parse_string(raw)
+		var parsed: Variant = GameSettings.parse_web_json(raw) if not raw.is_empty() else null
 		if parsed is Array and (parsed as Array).size() >= 2:
 			var values: Array = parsed
 			if float(values[0]) > 0.0 and float(values[1]) > 0.0:
@@ -185,7 +185,7 @@ func _update_safe_area() -> void:
 			})()""",
 			true
 		)
-		var parsed: Variant = JSON.parse_string(str(raw_insets))
+		var parsed: Variant = GameSettings.parse_web_json(str(raw_insets))
 		if parsed is Array and parsed.size() >= 6:
 			var values: Array = parsed
 			var viewport_size := get_viewport_rect().size

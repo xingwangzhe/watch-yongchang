@@ -488,7 +488,7 @@ func _change_page(direction: int) -> void:
 func _display_size() -> Vector2:
 	if GameSettings.is_web_platform():
 		var raw := str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true))
-		var parsed: Variant = JSON.parse_string(raw)
+		var parsed: Variant = GameSettings.parse_web_json(raw) if not raw.is_empty() else null
 		if parsed is Array and (parsed as Array).size() >= 2:
 			return Vector2(float(parsed[0]), float(parsed[1]))
 	var window_size := Vector2(DisplayServer.window_get_size())
@@ -511,7 +511,7 @@ func _read_safe_area_insets() -> Vector4:
 			})()""",
 			true
 		))
-		var parsed: Variant = JSON.parse_string(raw)
+		var parsed: Variant = GameSettings.parse_web_json(raw)
 		if parsed is Array and (parsed as Array).size() >= 4:
 			return Vector4(float(parsed[0]), float(parsed[1]), float(parsed[2]), float(parsed[3]))
 		return Vector4.ZERO

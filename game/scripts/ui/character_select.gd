@@ -323,7 +323,7 @@ func _build_mobile_footer() -> void:
 func _responsive_screen_size(viewport_size: Vector2) -> Vector2:
 	if OS.has_feature("web"):
 		var raw := str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true))
-		var parsed: Variant = JSON.parse_string(raw)
+		var parsed: Variant = GameSettings.parse_web_json(raw)
 		if parsed is Array and (parsed as Array).size() >= 2:
 			var values: Array = parsed
 			if float(values[0]) > 0.0 and float(values[1]) > 0.0:

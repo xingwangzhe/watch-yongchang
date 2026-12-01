@@ -2715,7 +2715,7 @@ func _update_camera(delta: float) -> void:
 func _camera_screen_size(fallback: Vector2) -> Vector2:
 	var screen_size := Vector2(DisplayServer.window_get_size())
 	if OS.has_feature("web"):
-		var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval(
+		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval(
 			"JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true
 		)))
 		if parsed is Array and (parsed as Array).size() >= 2:
@@ -3126,7 +3126,7 @@ func _layout_pause_overlay() -> void:
 	var viewport_size := get_viewport_rect().size
 	var screen_size := Vector2(DisplayServer.window_get_size())
 	if OS.has_feature("web"):
-		var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
+		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
 		if parsed is Array and (parsed as Array).size() >= 2:
 			screen_size = Vector2(float(parsed[0]), float(parsed[1]))
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
@@ -3317,7 +3317,7 @@ func _layout_result_overlay() -> void:
 	var viewport_size := get_viewport_rect().size
 	var screen_size := Vector2(DisplayServer.window_get_size())
 	if OS.has_feature("web"):
-		var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval(
+		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval(
 			"JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true
 		)))
 		if parsed is Array and (parsed as Array).size() >= 2:

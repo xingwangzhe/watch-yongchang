@@ -104,7 +104,7 @@ func _apply_responsive_layout_for(viewport_size: Vector2, screen_size: Vector2, 
 
 func _display_size() -> Vector2:
 	if OS.has_feature("web"):
-		var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval(
+		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval(
 			"JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true
 		)))
 		if parsed is Array and (parsed as Array).size() >= 2:

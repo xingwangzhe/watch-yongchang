@@ -117,7 +117,7 @@ static func safe_area_insets() -> Vector4:
 			})()""",
 			true
 		))
-		var parsed: Variant = JSON.parse_string(raw)
+		var parsed: Variant = GameSettings.parse_web_json(raw)
 		if parsed is Array and (parsed as Array).size() >= 4:
 			return Vector4(float(parsed[0]), float(parsed[1]), float(parsed[2]), float(parsed[3]))
 	var window_size := DisplayServer.window_get_size()

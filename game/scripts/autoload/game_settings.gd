@@ -397,13 +397,29 @@ func _probe_web_capabilities() -> void:
   return JSON.stringify(caps);
 })()
 """, true))
-	var parsed: Variant = JSON.parse_string(raw)
+	var parsed: Variant = parse_web_json(raw)
 	if parsed is Dictionary:
 		web_capabilities.merge(parsed, true)
 
 
 func reset_vulkan_probe() -> void:
 	_vulkan_available = -1
+
+
+## 解析 Web 端 JavaScriptBridge 返回的 JSON。
+##
+## 无 JS 引擎时（桌面端调试、web_platform_override 模拟）eval 会返回
+## "<null>" 这类占位字符串。JSON.parse_string 对非法 JSON 会打印
+## "Parse JSON failed" 错误日志；这里改用 JSON.parse() 的错误码形式，
+## 解析失败静默返回 null，不污染错误日志。
+static func parse_web_json(raw: String) -> Variant:
+	var text := raw.strip_edges()
+	if text.is_empty():
+		return null
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return null
+	return json.get_data()
 
 
 func renderer_mirror_path() -> String:
