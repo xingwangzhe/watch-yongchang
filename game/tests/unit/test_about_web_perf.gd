@@ -178,3 +178,82 @@ func test_web_menu_backdrop_reduced_motion_can_still_be_static() -> void:
 	assert_not_null(backdrop)
 	backdrop.configure_reduced_motion(true)
 	assert_false(backdrop.is_processing(), "explicit reduced motion must stop repaints")
+
+
+func test_activation_recovers_from_stale_web_build_flag() -> void:
+	var about := ABOUT_SCENE.instantiate()
+	about.prewarm_mode = true
+	about.defer_content = true
+	add_child_autofree(about)
+	await wait_process_frames(1)
+	# Simulate a cached shell whose prewarm was interrupted after it claimed the
+	# build flag. Activation must still finish the roll instead of showing the
+	# loading skeleton forever.
+	about.set("_web_content_started", true)
+	about.activate()
+	await wait_process_frames(2)
+	assert_true(about.visible)
+	assert_true(about.is_processing())
+
+	for _frame in range(240):
+		if about.is_content_ready():
+			break
+		await wait_process_frames(1)
+	assert_true(about.is_content_ready(), "activation must recover a stalled About roll")
+	var content := about.find_child("CreditsContent", true, false) as VBoxContainer
+	assert_not_null(content)
+	assert_gt(content.get_child_count(), 100)
+	AudioBus.resume_bgm()
+
+
+func test_touch_scrollbars_stay_visible_for_settings_and_controls() -> void:
+	var menu := MENU_SCENE.instantiate()
+	menu.web_platform_override = 1
+	add_child_autofree(menu)
+	await wait_process_frames(2)
+	menu.call("open_settings")
+	var settings_scroll := menu.find_child("SettingsScroll", true, false) as ScrollContainer
+	assert_not_null(settings_scroll)
+	assert_eq(
+		settings_scroll.vertical_scroll_mode,
+		ScrollContainer.SCROLL_MODE_SHOW_ALWAYS,
+		"touch users must see that settings continue below the fold"
+	)
+	menu.call("open_controls")
+	var controls_scroll := menu.find_child("ControlsScroll", true, false) as ScrollContainer
+	assert_not_null(controls_scroll)
+	assert_eq(
+		controls_scroll.vertical_scroll_mode,
+		ScrollContainer.SCROLL_MODE_SHOW_ALWAYS,
+		"touch users must see that key bindings continue below the fold"
+	)
+	AudioBus.resume_bgm()
+
+
+func test_cached_about_reuses_audio_player_after_reopen() -> void:
+	var about := ABOUT_SCENE.instantiate()
+	about.prewarm_mode = true
+	about.defer_content = true
+	about.cache_on_close = true
+	add_child_autofree(about)
+	await wait_process_frames(1)
+	about.activate()
+	for _frame in range(240):
+		if about.is_content_ready():
+			break
+		await wait_process_frames(1)
+	assert_true(about.is_content_ready())
+
+	var player := about.about_player() as AudioStreamPlayer
+	assert_not_null(player)
+	assert_eq(player.name, "AboutBgmPlayer")
+	assert_same(player.stream, about.about_stream())
+	about.call("park_overlay")
+	assert_false(about.visible)
+	about.activate()
+	await wait_process_frames(2)
+	assert_same(player, about.about_player(), "reopening must reuse the same About player")
+	assert_true(about.visible)
+	assert_true(about.is_processing())
+	assert_true(about.is_auto_scrolling())
+	AudioBus.resume_bgm()

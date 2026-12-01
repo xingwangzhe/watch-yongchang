@@ -103,6 +103,20 @@ func test_web_exit_bridge_is_native_safe() -> void:
 	assert_false(WebExitBridge.reload_page())
 
 
+func test_platform_orientation_defaults_match_device_classes() -> void:
+	var project := FileAccess.get_file_as_string("res://project.godot")
+	assert_string_contains(
+		project,
+		"window/handheld/orientation=0",
+		"Android handheld and controller builds must default to landscape"
+	)
+	assert_eq(
+		GameSettings._valid_web_orientation("invalid"),
+		"portrait",
+		"phone web builds must keep portrait as the default"
+	)
+
+
 func _url_host(url: String) -> String:
 	var slash := url.find("://")
 	if slash < 0:

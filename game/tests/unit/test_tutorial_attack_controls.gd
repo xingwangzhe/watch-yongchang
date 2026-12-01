@@ -101,6 +101,19 @@ func test_first_run_tutorial_finish_starts_gameplay_without_skip_flag() -> void:
 	assert_true(bool(SaveSystem.load_from(TEST_SAVE).get("tutorial_seen", false)))
 
 
+func test_replay_last_page_keeps_skip_and_close_distinct() -> void:
+	var overlay := TutorialOverlay.new()
+	add_child_autofree(overlay)
+	overlay.open(false)
+	overlay._go_page(TutorialOverlay.PAGE_COUNT - 1)
+	assert_eq(overlay._skip_button.text, Locale.t("tutorial.skip"))
+	assert_ne(
+		overlay._skip_button.text,
+		overlay._next_button.text,
+		"replaying the tutorial must not show two identical close buttons"
+	)
+
+
 func test_pause_and_main_menu_can_replay_tutorial() -> void:
 	var run: Variant = await _started_run()
 	run._set_pause(true)
