@@ -691,6 +691,15 @@ func _load_roll_content() -> void:
 		)
 		if not repository_link.is_empty():
 			repository_link["name"] = "AboutRepositoryLink"
+	var mirror_url := str(_credits.get("free_software", {}).get("mirror_url", ""))
+	if not mirror_url.is_empty():
+		var mirror_link := _add_link(
+			Locale.t("about.repository_mirror"),
+			mirror_url,
+			15
+		)
+		if not mirror_link.is_empty():
+			mirror_link["name"] = "AboutRepositoryMirrorLink"
 	if not ProjectMeta.web_url.is_empty():
 		var web_link := _add_link(Locale.t("about.web"), ProjectMeta.web_url, 15)
 		if not web_link.is_empty():
@@ -711,6 +720,15 @@ func _render_free_software(free_software: Dictionary) -> void:
 	if not source_url.is_empty() and not source_label.is_empty():
 		_add_spacer(6)
 		_add_link(source_label, source_url, 16)
+	for entry in _array_value(free_software.get("repositories", [])):
+		if not entry is Dictionary:
+			continue
+		var repo_url := str(entry.get("url", ""))
+		var repo_label := _bi(entry, "label")
+		if repo_url.is_empty() or repo_label.is_empty():
+			continue
+		_add_spacer(6)
+		_add_link(repo_label, repo_url, 16)
 
 
 func _render_section(section: Dictionary) -> void:

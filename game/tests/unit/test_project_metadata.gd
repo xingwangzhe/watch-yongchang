@@ -46,12 +46,17 @@ func test_about_page_displays_author_and_source_links() -> void:
 	await wait_process_frames(3)
 	var author := about.find_child("AboutAuthor", true, false) as Label
 	var repository := about.find_child("AboutRepositoryLink", true, false) as Control
+	var mirror := about.find_child("AboutRepositoryMirrorLink", true, false) as Control
 	var web := about.find_child("AboutWebLink", true, false) as Control
+	var mirror_url := str(about.credits_data().get("free_software", {}).get("mirror_url", ""))
 	assert_not_null(author)
 	assert_string_contains(author.text, ProjectMeta.author)
 	assert_string_contains(author.text, ProjectMeta.author_email)
 	assert_not_null(repository)
 	assert_eq(repository.tooltip_text, ProjectMeta.repo_url)
+	assert_string_contains(mirror_url, "atomgit.com")
+	assert_not_null(mirror, "the about roll must expose the AtomGit mirror")
+	assert_eq(mirror.tooltip_text, mirror_url)
 	assert_not_null(web)
 	assert_eq(web.tooltip_text, ProjectMeta.web_url)
 

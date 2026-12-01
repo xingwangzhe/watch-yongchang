@@ -10,16 +10,31 @@
     "lines_zh": [
       "《守望 · 永昌》是自由软件：你可以自由运行、研究、修改和再分发。",
       "代码采用 GNU AGPL-3.0-or-later；原创非代码资产采用 CC BY 4.0；第三方内容保留原许可。",
-      "完整源码、许可证与逐项署名均随项目公开，欢迎学习、修改与再分发。"
+      "完整源码、许可证与逐项署名均随项目公开，欢迎学习、修改与再分发。",
+      "主仓库位于 GitHub，镜像仓库位于 AtomGit；两处源码与发行版一致，均以公开只读方式提供。"
     ],
     "lines_en": [
       "Watch of Yongchang is free software: you may run, study, modify, and redistribute it.",
       "Code is licensed GNU AGPL-3.0-or-later; original non-code assets are CC BY 4.0; third-party works keep their licenses.",
-      "Complete source, licenses, and itemized credits are published with the project."
+      "Complete source, licenses, and itemized credits are published with the project.",
+      "The main repository is on GitHub and the mirror is on AtomGit; both are public and carry the same source and releases."
     ],
-    "link_zh": "查看源代码与许可证",
-    "link_en": "Source code and licenses",
-    "url": "https://github.com/xingwangzhe/watch-yongchang"
+    "link_zh": "查看主仓库与许可证",
+    "link_en": "Main repository and licenses",
+    "url": "https://github.com/xingwangzhe/watch-yongchang",
+    "mirror_url": "https://atomgit.com/xingwangzhe/watch-yongchang",
+    "repositories": [
+      {
+        "label_zh": "主仓库 · GitHub",
+        "label_en": "Main repository · GitHub",
+        "url": "https://github.com/xingwangzhe/watch-yongchang"
+      },
+      {
+        "label_zh": "镜像仓库 · AtomGit",
+        "label_en": "Mirror repository · AtomGit",
+        "url": "https://atomgit.com/xingwangzhe/watch-yongchang"
+      }
+    ]
   },
   "about": {
     "sections": [
@@ -36,6 +51,7 @@
           "已完成：序章 1386 宁村所、正篇 1559 永昌堡割草生存、双堡图鉴、灯火风险收益、龙鳞清屏、剧情字幕（输出授权未核实的 MOSS 语音已下架）、铺满屏幕的局内军市、CharacterForge 佣兵与骑兵、RTS 式流场寻路、外围奇遇点与运行时随机配装",
           "玩法：16 分钟单局（默认非常简单）、鼠标瞄准、长按左键攻击、六兵器进化、升级三选一、每 120 秒军市、佣兵每种最多 2 名且无总数上限、五色龙鳞与 Boss；操作 W/A/S/D 移动，Space 冲刺，Esc 暂停",
           "历史边界：汤和只做 1386 序章主角；1559 正篇主角为虚构守灯乡勇王陆/阿六",
+          "当前版本 1.17.0：默认难度非常简单，灯火改为径向渐变圆盘并修复地图边界错位；GitHub 主仓库与 AtomGit 镜像仓库同步。",
           "策划、程序、像素美术与整合：xingwangzhe"
         ],
         "lines_en": [
@@ -48,6 +64,7 @@
           "Done: the 1386 Ningcun prologue, the 1559 Yongchang survival run, the two-forts codex, lantern risk/reward, dragon-scale clears, narrative subtitles (MOSS voice removed because output rights were unverified), a full-screen in-run market, CharacterForge retinue and cavalry, RTS-style flow-field navigation, outer-ring encounters, and runtime-random loadouts",
           "Gameplay: a 16-minute run defaulting to Very Easy, with mouse aiming and hold-to-attack, six evolving weapons, one-of-three upgrades, a market every 120 seconds, up to two retinue units per type with no total cap, five-colour dragon scales, and a boss; W/A/S/D moves, Space dashes, and Esc pauses",
           "Historical boundary: Tang He is the prologue protagonist only in 1386; the 1559 protagonist is the fictional lamp-watch militia Wang Lu / A-Liu",
+          "Current build 1.17.0: Very Easy default difficulty, a radial-gradient lantern glow, and a map-border fix; the GitHub main repository and AtomGit mirror stay in sync.",
           "Design, code, pixel art, and integration: xingwangzhe"
         ]
       },
