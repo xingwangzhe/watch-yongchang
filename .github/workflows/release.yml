@@ -653,24 +653,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p game/build/web ci-artifacts/web/site
-          bun run assets:font
           CHECK_LOG="$RUNNER_TEMP/web-build-check.log"
           {
-            "$GODOT_BIN" --headless --path game --export-release Web
-            for file in index.html index.js index.wasm index.pck; do
+            # 唯一权威 Web 构建链路：本机 `bun run build:web` 调用同一个脚本，
+            # 保证本机验证产物与线上发布产物同源。
+            GODOT_BIN="$GODOT_BIN" bun tools/build_web.ts
+            for file in index.html index.js index.wasm; do
               test -s "game/build/web/$file"
               echo "asset=$file bytes=$(stat -c '%s' "game/build/web/$file")"
             done
-            grep -q 'const GODOT_THREADS_ENABLED = false;' game/build/web/index.html
-            echo "threads=false"
-            grep -q '"ensureCrossOriginIsolationHeaders":false' game/build/web/index.html
-            echo "cross_origin_isolation_required=false"
-            LIMIT=$((25 * 1024 * 1024))
-            SIZE="$(stat -c '%s' game/build/web/index.wasm)"
-            echo "index.wasm bytes=$SIZE limit=$LIMIT"
-            test "$SIZE" -lt "$LIMIT"
-            find game/build/web -name '*.import' -delete
-            bun run tools/enhance_web_export.ts
             if [ -f game/build/web/index.pck.parts.json ]; then
               test ! -e game/build/web/index.pck
               grep -q 'index.pck.parts.json' game/build/web/index.html
