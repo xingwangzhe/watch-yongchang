@@ -3,9 +3,10 @@
 本目录提供《守望 · 永昌》Godot 4 工程的最小 Dora SSR `GodotNode` 适配入口。
 仓库根目录的 `init.lua` 是赛事手册要求的入口，`.dora/repo.json` 与 `.dora/banner.png`
 为中英文项目信息与实机封面；`dora/init.lua` 与根目录入口逐字节一致，由构建器打包为 ZIP 根目录入口。
-当前交付包含源码 ZIP、构建器、静态检查和运行文档。Godot 工程已完成导入、单元测试与
-场景预检；**本机没有 Dora CLI，尚未执行真实 Dora 运行验收**。桌面 PCK 已随发布包导出，
-但没有制成 Dora PCK 专用包，也未上传或发布。
+当前交付包含源码 ZIP、构建器、静态检查、运行文档与实机验证记录。Godot 工程已完成导入、单元测试与
+场景预检；2026-12-01 已在本机 Dora SSR 1.10.2.7（AppImage）用 CLI 实测：源码包解压后
+`cli run` 启动成功，日志出现 `[Dora] Godot project ready`，`agent preview` 的 2 秒抓帧显示主菜单正常。
+桌面 PCK 已随发布包导出，但没有制成 Dora PCK 专用包，也未上传或发布。
 
 Dora 是默认保留的兼容目标，不是 GitHub Release 的发布方式。`v*.*.*` 标签由
 `.github/workflows/release.yml` 使用 Godot 原生导出并创建 GitHub Release；CI 仅对
@@ -251,17 +252,19 @@ EdgeOne Makers。Dora 源码 ZIP 路线不依赖该 Web 预设；若另做 Dora 
 - Dora SSR、其 Godot 运行库以及 Godot 引擎是独立第三方组件，不随本包重新许可。
   GUT 仅用于开发测试，已排除在运行包外。
 
-## 9. 仍需真实 Dora 运行时验收
+## 9. Dora 运行时验收状态
 
-- [ ] 目标平台的 Dora 构建确实附带匹配平台、后端、ABI 的 Godot 4 运行库。
-- [ ] 源码 ZIP 在 Web IDE、Go Mode 和 CLI 中均可导入并出现就绪日志。
-- [ ] 空 `sceneFile` 能进入主菜单，1280×720 缩放与不同宿主视口正常。
-- [ ] 键盘、鼠标、触屏、升级三选一和菜单返回的实际输入链路正常。
-- [ ] 音频、存档、字体、翻译与 `.godot/imported` 资源在运行包中正常。
+- [x] 2026-12-01：Linux x86_64 本机 Dora SSR 1.10.2.7 附带的 Godot 4 运行库可加载 `GodotNode`，`cli run` 日志出现 `[Dora] Godot project ready`。
+- [x] 2026-12-01：源码 ZIP 解压后经 `cli run -p <目录> --entry init.lua` 启动；`agent preview --capture-at 2` 抓帧显示主菜单正常。
+- [ ] Web IDE、Go Mode 导入路径与 1280×720 以外的宿主视口缩放。
+- [ ] 键盘、鼠标、触屏、升级三选一和菜单返回的实际输入链路。
+- [ ] 音频、存档、字体、翻译与 `.godot/imported` 资源在运行包中的完整表现。
 - [ ] `lastError`、工程切换和 `unloadAsync` 失败路径行为可接受。
 - [ ] 如走 PCK：目标平台 PCK 与运行库匹配；不会跨平台复用 PCK。
 - [ ] 如走 Web：WebGL2、COOP/COEP、资源加载和浏览器控制台无隔离错误。
 - [ ] Linux / Windows / macOS / Android / Web 实机性能与退出/切后台行为。
+
+注意：`agent preview` 不能与 `cli run` 同时驱动同一个 `GodotNode`；先 `cli stop` 再预览，否则入口第 13 行会因无法创建第二个节点而断言失败。
 
 ## 官方参考
 

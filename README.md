@@ -141,7 +141,9 @@ watch-yongchang-dora.zip
 └── 素材授权清单.csv
 ```
 
-在 Dora SSR Web IDE 导入该 ZIP，确认 `init.lua` 与 `watch-yongchang/` 同级；运行后等待日志出现 `[Dora] Godot project ready`。出现 `Godot error:` 时以 Dora 日志与 `game.lastError` 为准。Go Mode 可选择「本地 → + 新建 → 导入游戏包」。真实 Dora 运行、输入、音频、存档与性能仍需在目标环境验收；Dora 不参与 GitHub Release 发布路径。完整说明见 [`DORA.md`](DORA.md)。
+在 Dora SSR Web IDE 导入该 ZIP，确认 `init.lua` 与 `watch-yongchang/` 同级；运行后等待日志出现 `[Dora] Godot project ready`。出现 `Godot error:` 时以 Dora 日志与 `game.lastError` 为准。Go Mode 可选择「本地 → + 新建 → 导入游戏包」。
+
+2026-12-01 已在本机 Dora SSR 1.10.2.7（AppImage）用 CLI 实测：`cli run -p <解压目录> --entry init.lua` 启动成功，日志出现 `[Dora] Godot project ready`，`agent preview` 的 2 秒抓帧显示主菜单正常。输入链路、音频、存档、性能与其他平台仍需在目标环境验收；Dora 不参与 GitHub Release 发布路径。完整说明见 [`DORA.md`](DORA.md)。
 
 ## 测试与构建
 
