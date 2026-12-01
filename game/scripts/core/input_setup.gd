@@ -17,12 +17,19 @@ const ORDER := [
 	"move_left", "move_right", "move_up", "move_down",
 	"dash", "interact", "attack", "toggle_codex", "toggle_auto_attack",
 ]
+const GAMEPAD_UI_BUTTONS := {
+	"ui_accept": [JOY_BUTTON_A],
+	"ui_cancel": [JOY_BUTTON_B],
+	"ui_focus_next": [JOY_BUTTON_RIGHT_SHOULDER],
+	"ui_focus_prev": [JOY_BUTTON_LEFT_SHOULDER],
+}
 
 
 static func ensure_defaults() -> void:
 	for action in ORDER:
 		_ensure_default_events(action)
 	_ensure_gamepad_defaults()
+	_ensure_gamepad_ui_defaults()
 
 
 ## Standard Android and Bluetooth pad layout: left stick moves, south button attacks,
@@ -55,9 +62,42 @@ static func _ensure_gamepad_defaults() -> void:
 	for action in buttons:
 		for button in buttons[action] as Array:
 			var event := InputEventJoypadButton.new()
+			event.device = -1
 			event.button_index = int(button)
 			if not InputMap.action_has_event(action, event):
 				InputMap.action_add_event(action, event)
+
+
+## UI acceptance and cancel must work without a keyboard on handhelds. Gameplay
+## pause uses Start so the east face button can remain dash during battle.
+static func _ensure_gamepad_ui_defaults() -> void:
+	for action in GAMEPAD_UI_BUTTONS:
+		_ensure_action(action)
+		for button in GAMEPAD_UI_BUTTONS[action] as Array:
+			var event := InputEventJoypadButton.new()
+			event.device = -1
+			event.button_index = int(button)
+			if not InputMap.action_has_event(action, event):
+				InputMap.action_add_event(action, event)
+	_ensure_action("pause")
+	var pause_defaults := {
+		"key": KEY_ESCAPE,
+		"button": JOY_BUTTON_START,
+	}
+	var escape := InputEventKey.new()
+	escape.physical_keycode = int(pause_defaults["key"])
+	if not InputMap.action_has_event("pause", escape):
+		InputMap.action_add_event("pause", escape)
+	var start := InputEventJoypadButton.new()
+	start.device = -1
+	start.button_index = int(pause_defaults["button"])
+	if not InputMap.action_has_event("pause", start):
+		InputMap.action_add_event("pause", start)
+
+
+static func _ensure_action(action: String) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
 
 
 static func _ensure_default_events(action: String) -> void:
@@ -90,6 +130,7 @@ static func apply_bindings(bindings: Dictionary) -> void:
 		for event in events:
 			InputMap.action_add_event(action, event)
 	_ensure_gamepad_defaults()
+	_ensure_gamepad_ui_defaults()
 
 
 static func _events_from_tokens(tokens: Array) -> Array[InputEvent]:
@@ -136,6 +177,7 @@ static func reset_to_defaults() -> void:
 			InputMap.action_erase_events(action)
 		_ensure_default_events(action)
 	_ensure_gamepad_defaults()
+	_ensure_gamepad_ui_defaults()
 
 
 static func describe(action: String) -> String:

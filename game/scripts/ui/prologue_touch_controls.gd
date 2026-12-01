@@ -3,6 +3,7 @@ extends Control
 ## 序章专用轻量触控：移动摇杆与交互键，不显示正篇攻击按钮。
 
 signal interact_pressed
+signal reveal_requested
 
 const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const GOLD := Color("#e1b35a")
@@ -60,6 +61,11 @@ func _css_view_size() -> Vector2:
 func _input(event: InputEvent) -> void:
 	if not enabled:
 		return
+	if not visible:
+		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+			reveal_requested.emit()
+		if not visible:
+			return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
@@ -79,6 +85,12 @@ func _input(event: InputEvent) -> void:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _move_touch:
 			_update_move(drag.position)
+
+
+func release_all() -> void:
+	_move_touch = -1
+	move_vector = Vector2.ZERO
+	queue_redraw()
 
 
 func _update_move(position: Vector2) -> void:

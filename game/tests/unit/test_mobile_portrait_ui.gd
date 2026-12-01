@@ -10,13 +10,22 @@ const StoryScript := preload("res://scripts/core/story_overlay.gd")
 const TutorialScript := preload("res://scripts/ui/tutorial_overlay.gd")
 const CodexScene := preload("res://scenes/codex.tscn")
 const AboutScene := preload("res://scenes/about.tscn")
+const PrologueTouchControlsScript := preload("res://scripts/ui/prologue_touch_controls.gd")
 const SETTINGS_PATH := "user://test_mobile_portrait_settings.cfg"
 const RENDERER_PATH := "user://test_mobile_portrait_renderer.cfg"
 
 var _prologue: Node
+var _touch_hud_before := false
+var _auto_hide_before := true
+var _gamepad_override_before := -1
+var _gamepad_connected_before := false
 
 
 func before_each() -> void:
+	_touch_hud_before = GameSettings.touch_hud_enabled
+	_auto_hide_before = GameSettings.touch_hud_auto_hide_with_gamepad
+	_gamepad_override_before = GameSettings.gamepad_connected_override
+	_gamepad_connected_before = GameSettings.gamepad_connected
 	_prologue = PrologueScript.new()
 	add_child(_prologue)
 	await get_tree().process_frame
@@ -39,6 +48,10 @@ func after_each() -> void:
 		"viewport_height": 0,
 	}
 	GameSettings.web_orientation = "portrait"
+	GameSettings.touch_hud_enabled = _touch_hud_before
+	GameSettings.touch_hud_auto_hide_with_gamepad = _auto_hide_before
+	GameSettings.gamepad_connected_override = _gamepad_override_before
+	GameSettings.gamepad_connected = _gamepad_connected_before
 	Locale.set_language("zh", false)
 	_remove_file(SETTINGS_PATH)
 	_remove_file(RENDERER_PATH)
@@ -359,6 +372,9 @@ func test_portrait_story_card_stays_above_touch_controls() -> void:
 
 
 func test_portrait_hud_stacks_readable_status_and_exposes_pause_button() -> void:
+	GameSettings.touch_hud_enabled = true
+	GameSettings.touch_hud_auto_hide_with_gamepad = true
+	GameSettings.gamepad_connected = false
 	var hud := HudScript.new()
 	add_child(hud)
 	await wait_process_frames(2)
@@ -400,6 +416,9 @@ func test_portrait_hud_stacks_readable_status_and_exposes_pause_button() -> void
 	hud.pause_requested.connect(func() -> void: pause_events.append(true))
 	pause_button.pressed.emit()
 	assert_eq(pause_events.size(), 1, "pause button must emit pause_requested")
+	GameSettings.gamepad_connected = true
+	hud.call("_apply_responsive_layout_for", view_size, css_size, Vector4(6.0, 24.0, 6.0, 20.0))
+	assert_false(pause_button.visible, "portrait touch pause must hide when a gamepad is connected")
 	hud.free()
 
 
@@ -454,6 +473,118 @@ func test_mobile_and_portrait_keep_touch_controls() -> void:
 		TouchControlsScript.should_show_by_default(Vector2(1280.0, 720.0), false, false, false, true),
 		"the touch HUD setting must be able to show controls on desktop"
 	)
+
+
+func test_ktr_landscape_aspects_keep_touch_controls_and_hud_inside_viewport() -> void:
+	var cases := [
+		{"view": Vector2(1280.0, 960.0), "display": Vector2(1024.0, 768.0)},
+		{"view": Vector2(1280.0, 853.333), "display": Vector2(1280.0, 853.333)},
+	]
+	GameSettings.touch_hud_enabled = true
+	GameSettings.touch_hud_auto_hide_with_gamepad = true
+	GameSettings.gamepad_connected = false
+	for entry in cases:
+		var view_size := entry["view"] as Vector2
+		var display_size := entry["display"] as Vector2
+		var controls := TouchControlsScript.new()
+		add_child(controls)
+		controls.force_visible = true
+		controls.call("_layout_for", view_size, display_size)
+		for center_name in ["_joystick_center", "_attack_center", "_dash_center", "_auto_center"]:
+			var center := controls.get(center_name) as Vector2
+			var radius := controls.joystick_radius
+			if center_name == "_attack_center":
+				radius = controls.attack_radius
+			elif center_name == "_dash_center":
+				radius = controls.dash_radius
+			elif center_name == "_auto_center":
+				radius = controls.auto_radius
+			_assert_rect_inside(
+				Rect2(center - Vector2.ONE * (radius + 8.0 * controls.ui_scale), Vector2.ONE * (radius + 8.0 * controls.ui_scale) * 2.0),
+				view_size,
+				"%s touch target" % center_name
+			)
+		controls.free()
+
+		var hud := HudScript.new()
+		var hud_viewport := _layout_viewport(view_size)
+		hud_viewport.add_child(hud)
+		await wait_process_frames(1)
+		hud.call("_apply_responsive_layout_for", view_size, display_size)
+		var root := hud.get("_root") as Control
+		for node_name in ["TopLeftChip", "AttackModeChip", "TimerChip", "ScoreChip", "BuildChip"]:
+			_assert_rect_inside(
+				(root.get_node(node_name) as Control).get_global_rect(),
+				view_size,
+				node_name
+			)
+		var pause_button := root.get_node("MobilePauseButton") as Button
+		assert_true(pause_button.visible, "landscape touch mode must expose pause")
+		_assert_rect_inside(pause_button.get_global_rect(), view_size, "landscape pause button")
+		GameSettings.gamepad_connected = true
+		hud.call("_apply_responsive_layout_for", view_size, display_size)
+		assert_false(pause_button.visible, "connected gamepad must hide the landscape pause button")
+		GameSettings.gamepad_connected = false
+
+
+func test_ktr_landscape_main_menu_buttons_stay_inside_viewport() -> void:
+	for view_size in [Vector2(1280.0, 960.0), Vector2(1280.0, 853.333)]:
+		var viewport := _layout_viewport(view_size)
+		var menu := MainMenuScene.instantiate()
+		viewport.add_child(menu)
+		await wait_process_frames(2)
+		menu.call("_apply_responsive_layout", view_size, view_size)
+		for button in menu.call("_menu_buttons") as Array:
+			_assert_rect_inside((button as Button).get_global_rect(), view_size, (button as Button).name)
+		_assert_rect_inside(
+			(menu.find_child("Hint", true, false) as Control).get_global_rect(),
+			view_size,
+			"main menu hint"
+		)
+
+
+func _layout_viewport(view_size: Vector2) -> SubViewport:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(roundi(view_size.x), roundi(view_size.y))
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child_autofree(viewport)
+	return viewport
+
+
+func test_hidden_prologue_touch_controls_request_reveal_without_consuming_touch() -> void:
+	var controls := PrologueTouchControlsScript.new()
+	controls.enabled = true
+	controls.visible = false
+	add_child_autofree(controls)
+	await wait_process_frames(1)
+	var reveal_count := {"value": 0}
+	controls.reveal_requested.connect(func() -> void: reveal_count.value += 1)
+	var press := InputEventScreenTouch.new()
+	press.index = 2
+	press.pressed = true
+	press.position = Vector2(120.0, 600.0)
+	controls._input(press)
+	assert_eq(reveal_count.value, 1, "hidden prologue controls must request reveal on first touch")
+	assert_eq(controls.get("_move_touch"), -1, "hidden controls must not capture movement touch")
+	assert_eq(controls.move_vector, Vector2.ZERO)
+	controls.reveal_requested.connect(func() -> void: controls.visible = true)
+	controls.size = Vector2(1280.0, 960.0)
+	controls.call("_apply_layout", controls.size, Vector2(1024.0, 768.0))
+	var restored_press := InputEventScreenTouch.new()
+	restored_press.index = 3
+	restored_press.pressed = true
+	restored_press.position = controls.call("_joystick_rest_position") as Vector2
+	controls._input(restored_press)
+	assert_true(controls.visible)
+	assert_eq(controls.get("_move_touch"), 3, "the restoring touch must begin joystick control")
+	controls.call("release_all")
+
+
+func _assert_rect_inside(rect: Rect2, view_size: Vector2, label: String) -> void:
+	assert_gte(rect.position.x, 0.0, "%s must stay inside the viewport" % label)
+	assert_gte(rect.position.y, 0.0, "%s must stay inside the viewport" % label)
+	assert_lte(rect.end.x, view_size.x, "%s must stay inside the viewport" % label)
+	assert_lte(rect.end.y, view_size.y, "%s must stay inside the viewport" % label)
 
 
 func _remove_file(path: String) -> void:

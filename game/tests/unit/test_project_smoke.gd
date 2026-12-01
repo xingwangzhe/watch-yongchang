@@ -58,7 +58,16 @@ func test_windowed_size_uses_portrait_overrides_and_project_defaults() -> void:
 func test_mobile_web_defaults_to_portrait_and_native_handheld_keeps_landscape() -> void:
 	var project := FileAccess.get_file_as_string("res://project.godot")
 	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
-	assert_string_contains(project, 'window/handheld/orientation="landscape"')
+	assert_eq(
+		ProjectSettings.get_setting("display/window/handheld/orientation"),
+		DisplayServer.SCREEN_LANDSCAPE,
+		"native handhelds must use the documented SCREEN_LANDSCAPE enum"
+	)
+	assert_string_contains(project, "window/handheld/orientation=0")
+	assert_true(
+		bool(ProjectSettings.get_setting("input_devices/joypads/ignore_joypad_on_unfocused_application")),
+		"unfocused applications must ignore controller input"
+	)
 	assert_string_contains(presets, 'progressive_web_app/enabled=true')
 	assert_string_contains(presets, 'progressive_web_app/orientation=0')
 	assert_string_contains(presets, 'viewport-fit=cover')

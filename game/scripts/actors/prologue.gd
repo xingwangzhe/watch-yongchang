@@ -42,6 +42,8 @@ var _subtitle_label: Label
 var _source_label: Label
 var _rule_line: ColorRect
 var _hint_label: Label
+var _touch_revealed_by_user := false
+var _last_gamepad_connected := false
 
 
 func _ready() -> void:
@@ -106,6 +108,14 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_gamepad_activity(event):
+		GameSettings.note_gamepad_input()
+		_touch_revealed_by_user = false
+		_refresh_touch_controls_visibility()
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		if GameSettings.touch_hud_hidden_by_gamepad() and not _touch_revealed_by_user:
+			_touch_revealed_by_user = true
+			_refresh_touch_controls_visibility()
 	if story.visible:
 		return
 	if event.is_action_pressed("ui_cancel"):
@@ -261,9 +271,13 @@ func _build_ui() -> void:
 	root.add_child(_continue)
 	_touch_controls = TOUCH_CONTROLS_SCENE.instantiate() as PrologueTouchControls
 	_touch_controls.enabled = false
-	_touch_controls.visible = _is_touch_platform()
+	_refresh_touch_controls_visibility()
 	_touch_controls.interact_pressed.connect(_try_interact)
+	_touch_controls.reveal_requested.connect(_on_touch_controls_reveal_requested)
 	_overlay_layer.add_child(_touch_controls)
+	_last_gamepad_connected = GameSettings.gamepad_connected
+	if not GameSettings.changed.is_connected(_on_game_settings_changed):
+		GameSettings.changed.connect(_on_game_settings_changed)
 
 	story = StoryOverlay.new()
 	_overlay_layer.add_child(story)
@@ -549,6 +563,39 @@ func _marker_position(marker_id: String) -> Vector2:
 
 func _is_touch_platform() -> bool:
 	return DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") or (OS.has_feature("web") and bool(GameSettings.web_capabilities.get("touch", false)))
+
+
+func _refresh_touch_controls_visibility() -> void:
+	if not is_instance_valid(_touch_controls):
+		return
+	var hidden_by_gamepad := (
+		GameSettings.touch_hud_hidden_by_gamepad()
+		and not _touch_revealed_by_user
+	)
+	var should_show := _is_touch_platform() and GameSettings.touch_hud_enabled and not hidden_by_gamepad
+	if _touch_controls.visible and not should_show:
+		_touch_controls.release_all()
+	_touch_controls.visible = should_show
+
+
+func _on_game_settings_changed() -> void:
+	if GameSettings.gamepad_connected and not _last_gamepad_connected:
+		_touch_revealed_by_user = false
+	_last_gamepad_connected = GameSettings.gamepad_connected
+	_refresh_touch_controls_visibility()
+
+
+func _on_touch_controls_reveal_requested() -> void:
+	_touch_revealed_by_user = true
+	_refresh_touch_controls_visibility()
+
+
+func _is_gamepad_activity(event: InputEvent) -> bool:
+	if event is InputEventJoypadButton:
+		return (event as InputEventJoypadButton).pressed
+	if event is InputEventJoypadMotion:
+		return absf((event as InputEventJoypadMotion).axis_value) >= 0.45
+	return false
 
 
 func marker_position(marker_id: String, view_width: float) -> Vector2:

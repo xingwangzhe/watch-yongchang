@@ -1,6 +1,7 @@
 extends Node
 
 signal changed
+signal gamepad_changed(connected: bool)
 
 const CONFIG_PATH := "user://settings.cfg"
 const DEFAULT_LANGUAGE := "zh"
@@ -26,6 +27,7 @@ var fullscreen: bool = false
 var fps_limit: int = DEFAULT_FPS_LIMIT
 var vsync: bool = true
 var touch_hud_enabled: bool = false
+var touch_hud_auto_hide_with_gamepad: bool = true
 var renderer_mode: String = RENDERER_AUTO
 var web_orientation: String = "portrait"
 var vulkan_probe_override: int = -1
@@ -34,6 +36,8 @@ var active_renderer_override: String = ""
 var renderer_mirror_override: String = ""
 var restart_enabled: bool = true
 var bindings: Dictionary = {}
+var gamepad_connected: bool = false
+var gamepad_connected_override: int = -1
 var web_capabilities: Dictionary = {
 	"webgl2": true,
 	"renderer": "",
@@ -53,6 +57,9 @@ func _ready() -> void:
 	_probe_web_capabilities()
 	touch_hud_enabled = default_touch_hud_enabled()
 	load_settings()
+	if not Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
+		Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	refresh_gamepad_connection(false)
 	if is_web_platform():
 		renderer_mode = RENDERER_OPENGL
 	_apply_display()
@@ -76,6 +83,13 @@ func load_settings() -> void:
 	fps_limit = _valid_fps_limit(int(_config.get_value("display", "fps_limit", fps_limit)))
 	vsync = bool(_config.get_value("display", "vsync", vsync))
 	touch_hud_enabled = bool(_config.get_value("display", "touch_hud_enabled", touch_hud_enabled))
+	touch_hud_auto_hide_with_gamepad = bool(
+		_config.get_value(
+			"display",
+			"touch_hud_auto_hide_with_gamepad",
+			touch_hud_auto_hide_with_gamepad
+		)
+	)
 	var stored_mode := str(_config.get_value("rendering", "renderer_mode", ""))
 	if stored_mode.is_empty():
 		stored_mode = _read_renderer_mirror()
@@ -92,6 +106,11 @@ func save_settings(notify: bool = true) -> void:
 	_config.set_value("display", "fps_limit", fps_limit)
 	_config.set_value("display", "vsync", vsync)
 	_config.set_value("display", "touch_hud_enabled", touch_hud_enabled)
+	_config.set_value(
+		"display",
+		"touch_hud_auto_hide_with_gamepad",
+		touch_hud_auto_hide_with_gamepad
+	)
 	_config.set_value("display", "web_orientation", web_orientation)
 	_config.set_value("rendering", "renderer_mode", renderer_mode)
 	_config.set_value("input", "bindings", bindings)
@@ -200,6 +219,40 @@ func set_touch_hud_enabled(enabled: bool) -> void:
 	save_settings()
 
 
+func set_touch_hud_auto_hide_with_gamepad(enabled: bool) -> void:
+	if touch_hud_auto_hide_with_gamepad == enabled:
+		return
+	touch_hud_auto_hide_with_gamepad = enabled
+	save_settings()
+
+
+func refresh_gamepad_connection(notify: bool = true) -> void:
+	var next := _detect_gamepad_connected()
+	if gamepad_connected == next:
+		return
+	gamepad_connected = next
+	gamepad_changed.emit(next)
+	if notify:
+		changed.emit()
+
+
+func note_gamepad_input() -> void:
+	if gamepad_connected:
+		return
+	gamepad_connected = true
+	gamepad_changed.emit(true)
+	changed.emit()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton:
+		if (event as InputEventJoypadButton).pressed:
+			note_gamepad_input()
+	elif event is InputEventJoypadMotion:
+		if absf((event as InputEventJoypadMotion).axis_value) >= 0.45:
+			note_gamepad_input()
+
+
 func set_web_orientation(orientation: String) -> void:
 	var next := _valid_web_orientation(orientation)
 	if web_orientation == next:
@@ -264,6 +317,10 @@ func default_touch_hud_enabled() -> bool:
 	if OS.has_feature("mobile"):
 		return true
 	return is_web_platform() and bool(web_capabilities.get("touch", false))
+
+
+func touch_hud_hidden_by_gamepad() -> bool:
+	return touch_hud_auto_hide_with_gamepad and gamepad_connected
 
 
 func renderer_modes_for_ui() -> Array:
@@ -395,6 +452,7 @@ func to_dict() -> Dictionary:
 		"fps_limit": fps_limit,
 		"vsync": vsync,
 		"touch_hud_enabled": touch_hud_enabled,
+		"touch_hud_auto_hide_with_gamepad": touch_hud_auto_hide_with_gamepad,
 		"renderer_mode": renderer_mode,
 		"web_orientation": web_orientation,
 	}
@@ -419,6 +477,21 @@ func _valid_renderer_mode(mode: String) -> String:
 func _valid_web_orientation(orientation: String) -> String:
 	var normalized := orientation.to_lower()
 	return normalized if WEB_ORIENTATIONS.has(normalized) else "portrait"
+
+
+func _detect_gamepad_connected() -> bool:
+	if gamepad_connected_override >= 0:
+		return gamepad_connected_override == 1
+	return not Input.get_connected_joypads().is_empty()
+
+
+func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+	refresh_gamepad_connection()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		refresh_gamepad_connection()
 
 
 func _write_renderer_mirror() -> void:

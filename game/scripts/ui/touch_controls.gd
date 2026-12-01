@@ -31,6 +31,7 @@ var enabled := true
 var force_visible := false
 var using_touch := false
 var auto_active := false
+var touch_revealed_by_user := false
 
 ## 相对 1280×720 的缩放系数与实际半径，供命中判定、绘制与标签共用。
 var ui_scale := 1.0
@@ -62,6 +63,8 @@ var _safe_right := 0.0
 var _safe_bottom := 0.0
 var _is_mobile_web := false
 var _rotate_prompt: Label
+var _last_gamepad_connected := false
+var _last_auto_hide_with_gamepad := true
 
 
 func _ready() -> void:
@@ -78,13 +81,14 @@ func _ready() -> void:
 		_update_safe_area()
 	get_viewport().size_changed.connect(_on_resized)
 	GameSettings.changed.connect(_on_game_settings_changed)
+	_last_gamepad_connected = GameSettings.gamepad_connected
+	_last_auto_hide_with_gamepad = GameSettings.touch_hud_auto_hide_with_gamepad
 
 	_apply_visibility()
 	_build_labels()
 	_build_rotate_prompt()
 	_layout()
 	resized.connect(_on_resized)
-	set_process_input(visible)
 
 
 ## 触控 HUD 的显示判定（force_visible 优先于本函数）。
@@ -94,18 +98,26 @@ static func should_show_by_default(
 		_native_mobile: bool,
 		_web_mobile_touch: bool,
 		_portrait: bool,
-		enabled: bool) -> bool:
-	return enabled
+		enabled: bool,
+		gamepad_connected: bool = false,
+		auto_hide_with_gamepad: bool = true) -> bool:
+	return enabled and not (auto_hide_with_gamepad and gamepad_connected)
 
 
 func _default_visible() -> bool:
+	if not GameSettings.touch_hud_enabled:
+		return false
+	if GameSettings.touch_hud_hidden_by_gamepad() and not touch_revealed_by_user:
+		return false
 	var viewport_size := get_viewport_rect().size
 	return should_show_by_default(
 		_display_size(),
 		OS.has_feature("mobile"),
 		_is_mobile_web,
 		viewport_size.y > viewport_size.x,
-		GameSettings.touch_hud_enabled
+		GameSettings.touch_hud_enabled,
+		GameSettings.gamepad_connected and not touch_revealed_by_user,
+		GameSettings.touch_hud_auto_hide_with_gamepad
 	)
 
 
@@ -128,10 +140,20 @@ func _apply_visibility() -> void:
 	if visible and not should_show:
 		release_all()
 	visible = should_show
-	set_process_input(should_show)
+	set_process_input(enabled and (GameSettings.touch_hud_enabled or force_visible))
 
 
 func _on_game_settings_changed() -> void:
+	if GameSettings.gamepad_connected and (
+		not _last_gamepad_connected
+		or (
+			GameSettings.touch_hud_auto_hide_with_gamepad
+			and not _last_auto_hide_with_gamepad
+		)
+	):
+		touch_revealed_by_user = false
+	_last_gamepad_connected = GameSettings.gamepad_connected
+	_last_auto_hide_with_gamepad = GameSettings.touch_hud_auto_hide_with_gamepad
 	_apply_visibility()
 
 
@@ -313,10 +335,21 @@ func _fit_font_size(label: Label, base_size: int, max_width: float) -> int:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or not enabled:
+	if not enabled:
+		return
+	if _is_gamepad_activity(event):
+		GameSettings.note_gamepad_input()
+		if touch_revealed_by_user:
+			touch_revealed_by_user = false
+			_apply_visibility()
 		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
+		if touch.pressed and not visible:
+			touch_revealed_by_user = true
+			_apply_visibility()
+		if not visible:
+			return
 		var local := make_input_local(touch) as InputEventScreenTouch
 		var position := local.position
 		if touch.pressed:
@@ -369,11 +402,21 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
+		if not visible:
+			return
 		if drag.index != _joystick_touch:
 			return
 		var local := make_input_local(drag) as InputEventScreenDrag
 		_update_joystick(local.position)
 		get_viewport().set_input_as_handled()
+
+
+func _is_gamepad_activity(event: InputEvent) -> bool:
+	if event is InputEventJoypadButton:
+		return (event as InputEventJoypadButton).pressed
+	if event is InputEventJoypadMotion:
+		return absf((event as InputEventJoypadMotion).axis_value) >= 0.45
+	return false
 
 
 func _toggle_mobile_web_orientation() -> void:

@@ -78,6 +78,8 @@ func _ready() -> void:
 	layer = 5
 	_build()
 	get_viewport().size_changed.connect(_apply_responsive_layout)
+	if not GameSettings.changed.is_connected(_apply_responsive_layout):
+		GameSettings.changed.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
 
 
@@ -113,7 +115,13 @@ func _apply_responsive_layout_for(
 		_set_portrait_health_layout(false)
 		_set_portrait_resource_layout(false)
 		UILayout.scale_theme_fonts(_root, 1.0)
-		_pause_button.visible = false
+		var show_touch_pause := (
+			GameSettings.touch_hud_enabled
+			and not GameSettings.touch_hud_hidden_by_gamepad()
+		)
+		_pause_button.visible = show_touch_pause
+		if show_touch_pause:
+			UILayout.place(_pause_button, 1216, 164, 44, 44, 1.0, 0.0)
 		_hp_bar.custom_minimum_size = Vector2(196, 12)
 		_xp_bar.custom_minimum_size = Vector2(120, 5)
 		_oil_meter.custom_minimum_size = Vector2(168, 18)
@@ -173,8 +181,14 @@ func _apply_responsive_layout_for(
 	var status_height := UILayout.display_units(38.0, scale)
 	var score_height := UILayout.display_units(38.0, scale)
 	var y := UILayout.display_units(6.0, scale) + safe.y
-	_pause_button.visible = true
-	var health_width := content_width - pause_width - row_gap
+	var show_touch_pause := (
+		GameSettings.touch_hud_enabled
+		and not GameSettings.touch_hud_hidden_by_gamepad()
+	)
+	_pause_button.visible = show_touch_pause
+	var health_width := content_width
+	if show_touch_pause:
+		health_width -= pause_width + row_gap
 	UILayout.place(
 		_pause_button,
 		viewport_size.x - UILayout.display_units(12.0, scale) - safe.z - pause_width,

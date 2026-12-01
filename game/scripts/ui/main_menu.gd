@@ -47,6 +47,7 @@ var _fullscreen_toggle: CheckButton
 var _fps_option: OptionButton
 var _vsync_toggle: CheckButton
 var _touch_hud_toggle: CheckButton
+var _touch_hud_auto_hide_toggle: CheckButton
 var _renderer_option: OptionButton
 var _orientation_option: OptionButton
 var _settings_close_button: Button
@@ -793,6 +794,12 @@ func _build_settings_overlay() -> void:
 	_touch_hud_toggle.toggled.connect(_on_touch_hud_toggled)
 	_setting_row(settings_rows, "settings.touch_hud", _touch_hud_toggle)
 
+	_touch_hud_auto_hide_toggle = CheckButton.new()
+	_touch_hud_auto_hide_toggle.name = "TouchHudAutoHideToggle"
+	_touch_hud_auto_hide_toggle.add_theme_font_size_override("font_size", 17)
+	_touch_hud_auto_hide_toggle.toggled.connect(_on_touch_hud_auto_hide_toggled)
+	_setting_row(settings_rows, "settings.touch_hud_gamepad_hide", _touch_hud_auto_hide_toggle)
+
 	_renderer_option = OptionButton.new()
 	_renderer_option.name = "RendererOption"
 	_renderer_option.custom_minimum_size = Vector2(206.0, 36.0)
@@ -1490,6 +1497,12 @@ func _on_touch_hud_toggled(enabled: bool) -> void:
 	SaveSystem.autosave({"settings": GameSettings.to_dict()})
 
 
+func _on_touch_hud_auto_hide_toggled(enabled: bool) -> void:
+	GameSettings.set_touch_hud_auto_hide_with_gamepad(enabled)
+	_sync_settings_controls()
+	SaveSystem.autosave({"settings": GameSettings.to_dict()})
+
+
 func _on_renderer_selected(index: int) -> void:
 	var mode := _renderer_mode_at(index)
 	if mode.is_empty():
@@ -1545,6 +1558,10 @@ func _refresh_texts() -> void:
 	_touch_hud_toggle.text = Locale.t(
 		"settings.on" if GameSettings.touch_hud_enabled else "settings.off"
 	)
+	if is_instance_valid(_touch_hud_auto_hide_toggle):
+		_touch_hud_auto_hide_toggle.text = Locale.t(
+			"settings.on" if GameSettings.touch_hud_auto_hide_with_gamepad else "settings.off"
+		)
 	_renderer_restart_button.text = Locale.t("settings.renderer_restart")
 	_refresh_renderer_texts()
 	_update_renderer_status()
@@ -1566,6 +1583,13 @@ func _sync_settings_controls() -> void:
 	_touch_hud_toggle.text = Locale.t(
 		"settings.on" if GameSettings.touch_hud_enabled else "settings.off"
 	)
+	if is_instance_valid(_touch_hud_auto_hide_toggle):
+		_touch_hud_auto_hide_toggle.set_pressed_no_signal(
+			GameSettings.touch_hud_auto_hide_with_gamepad
+		)
+		_touch_hud_auto_hide_toggle.text = Locale.t(
+			"settings.on" if GameSettings.touch_hud_auto_hide_with_gamepad else "settings.off"
+		)
 	_sync_renderer_option_items()
 	var renderer_index := _renderer_mode_index(GameSettings.renderer_mode)
 	_renderer_option.selected = renderer_index if renderer_index >= 0 else 0

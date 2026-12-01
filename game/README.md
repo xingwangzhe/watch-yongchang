@@ -1,6 +1,6 @@
 # game/ — Godot 工程
 
-状态（2026-11-28）：v1.12.0 战斗表现、Android 手柄与地图视觉改进。序章 1386、正篇 1559、王陆 6 种守夜阵位、
+状态（2026-12-01）：v1.14.0 KTR 横屏、完整手柄操作与触屏自动隐藏。序章 1386、正篇 1559、王陆 6 种守夜阵位、
 3 张地图、7 兵器/12 被动、16 分钟完整胜利流程、双堡图鉴、结算解锁、灯火风险收益、
 龙鳞清屏、Boss 与双语定时字幕已接入；未核实输出授权的 MOSS-TTS-Nano 语音已停止分发。
 三选一卡池扩至 51 属性 / 38 技能 / 22 事件 / 32 箭塔，共 143 张来源可追溯的卡牌，并接入 98 个
@@ -103,7 +103,8 @@ game\launch.bat
 仅本地临时排查时可设置 `WATCH_SKIP_GODOT_VERSION_CHECK=1` 跳过。
 直接运行 `"$GDA_GODOT" --path game` 时项目文件仍以 OpenGL 兜底；设置页会提示重启应用所选后端。
 
-主菜单键盘操作：`↑↓` 选择，`Enter` 确认，`Esc` 关闭设置。
+主菜单键盘与手柄操作：方向键、左摇杆或十字键选择，`Enter`/A 确认，
+`Esc`/B 关闭；LB/RB 切换焦点，Start 在战斗中暂停。
 
 游戏内操作：
 
@@ -117,7 +118,8 @@ game\launch.bat
 - `C`：打开双堡图鉴
 
 触屏设备自动显示左下“巡灯”虚拟摇杆与右下“灯影步”按键；卡牌可直接点选，
-暂停、图鉴与结算按钮均为触屏可点击尺寸。
+暂停、图鉴与结算按钮均为触屏可点击尺寸。连接手柄后，触屏摇杆与动作键默认隐藏；
+轻触屏幕可临时唤回，下一次手柄输入会再次隐藏。设置页可关闭“手柄隐藏触屏”。
 
 ## 测试
 
@@ -133,7 +135,7 @@ game\launch.bat
   角色图集与瓦片图集、143 张卡的双语/来源/图标完整性、149+ 条目规模、
   三选一唯一性、减速/灼烧/眩晕/收魂、选项卡渲染、事件结算、
   触屏巡灯语言、敌兵组合配方与批渲染方向、引擎补丁版本与 `.godot-version` 一致性。
-- 最近一次 Linux 基线：**234 tests / 234 passed / 155545 asserts**（Godot 4.7.2-stable）。
+- 最近一次 Linux 基线：**315 tests / 315 passed / 238269 asserts**（Godot 4.7.2-stable）。
   CI 只在 Linux 运行一次 GUT 前置门禁；Windows 与 macOS 平台任务负责原生导入、导出与启动 smoke。
 - 正式角色动画使用 `assets/units/full_sheets/` 中的完整人物帧；每格不拆人体，骑兵帧含马与骑手。
   地貌、建筑、道具和动效使用 `assets/tiles/full_sheets/` 分类图集。
@@ -183,7 +185,7 @@ game\launch.bat
 ## 导出
 
 四平台预设已写入 `export_presets.cfg`。2026-11-23 的旧忽略产物早于音频/许可整改，
-在重新导出与复查前不得分发。当前版本为 `1.12.0`；重建与审计结果记录在
+在重新导出与复查前不得分发。当前版本为 `1.14.0`；重建与审计结果记录在
 GitHub Actions 的 `release.yml` 构建报告中。GitHub Release 只由 `v*.*.*` 标签触发
 `.github/workflows/release.yml` 生成。
 历史验收记录：
@@ -199,8 +201,10 @@ GitHub Actions 的 `release.yml` 构建报告中。GitHub Release 只由 `v*.*.*
 
 Android 手机与横屏掌机使用 `Android Phone and Handheld` 预设导出单个通用 APK：
 `build/android/watch-yongchang.apk`。APK 同时包含 `arm64-v8a` 与 `armeabi-v7a`；横屏
-沉浸显示，触屏时显示虚拟摇杆和动作按钮。蓝牙/USB 手柄默认使用左摇杆或十字键移动，
-A 攻击、B 冲刺、X 互动、Y 图鉴、Back 自动攻击切换。构建机需配置 Godot 4.7.2、
+沉浸显示，支持 KTR 掌机 4:3 / 3:2 横屏。触屏时显示虚拟摇杆和动作按钮；连接手柄时
+默认隐藏触屏 HUD，轻触可临时唤回。蓝牙/USB 手柄使用左摇杆或十字键移动，
+A 攻击/确认、B 冲刺/返回、X 互动、Y 图鉴、Back 自动攻击、Start 暂停，LB/RB 切换菜单焦点。
+构建机需配置 Godot 4.7.2、
 OpenJDK 与 Android SDK（平台/Build Tools 36、NDK r28b、CMake 3.10.2）。
 
 导出命令：
@@ -219,7 +223,7 @@ GitHub Actions Secrets 中的长期签名密钥，校验证书指纹、v2/v3 签
 正式密钥由 OpenJDK `keytool` 创建，使用 RSA-3072/PKCS12，有效至 2036-11-27；证书使用 GitHub 用户名与邮箱。私钥、密码备份在外部盘
 `backup/watch-yongchang-android-signing/`；公有仓库只保存 GitHub Actions Secrets，绝不提交密钥文件。
 APK 证书 SHA-256：`FE2679C0E430FA76A1CBEE6C2D3C07BE4E2954E531F565028B06B47BEB20FD7E`。
-游戏手柄映射也用于桌面端：左摇杆/十字键移动，A 攻击、B 冲刺、X 互动、Y 图鉴、Back 自动攻击。
+游戏手柄映射也用于桌面端；菜单 A/B、肩键焦点与 Start 暂停同样生效。
 未连接设备时的 CI 检查不代表 Android 真机安装验收。
 构建产物在 `game/build/`，已被 `.gitignore` 排除，不入版本库。
 

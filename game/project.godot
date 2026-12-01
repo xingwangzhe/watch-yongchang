@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="守望·永昌"
-config/version="1.13.10"
+config/version="1.14.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/max_fps=60
@@ -35,8 +35,8 @@ window/stretch/aspect="expand"
 window/stretch/scale_mode="fractional"
 window/size/width_override=0
 window/size/height_override=0
-# Native handhelds keep landscape for KTR; mobile Web defaults to portrait via PWA manifest.
-window/handheld/orientation="landscape"
+# Native handhelds keep SCREEN_LANDSCAPE (0) for KTR; mobile Web defaults to portrait via PWA manifest.
+window/handheld/orientation=0
 
 [editor_plugins]
 
@@ -47,6 +47,9 @@ enabled=PackedStringArray("res://addons/gut/plugin.cfg", "res://addons/godot_mcp
 theme/custom_font="res://assets/fonts/LXGWWenKai-Regular.tres"
 
 [input_devices]
+
+[input_devices/joypads]
+ignore_joypad_on_unfocused_application=true
 
 [input_devices/pointing]
 emulate_touch_from_mouse=true
