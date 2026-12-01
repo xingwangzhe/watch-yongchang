@@ -40,6 +40,15 @@ runs:
         bun install --frozen-lockfile
         bun run assets:images -- --check
 
+    - name: Verify trimmed template still provides required engine classes
+      shell: bash
+      run: |
+        set -euo pipefail
+        # 裁剪模块前先确认项目不依赖被裁模块注册的类。
+        # 否则本机（官方模板）完全正常，线上才会报
+        # "Could not find type X in the current scope"。
+        bun run web:trim:guard
+
     - name: Restore compiled Web template
       id: template-cache
       uses: actions/cache@v4
@@ -113,7 +122,7 @@ runs:
           module_camera_enabled=no module_webrtc_enabled=no \
           module_websocket_enabled=no module_enet_enabled=no module_upnp_enabled=no \
           module_jsonrpc_enabled=no module_zip_enabled=no module_jpg_enabled=no \
-          module_regex_enabled=no \
+          module_regex_enabled=yes \
           module_bmp_enabled=no module_tga_enabled=no module_hdr_enabled=no \
           module_ktx_enabled=no module_dds_enabled=no module_basis_universal_enabled=no \
           module_astcenc_enabled=no module_etcpak_enabled=no module_cvtt_enabled=no \
