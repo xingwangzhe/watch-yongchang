@@ -55,6 +55,7 @@ var _renderer_status: Label
 var _renderer_restart_button: Button
 var _settings_note: Label
 var _language_option: OptionButton
+var _difficulty_option: OptionButton
 var _back_button: Button
 var _controls_overlay: Control
 var _controls_hint: Label
@@ -192,7 +193,9 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 				if row_node is HBoxContainer:
 					(row_node as HBoxContainer).custom_minimum_size.y = 40.0
 					(row_node as HBoxContainer).add_theme_constant_override("separation", 16)
-			for option in [_fps_option, _renderer_option, _orientation_option, _language_option]:
+			for option in [
+				_fps_option, _renderer_option, _orientation_option, _language_option, _difficulty_option
+			]:
 				option.custom_minimum_size = Vector2(206.0, 36.0)
 			for slider in [_bgm_slider, _sfx_slider]:
 				slider.custom_minimum_size.y = 0.0
@@ -446,7 +449,9 @@ func _apply_compact_settings_layout(
 			(row_node as HBoxContainer).add_theme_constant_override(
 				"separation", roundi(UILayout.display_units(8.0, scale))
 			)
-	for option in [_fps_option, _renderer_option, _orientation_option, _language_option]:
+	for option in [
+		_fps_option, _renderer_option, _orientation_option, _language_option, _difficulty_option
+	]:
 		option.custom_minimum_size = Vector2(
 			UILayout.display_units(170.0, scale),
 			UILayout.display_units(40.0, scale)
@@ -1059,6 +1064,15 @@ func _build_settings_overlay() -> void:
 	UIControls.apply_option(_language_option)
 	_setting_row(settings_rows, "settings.language", _language_option)
 
+	_difficulty_option = OptionButton.new()
+	_difficulty_option.name = "DifficultyOption"
+	_difficulty_option.custom_minimum_size = Vector2(206.0, 36.0)
+	for code in GameSettings.DIFFICULTY_CODES:
+		_difficulty_option.add_item(Locale.t("settings.difficulty.%s" % code))
+	_difficulty_option.item_selected.connect(_on_difficulty_selected)
+	UIControls.apply_option(_difficulty_option)
+	_setting_row(settings_rows, "settings.difficulty", _difficulty_option)
+
 	settings_rows.add_child(_rule())
 	_settings_note = _make_label("SettingsNote", "", 12, Color(MUTED, 0.54))
 	_settings_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1669,6 +1683,13 @@ func _on_language_selected(index: int) -> void:
 	SaveSystem.autosave({"settings": GameSettings.to_dict()})
 
 
+func _on_difficulty_selected(index: int) -> void:
+	if index < 0 or index >= GameSettings.DIFFICULTY_CODES.size():
+		return
+	GameSettings.set_difficulty(str(GameSettings.DIFFICULTY_CODES[index]))
+	SaveSystem.autosave({"settings": GameSettings.to_dict()})
+
+
 func _on_bgm_changed(value: float) -> void:
 	_bgm_value.text = "%d%%" % int(round(value * 100.0))
 	GameSettings.set_bgm_volume(value, false)
@@ -1762,6 +1783,11 @@ func _refresh_texts() -> void:
 	if is_instance_valid(_orientation_option):
 		_orientation_option.set_item_text(0, Locale.t("settings.orientation_portrait"))
 		_orientation_option.set_item_text(1, Locale.t("settings.orientation_landscape"))
+	if is_instance_valid(_difficulty_option):
+		for index in range(GameSettings.DIFFICULTY_CODES.size()):
+			_difficulty_option.set_item_text(
+				index, Locale.t("settings.difficulty.%s" % str(GameSettings.DIFFICULTY_CODES[index]))
+			)
 	_refresh_controls_texts()
 	_refresh_settings_note()
 	_fullscreen_toggle.text = Locale.t("settings.on" if GameSettings.fullscreen else "settings.off")
@@ -1812,6 +1838,9 @@ func _sync_settings_controls() -> void:
 	if is_instance_valid(_orientation_option):
 		_orientation_option.select(0 if GameSettings.web_orientation == "portrait" else 1)
 	_language_option.selected = 0 if Locale.current == "zh" else 1
+	if is_instance_valid(_difficulty_option):
+		var difficulty_index := GameSettings.DIFFICULTY_CODES.find(GameSettings.difficulty)
+		_difficulty_option.selected = difficulty_index if difficulty_index >= 0 else 0
 
 
 func _update_stats() -> void:

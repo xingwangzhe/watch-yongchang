@@ -89,4 +89,4 @@ func _build_offers() -> Array[Dictionary]:
 
 
 func _mercenary_info() -> Dictionary:
-	return {"count": 0, "max": 3, "names": "暂无"}
+	return {"count": 0, "max": 0, "names": "暂无"}

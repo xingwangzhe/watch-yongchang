@@ -415,7 +415,7 @@ func test_english_card_and_settlement_surfaces_do_not_clip_copy() -> void:
 	)
 	shop.show_shop(offers, 500, 25, {
 		"count": 3,
-		"max": 3,
+		"max": 0,
 		"names": "Village Levies · Guest Soldiers · Incense Spirits",
 	})
 	await wait_process_frames(3)

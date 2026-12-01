@@ -12,6 +12,8 @@ const DEFAULT_FPS_LIMIT := 60
 # 锁到 60 让固定步长循环有稳定预算，低端设备也能保持可玩帧率。
 const DEFAULT_FPS_LIMIT_WEB := 60
 const DEFAULT_BGM_VOLUME := 0.28
+const DIFFICULTY_CODES := ["very_easy", "easy", "normal", "hard"]
+const DEFAULT_DIFFICULTY := "very_easy"
 const RENDERER_AUTO := "auto"
 const RENDERER_VULKAN := "vulkan"
 const RENDERER_OPENGL := "opengl"
@@ -22,6 +24,7 @@ const RENDERER_MIRROR_NAME := "renderer.cfg"
 var config_path: String = CONFIG_PATH
 var language: String = DEFAULT_LANGUAGE
 var bgm_volume: float = DEFAULT_BGM_VOLUME
+var difficulty: String = DEFAULT_DIFFICULTY
 var sfx_volume: float = 0.78
 var fullscreen: bool = false
 var fps_limit: int = DEFAULT_FPS_LIMIT
@@ -77,6 +80,7 @@ func load_settings() -> void:
 		push_warning("Settings file could not be loaded: %s" % config_path)
 		return
 	language = _valid_language(str(_config.get_value("general", "language", language)))
+	difficulty = _valid_difficulty(str(_config.get_value("general", "difficulty", difficulty)))
 	bgm_volume = clampf(float(_config.get_value("audio", "bgm_volume", bgm_volume)), 0.0, 1.0)
 	sfx_volume = clampf(float(_config.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
 	fullscreen = bool(_config.get_value("display", "fullscreen", fullscreen))
@@ -100,6 +104,7 @@ func load_settings() -> void:
 
 func save_settings(notify: bool = true) -> void:
 	_config.set_value("general", "language", language)
+	_config.set_value("general", "difficulty", difficulty)
 	_config.set_value("audio", "bgm_volume", bgm_volume)
 	_config.set_value("audio", "sfx_volume", sfx_volume)
 	_config.set_value("display", "fullscreen", fullscreen)
@@ -127,6 +132,14 @@ func set_language(code: String) -> void:
 	if language == code:
 		return
 	language = code
+	save_settings()
+
+
+func set_difficulty(code: String) -> void:
+	var next := _valid_difficulty(code)
+	if difficulty == next:
+		return
+	difficulty = next
 	save_settings()
 
 
@@ -446,6 +459,7 @@ func restart_with_renderer() -> bool:
 func to_dict() -> Dictionary:
 	return {
 		"language": language,
+		"difficulty": difficulty,
 		"bgm_volume": bgm_volume,
 		"sfx_volume": sfx_volume,
 		"fullscreen": fullscreen,
@@ -463,6 +477,10 @@ func _valid_language(code: String) -> String:
 	if normalized.begins_with("en"):
 		return "en"
 	return DEFAULT_LANGUAGE
+
+
+func _valid_difficulty(code: String) -> String:
+	return code.to_lower() if DIFFICULTY_CODES.has(code.to_lower()) else DEFAULT_DIFFICULTY
 
 
 func _valid_fps_limit(limit: int) -> int:

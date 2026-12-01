@@ -23,7 +23,7 @@ func test_shop_portrait_layout_respects_safe_area_scroll_and_touch_targets() -> 
 	var shop := ShopOverlay.new()
 	layer.add_child(shop)
 	await wait_process_frames(2)
-	shop.show_shop(offers, 500, 25, {"count": 0, "max": 3, "names": ""})
+	shop.show_shop(offers, 500, 25, {"count": 0, "max": 0, "names": ""})
 	await wait_process_frames(2)
 
 	var panel := shop.get("_panel") as PanelContainer
@@ -195,7 +195,7 @@ func test_shop_portrait_english_long_copy_wraps_inside_the_panel() -> void:
 	var shop := ShopOverlay.new()
 	add_child_autofree(shop)
 	await wait_process_frames(2)
-	shop.show_shop(ShopCatalog.build_offers([], {}, [], rng), 500, 25, {"count": 0, "max": 3, "names": ""})
+	shop.show_shop(ShopCatalog.build_offers([], {}, [], rng), 500, 25, {"count": 0, "max": 0, "names": ""})
 	var screen_size := Vector2(390.0, 844.0)
 	shop.call("_apply_responsive_layout_for", screen_size, screen_size, SAFE_INSETS)
 	var subtitle := shop.get("_subtitle") as Label

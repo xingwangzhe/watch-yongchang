@@ -10,6 +10,7 @@ signal oil_collected(amount: int)
 signal heal_collected(amount: float)
 signal xp_awarded(amount: float)
 signal ally_support(source_id: String, kind: String, amount: float)
+signal ally_died(mercenary_id: String)
 signal tower_destroyed(tower_id: String, world_position: Vector2)
 signal tower_damaged(tower_id: String, ratio: float)
 signal encounter_triggered(index: int)
@@ -1918,6 +1919,7 @@ func _update_allies(delta: float, player: Dictionary) -> void:
 	var player_pos := player.get("pos", Vector2.ZERO) as Vector2
 	for ally in allies:
 		ally["attack_timer"] = float(ally["attack_timer"]) - delta
+		ally["hurt_cd"] = maxf(0.0, float(ally.get("hurt_cd", 0.0)) - delta)
 		var position := ally["pos"] as Vector2
 		var target := nearest_enemy(position, 520.0)
 		var movement := Vector2.ZERO
@@ -2266,10 +2268,32 @@ func _update_enemies(delta: float, player: Dictionary, speed_mult: float) -> voi
 			play_enemy_attack_fx(str(enemy["id"]), position, direction)
 			player_hit.emit(float(enemy["damage"]))
 			_contact_cd = 0.70
+		_damage_allies_near(position, float(enemy["damage"]), float(enemy["radius"]))
 		if position.distance_squared_to(player_pos_target) > 2100.0 * 2100.0:
 			enemy["alive"] = false
 		if _screen_clear_timer > 0.0:
 			enemy["speed"] = float(enemy["speed"])
+
+
+## 敌兵接触伤害同样作用于友军。友军阵亡时发出信号，由 RunGame 回收名额；
+## 名额一旦空出，下次开市/重掷就会重新刷出该佣兵。
+func _damage_allies_near(position: Vector2, damage: float, enemy_radius: float) -> void:
+	if allies.is_empty():
+		return
+	for ally_index in range(allies.size() - 1, -1, -1):
+		var ally := allies[ally_index] as Dictionary
+		if float(ally.get("hurt_cd", 0.0)) > 0.0:
+			continue
+		var reach := enemy_radius + float(ally.get("radius", 17.0)) + 4.0
+		if (ally["pos"] as Vector2).distance_squared_to(position) > reach * reach:
+			continue
+		ally["hp"] = float(ally["hp"]) - damage
+		ally["hurt_cd"] = 0.7
+		if float(ally["hp"]) > 0.0:
+			continue
+		var mercenary_id := str(ally.get("id", ""))
+		allies.remove_at(ally_index)
+		ally_died.emit(mercenary_id)
 
 
 func _resolve_tower_collision(position: Vector2, body_radius: float) -> Vector2:

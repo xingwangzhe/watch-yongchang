@@ -4,7 +4,7 @@
   "starting_coin": 35,
   "reroll_cost": 25,
   "max_offers": 12,
-  "max_mercenaries": 3,
+  "max_mercenaries_per_type": 2,
   "coin_per_xp": 0.55,
   "minimum_kill_coin": 1,
   "elite_coin_mult": 2.0,

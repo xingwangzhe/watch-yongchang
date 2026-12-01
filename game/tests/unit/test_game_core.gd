@@ -129,17 +129,31 @@ func test_difficulty_curve_eases_in_and_clamps_at_dawn() -> void:
 	var curve := (GameData.load_json("res://data/waves.json").get("difficulty", {}) as Dictionary)
 	assert_false(curve.is_empty())
 	field.set_difficulty(0.5, curve)
-	assert_almost_eq(field.difficulty_hp_mult, 1.1125, 0.0001)
-	assert_almost_eq(field.difficulty_damage_mult, 1.05, 0.0001)
-	assert_almost_eq(field.difficulty_speed_mult, 1.02, 0.0001)
+	assert_almost_eq(field.difficulty_hp_mult, 0.7375, 0.0001)
+	assert_almost_eq(field.difficulty_damage_mult, 0.6375, 0.0001)
+	assert_almost_eq(field.difficulty_speed_mult, 0.93, 0.0001)
 	field.set_difficulty(2.0, curve)
-	assert_eq(field.difficulty_hp_mult, 1.45)
-	assert_eq(field.difficulty_damage_mult, 1.2)
-	assert_eq(field.difficulty_speed_mult, 1.08)
+	assert_almost_eq(field.difficulty_hp_mult, 0.85, 0.0001)
+	assert_almost_eq(field.difficulty_damage_mult, 0.75, 0.0001)
+	assert_almost_eq(field.difficulty_speed_mult, 0.96, 0.0001)
 	field.set_difficulty(-1.0, curve)
-	assert_eq(field.difficulty_hp_mult, 1.0)
-	assert_eq(field.difficulty_damage_mult, 1.0)
-	assert_eq(field.difficulty_speed_mult, 1.0)
+	assert_almost_eq(field.difficulty_hp_mult, 0.70, 0.0001)
+	assert_almost_eq(field.difficulty_damage_mult, 0.60, 0.0001)
+	assert_almost_eq(field.difficulty_speed_mult, 0.92, 0.0001)
+
+
+func test_default_difficulty_is_very_easy_and_matches_wave_fallback() -> void:
+	var definition := GameData.load_json("res://data/difficulty.json")
+	assert_eq(str(definition.get("default", "")), "very_easy")
+	assert_eq(GameSettings.DEFAULT_DIFFICULTY, "very_easy")
+	assert_eq(GameSettings.difficulty, "very_easy")
+	var tiers := definition.get("tiers", {}) as Dictionary
+	assert_true(tiers.has("very_easy"))
+	assert_eq(
+		tiers.get("very_easy", {}) as Dictionary,
+		GameData.load_json("res://data/waves.json").get("difficulty", {}) as Dictionary,
+		"waves.json fallback must stay aligned with the default difficulty tier"
+	)
 
 
 func test_high_frequency_battle_objects_reuse_pooled_dictionaries() -> void:

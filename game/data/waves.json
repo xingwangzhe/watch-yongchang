@@ -2,12 +2,12 @@
   "duration_seconds": 960.0,
   "boss_second": 930.0,
   "difficulty": {
-    "hp_start": 1.0,
-    "hp_end": 1.45,
-    "damage_start": 1.0,
-    "damage_end": 1.2,
-    "speed_start": 1.0,
-    "speed_end": 1.08
+    "hp_start": 0.70,
+    "hp_end": 0.85,
+    "damage_start": 0.60,
+    "damage_end": 0.75,
+    "speed_start": 0.92,
+    "speed_end": 0.96
   },
   "phases": [
     {

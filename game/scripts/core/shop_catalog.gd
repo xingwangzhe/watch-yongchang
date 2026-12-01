@@ -27,7 +27,7 @@ static func build_offers(
 
 	_take_random(offers, weapon_pool, rng)
 	_take_random(offers, equipment_pool, rng)
-	if not mercenary_pool.is_empty() and mercenaries.size() < int(data().get("max_mercenaries", 3)):
+	if not mercenary_pool.is_empty():
 		_take_random(offers, mercenary_pool, rng)
 	else:
 		_take_random(offers, equipment_pool, rng)
@@ -139,8 +139,10 @@ static func _equipment_pool(passives: Dictionary) -> Array[Dictionary]:
 static func _mercenary_pool(mercenaries: Array[String]) -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
 	var definitions := GameData.get_mercenaries()
+	# 列表允许同名重复：每个条目是一名已雇佣兵。每种最多两名，无全局名额上限。
+	var max_per_type := maxi(1, int(data().get("max_mercenaries_per_type", 2)))
 	for mercenary_id in definitions.keys():
-		if mercenaries.has(str(mercenary_id)):
+		if mercenaries.count(str(mercenary_id)) >= max_per_type:
 			continue
 		var definition: Dictionary = definitions[mercenary_id] as Dictionary
 		var rarity := str(definition.get("rarity", "uncommon"))

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "default": "very_easy",
+  "order": ["very_easy", "easy", "normal", "hard"],
+  "tiers": {
+    "very_easy": {
+      "hp_start": 0.70,
+      "hp_end": 0.85,
+      "damage_start": 0.60,
+      "damage_end": 0.75,
+      "speed_start": 0.92,
+      "speed_end": 0.96
+    },
+    "easy": {
+      "hp_start": 0.85,
+      "hp_end": 1.05,
+      "damage_start": 0.80,
+      "damage_end": 0.95,
+      "speed_start": 0.96,
+      "speed_end": 1.00
+    },
+    "normal": {
+      "hp_start": 1.0,
+      "hp_end": 1.45,
+      "damage_start": 1.0,
+      "damage_end": 1.2,
+      "speed_start": 1.0,
+      "speed_end": 1.08
+    },
+    "hard": {
+      "hp_start": 1.15,
+      "hp_end": 1.75,
+      "damage_start": 1.15,
+      "damage_end": 1.45,
+      "speed_start": 1.04,
+      "speed_end": 1.14
+    }
+  },
+  "source_ref": "项目原创玩法规则（演绎）；默认档按 roguelike 设计原则下调首次死亡压力"
+}

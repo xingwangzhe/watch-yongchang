@@ -140,7 +140,7 @@ func test_shop_purchases_weapon_equipment_and_mercenary_and_resumes() -> void:
 	assert_gt(run._next_shop_time, run.elapsed)
 
 
-func test_shop_rejects_purchase_without_coin_and_enforces_mercenary_cap() -> void:
+func test_shop_rejects_purchase_without_coin() -> void:
 	var run := (load("res://scenes/run.tscn") as PackedScene).instantiate()
 	add_child_autofree(run)
 	await wait_process_frames(3)
@@ -155,11 +155,65 @@ func test_shop_rejects_purchase_without_coin_and_enforces_mercenary_cap() -> voi
 
 	run.run_coin = 9999
 	assert_true(run._hire_mercenary("yishi_spear"))
-	assert_true(run._hire_mercenary("yishi_archer"))
-	assert_true(run._hire_mercenary("tengpai_militia"))
-	assert_false(run._hire_mercenary("bird_gunner"))
-	assert_eq(run.mercenaries.size(), 3)
-	assert_eq(run.battlefield.allies.size(), 3)
+	assert_true(run._hire_mercenary("yishi_spear"))
+	assert_false(run._hire_mercenary("yishi_spear"), "a third copy of one type must be rejected")
+
+
+## 军市不再有全局名额上限，但每种佣兵最多两名；阵亡释放一个名额。
+func test_mercenary_cap_is_two_per_type_with_no_total_limit() -> void:
+	var run := (load("res://scenes/run.tscn") as PackedScene).instantiate()
+	add_child_autofree(run)
+	await wait_process_frames(3)
+	run.story._skip_all()
+	await wait_process_frames(2)
+	run.run_coin = 99999
+	for index in range(10):
+		var mercenary_id := str(GameData.get_mercenaries().keys()[index])
+		assert_true(run._hire_mercenary(mercenary_id), "every type must be hireable")
+		assert_true(run._hire_mercenary(mercenary_id), "each type allows two copies")
+		assert_false(run._hire_mercenary(mercenary_id), "each type stops at two copies")
+	assert_eq(run.mercenaries.size(), 20, "no global cap: ten types × two copies")
+	assert_eq(run.battlefield.allies.size(), 20)
+	run._on_shop_closed()
+
+
+func test_mercenary_death_opens_a_slot_and_refreshes_that_type() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var full: Array[String] = []
+	for mercenary_id in GameData.get_mercenaries().keys():
+		full.append(str(mercenary_id))
+		full.append(str(mercenary_id))
+	var offers_when_full := ShopCatalog.build_offers([], {}, full, rng)
+	var families: Array[String] = []
+	for offer in offers_when_full:
+		families.append(str(offer.get("family", "")))
+	assert_false(families.has("mercenary"), "full roster must leave upgrade cards only")
+	assert_true(
+		families.has("weapon_new") or families.has("weapon_upgrade")
+		or families.has("equipment_new") or families.has("equipment_upgrade"),
+		"market must still sell upgrades when no mercenary slot is open"
+	)
+
+	var run := (load("res://scenes/run.tscn") as PackedScene).instantiate()
+	add_child_autofree(run)
+	await wait_process_frames(3)
+	run.story._skip_all()
+	await wait_process_frames(2)
+	run.run_coin = 9999
+	assert_true(run._hire_mercenary("yishi_spear"))
+	assert_eq(run.mercenaries.count("yishi_spear"), 1)
+	run.battlefield._damage_allies_near(
+		(run.battlefield.allies[0] as Dictionary)["pos"] as Vector2, 99999.0, 12.0
+	)
+	assert_eq(run.mercenaries.count("yishi_spear"), 0, "death must release one slot")
+	assert_eq(run.battlefield.allies.size(), 0)
+	var offers_after_death := ShopCatalog.build_offers([], {}, run.mercenaries, rng)
+	assert_true(
+		_find_family(offers_after_death, ["mercenary"]) >= 0,
+		"vacancy must bring mercenary offers back"
+	)
+	run._on_shop_closed()
 
 
 func test_mercenary_ai_attacks_nearby_enemies() -> void:

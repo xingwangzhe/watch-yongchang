@@ -435,7 +435,7 @@ func _load_data() -> void:
 	duration = float(wave_data.get("duration_seconds", 960.0))
 	boss_second = float(wave_data.get("boss_second", 930.0))
 	_phase_list = wave_data.get("phases", []) as Array
-	_difficulty_curve = wave_data.get("difficulty", {}) as Dictionary
+	_difficulty_curve = _resolve_difficulty_curve(wave_data)
 	_scale_events = wave_data.get("scale_events", []) as Array
 	_event_lines = wave_data.get("event_lines", []) as Array
 	_next_shop_time = float(shop_data.get("interval_seconds", 120.0))
@@ -443,6 +443,20 @@ func _load_data() -> void:
 		for line in narrative_data.get(section, []) as Array:
 			if line is Dictionary:
 				_lines_by_id[str(line.get("id", ""))] = line
+
+
+## 难度档位由玩家设置决定，默认「非常简单」。data/difficulty.json 是档位权威源；
+## waves.json 的曲线仅作为旧档/缺文件时的回退，保证老存档与perf镜像仍可运行。
+func _resolve_difficulty_curve(waves: Dictionary) -> Dictionary:
+	var fallback := waves.get("difficulty", {}) as Dictionary
+	var definition := GameData.load_json("res://data/difficulty.json")
+	var tiers := definition.get("tiers", {}) as Dictionary
+	if tiers.is_empty():
+		return fallback
+	var code := GameSettings.difficulty
+	if not tiers.has(code):
+		code = str(definition.get("default", "very_easy"))
+	return tiers.get(code, fallback) as Dictionary
 
 
 func _build_world() -> void:
@@ -463,6 +477,7 @@ func _build_world() -> void:
 	battlefield.tower_destroyed.connect(_on_tower_destroyed)
 	battlefield.tower_damaged.connect(_on_tower_damaged)
 	battlefield.ally_support.connect(_on_ally_support)
+	battlefield.ally_died.connect(_on_ally_died)
 
 	camera = Camera2D.new()
 	camera.name = "RunCamera"
@@ -2127,12 +2142,14 @@ func _apply_shop_offer(offer: Dictionary) -> bool:
 func _hire_mercenary(mercenary_id: String) -> bool:
 	if mercenary_id.is_empty() or not mercenary_defs.has(mercenary_id):
 		return false
-	if mercenaries.has(mercenary_id):
+	# 没有全局名额上限；同名佣兵最多两名。列表中的重复项代表不同个体。
+	var max_per_type := maxi(1, int(shop_data.get("max_mercenaries_per_type", 2)))
+	if mercenaries.count(mercenary_id) >= max_per_type:
 		return false
-	if mercenaries.size() >= int(shop_data.get("max_mercenaries", 3)):
-		return false
-	var angle := TAU * float(mercenaries.size()) / float(maxi(1, int(shop_data.get("max_mercenaries", 3))))
-	var spawn_position := (player["pos"] as Vector2) + Vector2(cos(angle), sin(angle)) * 54.0
+	# 黄金角散布，队伍变大时不会重叠在同一点。
+	var angle := TAU * float(battlefield.allies.size()) * 0.38196601125
+	var ring := 54.0 + 6.0 * float(battlefield.allies.size() % 3)
+	var spawn_position := (player["pos"] as Vector2) + Vector2(cos(angle), sin(angle)) * ring
 	if not battlefield.spawn_ally(mercenary_id, spawn_position):
 		return false
 	mercenaries.append(mercenary_id)
@@ -2214,14 +2231,20 @@ func _on_shop_closed() -> void:
 
 
 func _shop_mercenary_info() -> Dictionary:
-	var names: Array[String] = []
+	var counts: Dictionary = {}
 	for mercenary_id in mercenaries:
-		var definition: Dictionary = mercenary_defs.get(mercenary_id, {}) as Dictionary
-		if not definition.is_empty():
-			names.append(GameData.loc(definition, "name"))
+		counts[mercenary_id] = int(counts.get(mercenary_id, 0)) + 1
+	var names: Array[String] = []
+	for mercenary_id in counts.keys():
+		var definition: Dictionary = mercenary_defs.get(str(mercenary_id), {}) as Dictionary
+		if definition.is_empty():
+			continue
+		var label := GameData.loc(definition, "name")
+		var count := int(counts[mercenary_id])
+		names.append("%s ×%d" % [label, count] if count > 1 else label)
 	return {
 		"count": mercenaries.size(),
-		"max": int(shop_data.get("max_mercenaries", 3)),
+		"max": 0,
 		"names": " · ".join(names),
 	}
 
@@ -2229,6 +2252,29 @@ func _shop_mercenary_info() -> Dictionary:
 func _on_ally_support(_source_id: String, kind: String, amount: float) -> void:
 	if kind == "heal":
 		player["hp"] = minf(float(player["max_hp"]), float(player["hp"]) + amount)
+
+
+## 一名佣兵阵亡只释放一个名额；该种类下次开市/重掷重新进入商品池。
+func _on_ally_died(mercenary_id: String) -> void:
+	if not mercenaries.has(mercenary_id):
+		return
+	mercenaries.erase(mercenary_id)
+	_recompute_stats()
+	var definition: Dictionary = mercenary_defs.get(mercenary_id, {}) as Dictionary
+	hud.show_banner(
+		Locale.t("shop.mercenary_lost", {"name": GameData.loc(definition, "name")}),
+		"",
+		2.0
+	)
+	if _shop_open:
+		_current_shop_offers = _reroll_shop_offers(_current_shop_offers)
+		shop_overlay.refresh(
+			_current_shop_offers,
+			run_coin,
+			int(shop_data.get("reroll_cost", 25)),
+			_shop_mercenary_info()
+		)
+	hud.update_hud(_hud_state())
 
 
 func _on_encounter_triggered(index: int) -> void:
@@ -2251,8 +2297,9 @@ func _on_encounter_triggered(index: int) -> void:
 	match effect:
 		"ally":
 			var candidates: Array[String] = []
+			var max_per_type := maxi(1, int(shop_data.get("max_mercenaries_per_type", 2)))
 			for mercenary_id in mercenary_defs.keys():
-				if not mercenaries.has(str(mercenary_id)):
+				if mercenaries.count(str(mercenary_id)) < max_per_type:
 					candidates.append(str(mercenary_id))
 			if not candidates.is_empty():
 				candidates.shuffle()
@@ -3001,7 +3048,7 @@ func _hud_state() -> Dictionary:
 		"passive_summary": " · ".join(passive_parts),
 		"mercenary_summary": _shop_mercenary_info().get("names", ""),
 		"mercenary_count": mercenaries.size(),
-		"mercenary_max": int(shop_data.get("max_mercenaries", 3)),
+		"mercenary_max": 0,
 		"skills": active_skills.size(),
 		"cards": card_levels.size(),
 		"auto_attack": _auto_attack,

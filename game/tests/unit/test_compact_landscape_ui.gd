@@ -283,7 +283,7 @@ func test_compact_shop_uses_visible_grid_cards_and_touch_sized_actions() -> void
 			hired,
 			rng
 		)
-		shop.show_shop(offers, 500, 25, {"count": 3, "max": 3, "names": "村勇 · 客兵 · 香兵"})
+		shop.show_shop(offers, 500, 25, {"count": 3, "max": 0, "names": "村勇 · 客兵 · 香兵"})
 		shop.call("_apply_responsive_layout_for", viewport_size, screen_size, safe)
 		await wait_process_frames(3)
 
