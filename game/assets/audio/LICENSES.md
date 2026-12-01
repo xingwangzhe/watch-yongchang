@@ -21,8 +21,10 @@ CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 - Runtime file: `game/assets/audio/bgm_watch.ogg`
 - License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - Use: main menu, character select, and pre-run scenes; looped in game.
-- Changes: original demo MP3 re-encoded to Ogg Vorbis; audio content unchanged.
-- SHA-256: `5351dd48614a513cd805dc10e9aefcd6690868d9f0c5b31a5aabc9fedeefa25a`
+- Changes: original demo MP3 re-encoded to Ogg Vorbis, then re-encoded to
+  Ogg Vorbis quality 2 (~96 kbps VBR) to cut the Web build's transfer size;
+  audio content unchanged.
+- SHA-256: `2d8c5f6e6b37e7a0c5efbbdc8abf9bdbf7aa06de2ce59e6b01961c640de5768b`
 - Rights note: the official page also offers CC BY 3.0 and OGA-BY 3.0; this
   project elects CC BY 4.0. No samples or edits beyond container re-encoding.
 
@@ -34,8 +36,9 @@ CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 - Runtime file: `game/assets/audio/bgm_about.ogg`
 - License: CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
 - Use: about-page credits music; looped in game.
-- Changes: original OGG data retained; no audio-data modification.
-- SHA-256: `21af784efac14e8a168ee1992cb002b521172a2ff39dc68ab603218c215d6335`
+- Changes: original OGG re-encoded to Ogg Vorbis quality 2 (~96 kbps VBR) to cut
+  the Web build's transfer size; audio content unchanged.
+- SHA-256: `bc3bacd67980780bd22585c78e2edff84b8a82714ce33952a7063a95642282f9`
 
 ### Hard Battle 1
 
@@ -46,8 +49,9 @@ CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 - Runtime file: `game/assets/audio/bgm_battle.ogg`
 - License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
 - Use: 1559 combat BGM; looped in game.
-- Changes: original OGG data retained; no audio-data modification.
-- SHA-256: `f26e56b12a10811403dfb1ae3c23a9af4ec0721fcbdb17001b2888917efdd36e`
+- Changes: original OGG re-encoded to Ogg Vorbis quality 2 (~96 kbps VBR) to cut
+  the Web build's transfer size; audio content unchanged.
+- SHA-256: `97640d96532d1581ad2251e1844286e2d0400f03c9498ed9551df8b06bc849cb`
 
 ## Shipped SFX / 成品音效
 

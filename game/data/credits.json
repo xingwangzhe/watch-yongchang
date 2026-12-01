@@ -381,8 +381,8 @@
       "file": "res://assets/audio/bgm_watch.ogg",
       "usage_zh": "主菜单、选择页与守夜前场景",
       "usage_en": "Main menu, character select, and pre-run scenes",
-      "changes_zh": "原 Demo MP3 转码为 Ogg Vorbis；音频内容未改；游戏内循环播放",
-      "changes_en": "Original demo MP3 re-encoded to Ogg Vorbis; audio content unchanged; looped in game"
+      "changes_zh": "原 Demo MP3 转码为 Ogg Vorbis，再以 Ogg Vorbis q2（~96 kbps VBR）重编码以压缩 Web 传输体积；音频内容未改；游戏内循环播放",
+      "changes_en": "Original demo MP3 re-encoded to Ogg Vorbis, then re-encoded to Ogg Vorbis quality 2 (~96 kbps VBR) to cut the Web build's transfer size; audio content unchanged; looped in game"
     },
     {
       "title": "Hard Battle 1",
@@ -393,8 +393,8 @@
       "file": "res://assets/audio/bgm_battle.ogg",
       "usage_zh": "1559 正篇战斗背景音乐",
       "usage_en": "1559 combat background music",
-      "changes_zh": "原始 OGG 文件；未改音频数据；游戏内循环播放",
-      "changes_en": "Original OGG file; audio data unchanged; looped in game"
+      "changes_zh": "原始 OGG 以 Ogg Vorbis q2（~96 kbps VBR）重编码以压缩 Web 传输体积；音频内容未改；游戏内循环播放",
+      "changes_en": "Original OGG re-encoded to Ogg Vorbis quality 2 (~96 kbps VBR) to cut the Web build's transfer size; audio content unchanged; looped in game"
     },
     {
       "title": "Views From Atop the Jade Kings Throne",
@@ -405,8 +405,8 @@
       "file": "res://assets/audio/bgm_about.ogg",
       "usage_zh": "关于页专属滚幕音乐",
       "usage_en": "About-page credits music",
-      "changes_zh": "原始 OGG 文件；音频内容未改；游戏内循环播放",
-      "changes_en": "Original OGG file; audio content unchanged; looped in game"
+      "changes_zh": "原始 OGG 以 Ogg Vorbis q2（~96 kbps VBR）重编码以压缩 Web 传输体积；音频内容未改；游戏内循环播放",
+      "changes_en": "Original OGG re-encoded to Ogg Vorbis quality 2 (~96 kbps VBR) to cut the Web build's transfer size; audio content unchanged; looped in game"
     }
   ],
   "sfx": [
