@@ -83,9 +83,11 @@ var _codex_open := false
 var _binding_labels: Dictionary = {}
 var _capture_action := ""
 var web_platform_override := -1
+var _compact_layout := false
 var _portrait_layout := false
 var _portrait_menu_scroll: ScrollContainer
 var _portrait_menu_stack: VBoxContainer
+var _compact_menu_grid: GridContainer
 var _settings_column: VBoxContainer
 var _settings_grow: Control
 
@@ -101,6 +103,7 @@ func _ready() -> void:
 	_build_watch_panel()
 	_build_footer()
 	_build_portrait_menu_scroll()
+	_build_compact_menu_grid()
 	_build_settings_overlay()
 	_build_controls_overlay()
 	_build_tutorial_overlay()
@@ -133,6 +136,12 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 			size = Vector2(DisplayServer.window_get_size())
 	if size.x <= 0.0 or size.y <= 0.0:
 		size = viewport_size
+	if UILayout.is_compact_landscape(size):
+		_apply_compact_landscape_layout(viewport_size, size)
+		return
+	_compact_layout = false
+	if is_instance_valid(_compact_menu_grid):
+		_compact_menu_grid.visible = false
 	var portrait := size.y > size.x
 	if not portrait:
 		_portrait_layout = false
@@ -140,8 +149,8 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 			_portrait_menu_scroll.visible = false
 			var desktop_buttons := _menu_buttons()
 			for button in desktop_buttons:
-				if button.get_parent() == _portrait_menu_stack:
-					_portrait_menu_stack.remove_child(button)
+				if button.get_parent() != self:
+					button.get_parent().remove_child(button)
 					add_child(button)
 		UILayout.scale_theme_fonts(self, 1.0)
 		$BrandMark.visible = true
@@ -178,6 +187,20 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 			_settings_close_button.custom_minimum_size = Vector2(42.0, 38.0)
 			_renderer_option.custom_minimum_size = Vector2(206.0, 36.0)
 			_orientation_option.custom_minimum_size = Vector2(206.0, 36.0)
+			_settings_column.add_theme_constant_override("separation", 8)
+			for row_node in _settings_column.get_children():
+				if row_node is HBoxContainer:
+					(row_node as HBoxContainer).custom_minimum_size.y = 40.0
+					(row_node as HBoxContainer).add_theme_constant_override("separation", 16)
+			for option in [_fps_option, _renderer_option, _orientation_option, _language_option]:
+				option.custom_minimum_size = Vector2(206.0, 36.0)
+			for slider in [_bgm_slider, _sfx_slider]:
+				slider.custom_minimum_size.y = 0.0
+			for toggle in [_fullscreen_toggle, _vsync_toggle, _touch_hud_toggle, _touch_hud_auto_hide_toggle]:
+				toggle.custom_minimum_size.y = 0.0
+			_renderer_restart_button.custom_minimum_size.y = 34.0
+		_controls_settings_button.custom_minimum_size = Vector2(220.0, 48.0)
+		_back_button.custom_minimum_size = Vector2(236.0, 48.0)
 		_apply_controls_responsive_layout(viewport_size, size, Vector4.ZERO, 1.0, false)
 		return
 	_portrait_layout = true
@@ -263,6 +286,186 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 	_apply_controls_responsive_layout(viewport_size, size, safe_insets, scale, true)
 
 
+func _apply_compact_landscape_layout(viewport_size: Vector2, screen_size: Vector2) -> void:
+	_compact_layout = true
+	_portrait_layout = false
+	var scale := UILayout.display_scale(viewport_size, screen_size)
+	var safe := _read_safe_area_insets(viewport_size, screen_size)
+	UILayout.scale_theme_fonts(self, 1.0 / scale)
+	if is_instance_valid(_portrait_menu_scroll):
+		_portrait_menu_scroll.visible = false
+	$BrandMark.visible = false
+	$WatchPanel.visible = false
+	$Build.visible = false
+	$Hint.visible = false
+	$Era.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	$Tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	$Era.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	$Tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	$Title.add_theme_font_size_override("font_size", maxi(42, roundi(58.0 / scale)))
+	$TitleShadow.add_theme_font_size_override("font_size", maxi(42, roundi(58.0 / scale)))
+	$Era.add_theme_font_size_override("font_size", maxi(16, roundi(16.0 / scale)))
+	$Tagline.add_theme_font_size_override("font_size", maxi(15, roundi(15.0 / scale)))
+	var left := UILayout.display_units(16.0 + safe.x, scale)
+	var top := UILayout.display_units(14.0 + safe.y, scale)
+	var title_group_css := clampf(screen_size.x * 0.38, 240.0, 360.0)
+	var title_group := UILayout.display_units(title_group_css, scale)
+	var seal_w := UILayout.display_units(44.0, scale)
+	var seal_h := UILayout.display_units(62.0, scale)
+	var title_x := left + seal_w + UILayout.display_units(10.0, scale)
+	UILayout.place($Seal, left, top, seal_w, seal_h)
+	UILayout.place(
+		$TitleShadow,
+		title_x,
+		top - UILayout.display_units(3.0, scale),
+		title_group - seal_w,
+		UILayout.display_units(64.0, scale)
+	)
+	UILayout.place(
+		$Title,
+		title_x - UILayout.display_units(2.0, scale),
+		top - UILayout.display_units(5.0, scale),
+		title_group - seal_w,
+		UILayout.display_units(64.0, scale)
+	)
+	UILayout.place(
+		$Era,
+		left,
+		top + UILayout.display_units(72.0, scale),
+		title_group,
+		UILayout.display_units(28.0, scale)
+	)
+	UILayout.place(
+		$Tagline,
+		left,
+		top + UILayout.display_units(100.0, scale),
+		title_group,
+		UILayout.display_units(46.0, scale)
+	)
+	UILayout.place(
+		$TitleRule,
+		left,
+		top + UILayout.display_units(150.0, scale),
+		title_group,
+		UILayout.display_units(1.0, scale)
+	)
+	$Era.custom_minimum_size.y = UILayout.display_units(28.0, scale)
+	$Tagline.custom_minimum_size.y = UILayout.display_units(46.0, scale)
+
+	_compact_menu_grid.visible = true
+	_compact_menu_grid.columns = 2
+	_compact_menu_grid.add_theme_constant_override("h_separation", roundi(UILayout.display_units(8.0, scale)))
+	_compact_menu_grid.add_theme_constant_override("v_separation", roundi(UILayout.display_units(8.0, scale)))
+	var buttons := _menu_buttons()
+	for button in buttons:
+		if button.get_parent() != _compact_menu_grid:
+			if button.get_parent() != null:
+				button.get_parent().remove_child(button)
+			_compact_menu_grid.add_child(button)
+		button.visible = true
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		button.custom_minimum_size = Vector2(
+			0.0,
+			UILayout.display_units(44.0, scale)
+		)
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.add_theme_font_size_override("font_size", maxi(15, roundi(16.0 / scale)))
+	for index in range(buttons.size()):
+		var button := buttons[index]
+		button.focus_neighbor_left = NodePath("")
+		button.focus_neighbor_right = NodePath("")
+		button.focus_neighbor_top = NodePath("")
+		button.focus_neighbor_bottom = NodePath("")
+		var column := index % 2
+		if column > 0:
+			button.focus_neighbor_left = button.get_path_to(buttons[index - 1])
+		if column == 0 and index + 1 < buttons.size():
+			button.focus_neighbor_right = button.get_path_to(buttons[index + 1])
+		if index >= 2:
+			button.focus_neighbor_top = button.get_path_to(buttons[index - 2])
+		if index + 2 < buttons.size():
+			button.focus_neighbor_bottom = button.get_path_to(buttons[index + 2])
+		if column == 0 and index == buttons.size() - 1:
+			button.focus_neighbor_right = button.get_path_to(buttons[0])
+	var grid_left := left + title_group + UILayout.display_units(20.0, scale)
+	var grid_right := viewport_size.x - UILayout.display_units(16.0 + safe.z, scale)
+	var grid_width := maxf(1.0, grid_right - grid_left)
+	var grid_available_top := top + UILayout.display_units(8.0, scale)
+	var grid_bottom := viewport_size.y - UILayout.display_units(12.0 + safe.w, scale)
+	var grid_rows := ceili(float(buttons.size()) / 2.0)
+	var row_height_css := 44.0
+	var row_gap_css := 8.0
+	var grid_content_height := UILayout.display_units(
+		float(grid_rows) * row_height_css + float(maxi(0, grid_rows - 1)) * row_gap_css,
+		scale
+	)
+	var grid_top := grid_available_top + maxf(
+		0.0,
+		(grid_bottom - grid_available_top - grid_content_height) * 0.5
+	)
+	UILayout.place(
+		_compact_menu_grid,
+		grid_left,
+		grid_top,
+		grid_width,
+		maxf(1.0, grid_content_height)
+	)
+	_apply_compact_settings_layout(viewport_size, screen_size, safe, scale)
+	_apply_controls_responsive_layout(viewport_size, screen_size, safe, scale, true)
+
+
+func _apply_compact_settings_layout(
+	viewport_size: Vector2,
+	screen_size: Vector2,
+	safe: Vector4,
+	scale: float
+) -> void:
+	if not is_instance_valid(_settings_panel):
+		return
+	var panel_width := minf(screen_size.x - safe.x - safe.z - 24.0, 760.0)
+	var panel_height := screen_size.y - safe.y - safe.w - 20.0
+	var panel_size := Vector2(
+		UILayout.display_units(panel_width, scale),
+		UILayout.display_units(panel_height, scale)
+	)
+	var panel_left := UILayout.display_units((screen_size.x - panel_width) * 0.5 + safe.x, scale)
+	var panel_top := UILayout.display_units(safe.y + 10.0, scale)
+	UILayout.place(_settings_panel, panel_left, panel_top, panel_size.x, panel_size.y)
+	_settings_panel.custom_minimum_size = panel_size
+	_settings_grow.visible = false
+	_settings_grow.custom_minimum_size = Vector2.ZERO
+	_settings_close_button.custom_minimum_size = Vector2(
+		UILayout.display_units(44.0, scale),
+		UILayout.display_units(44.0, scale)
+	)
+	_settings_column.add_theme_constant_override("separation", roundi(UILayout.display_units(6.0, scale)))
+	for row_node in _settings_column.get_children():
+		if row_node is HBoxContainer:
+			(row_node as HBoxContainer).custom_minimum_size.y = UILayout.display_units(42.0, scale)
+			(row_node as HBoxContainer).add_theme_constant_override(
+				"separation", roundi(UILayout.display_units(8.0, scale))
+			)
+	for option in [_fps_option, _renderer_option, _orientation_option, _language_option]:
+		option.custom_minimum_size = Vector2(
+			UILayout.display_units(170.0, scale),
+			UILayout.display_units(40.0, scale)
+		)
+	for slider in [_bgm_slider, _sfx_slider]:
+		slider.custom_minimum_size.y = UILayout.display_units(40.0, scale)
+	for toggle in [_fullscreen_toggle, _vsync_toggle, _touch_hud_toggle, _touch_hud_auto_hide_toggle]:
+		toggle.custom_minimum_size.y = UILayout.display_units(38.0, scale)
+	_renderer_restart_button.custom_minimum_size.y = UILayout.display_units(40.0, scale)
+	_controls_settings_button.custom_minimum_size = Vector2(
+		UILayout.display_units(180.0, scale),
+		UILayout.display_units(44.0, scale)
+	)
+	_back_button.custom_minimum_size = Vector2(
+		UILayout.display_units(180.0, scale),
+		UILayout.display_units(44.0, scale)
+	)
+
+
 func _build_portrait_menu_scroll() -> void:
 	_portrait_menu_scroll = ScrollContainer.new()
 	_portrait_menu_scroll.name = "PortraitMenuScroll"
@@ -278,6 +481,16 @@ func _build_portrait_menu_scroll() -> void:
 	_portrait_menu_stack.name = "PortraitMenuButtons"
 	_portrait_menu_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_portrait_menu_scroll.add_child(_portrait_menu_stack)
+
+
+func _build_compact_menu_grid() -> void:
+	_compact_menu_grid = GridContainer.new()
+	_compact_menu_grid.name = "CompactMenuGrid"
+	_compact_menu_grid.columns = 2
+	_compact_menu_grid.visible = false
+	_compact_menu_grid.z_index = 2
+	_compact_menu_grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_compact_menu_grid)
 
 
 func _apply_controls_responsive_layout(

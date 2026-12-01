@@ -43,6 +43,32 @@ func _css_view_size() -> Vector2:
 func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 	if css_size.x <= 0.0 or css_size.y <= 0.0:
 		return
+	if UILayout.is_compact_landscape(css_size):
+		var compact_scale_x := view_size.x / css_size.x
+		var compact_scale_y := view_size.y / css_size.y
+		var compact_safe := UILayout.safe_area_insets()
+		var side_css := clampf(css_size.x * 0.23, 170.0, 240.0)
+		var panel_height_css := clampf(css_size.y * 0.28, 96.0, 122.0)
+		var bottom_css := compact_safe.w + 8.0
+		for panel in [_backing, _panel]:
+			panel.anchor_top = 1.0
+			panel.anchor_bottom = 1.0
+			panel.offset_left = (side_css + compact_safe.x) * compact_scale_x
+			panel.offset_right = -(side_css + compact_safe.z) * compact_scale_x
+			panel.offset_top = -(panel_height_css + bottom_css) * compact_scale_y
+			panel.offset_bottom = -bottom_css * compact_scale_y
+		_speaker.add_theme_font_size_override("font_size", maxi(14, roundi(15.0 / compact_scale_x)))
+		_category.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / compact_scale_x)))
+		_source.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / compact_scale_x)))
+		_body.add_theme_font_size_override("font_size", maxi(14, roundi(15.0 / compact_scale_x)))
+		_body.custom_minimum_size.y = 38.0 * compact_scale_y
+		_speaker.custom_minimum_size.x = 104.0 * compact_scale_x
+		_source.custom_minimum_size.x = 190.0 * compact_scale_x
+		_margin.add_theme_constant_override("margin_left", roundi(12.0 * compact_scale_x))
+		_margin.add_theme_constant_override("margin_right", roundi(12.0 * compact_scale_x))
+		_margin.add_theme_constant_override("margin_top", roundi(7.0 * compact_scale_y))
+		_margin.add_theme_constant_override("margin_bottom", roundi(6.0 * compact_scale_y))
+		return
 	if css_size.x >= css_size.y:
 		_backing.offset_left = 210.0
 		_backing.offset_right = -210.0

@@ -27,6 +27,7 @@ var _mobile_scroll: ScrollContainer
 var _mobile_stack: VBoxContainer
 var _card_slots: Array[Control] = []
 var _portrait_layout := false
+var _compact_landscape_layout := false
 var _display_scale := 1.0
 
 
@@ -254,6 +255,7 @@ func _apply_responsive_layout_for(
 		return
 	_display_scale = UILayout.display_scale(viewport_size, screen_size)
 	_portrait_layout = screen_size.y > screen_size.x
+	_compact_landscape_layout = UILayout.is_compact_landscape(screen_size)
 	if _portrait_layout:
 		var margin_left := UILayout.display_units(12.0 + safe_insets.x, _display_scale)
 		var margin_right := UILayout.display_units(12.0 + safe_insets.z, _display_scale)
@@ -306,6 +308,8 @@ func _apply_responsive_layout_for(
 			slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			slot.size = card_size
 		_card_row.visible = false
+	elif _compact_landscape_layout:
+		_apply_compact_landscape_layout(viewport_size, screen_size, safe_insets, _display_scale)
 	else:
 		UILayout.place(_column, 54.0, 24.0, 1172.0, 672.0, 0.5, 0.5)
 		_column.add_theme_constant_override("separation", 8)
@@ -316,6 +320,7 @@ func _apply_responsive_layout_for(
 		for label in [_title, _subtitle, _pool_label, _hint]:
 			label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_hint.visible = true
+		_pool_label.visible = true
 		_mobile_scroll.visible = false
 		_card_row.visible = true
 		for index in range(_cards.size()):
@@ -332,6 +337,19 @@ func _apply_responsive_layout_for(
 			card.pivot_offset = Vector2.ZERO
 			for node in card.find_children("*", "Control", true, false):
 				var control := node as Control
+				var base_anchors: Vector4 = control.get_meta(
+					"mobile_base_anchors",
+					Vector4(
+						control.anchor_left,
+						control.anchor_top,
+						control.anchor_right,
+						control.anchor_bottom
+					)
+				)
+				control.anchor_left = base_anchors.x
+				control.anchor_top = base_anchors.y
+				control.anchor_right = base_anchors.z
+				control.anchor_bottom = base_anchors.w
 				var base_offsets: Vector4 = control.get_meta("mobile_base_offsets", Vector4.ZERO)
 				control.offset_left = base_offsets.x
 				control.offset_top = base_offsets.y
@@ -340,6 +358,141 @@ func _apply_responsive_layout_for(
 				control.custom_minimum_size = control.get_meta("mobile_base_minimum", Vector2.ZERO)
 				if control is Label:
 					control.add_theme_font_size_override("font_size", int(control.get_meta("mobile_base_font_size", 12)))
+			(card.find_child("CardCultureLabel", true, false) as Label).visible = true
+			(card.find_child("CardCulture", true, false) as Label).visible = true
+			(card.find_child("CardTitleRule", true, false) as Control).visible = true
+
+
+func _apply_compact_landscape_layout(
+	viewport_size: Vector2,
+	screen_size: Vector2,
+	safe_insets: Vector4,
+	scale: float
+) -> void:
+	var left := UILayout.display_units(12.0 + safe_insets.x, scale)
+	var right := UILayout.display_units(12.0 + safe_insets.z, scale)
+	var top := UILayout.display_units(8.0 + safe_insets.y, scale)
+	var bottom := UILayout.display_units(8.0 + safe_insets.w, scale)
+	UILayout.place(
+		_column,
+		left,
+		top,
+		viewport_size.x - left - right,
+		viewport_size.y - top - bottom
+	)
+	_column.add_theme_constant_override("separation", roundi(UILayout.display_units(4.0, scale)))
+	_title.add_theme_font_size_override("font_size", maxi(20, roundi(24.0 / scale)))
+	_subtitle.add_theme_font_size_override("font_size", maxi(13, roundi(14.0 / scale)))
+	_pool_label.visible = false
+	_hint.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale)))
+	_hint.visible = true
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for label in [_title, _subtitle, _hint]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_card_row.visible = true
+	_card_row.add_theme_constant_override("separation", roundi(UILayout.display_units(8.0, scale)))
+	_card_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_mobile_scroll.visible = false
+	var card_gap := 8.0
+	var card_width := (screen_size.x - 24.0 - safe_insets.x - safe_insets.z - card_gap * 2.0) / 3.0
+	var card_height := clampf(screen_size.y - 110.0, 215.0, 300.0)
+	for index in range(_cards.size()):
+		var card := _cards[index]
+		var slot := _card_slots[index]
+		if card.get_parent() == slot:
+			slot.remove_child(card)
+		if card.get_parent() != _card_row:
+			if card.get_parent() != null:
+				card.get_parent().remove_child(card)
+			_card_row.add_child(card)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(
+			UILayout.display_units(card_width, scale),
+			UILayout.display_units(card_height, scale)
+		)
+		card.scale = Vector2.ONE
+		card.pivot_offset = Vector2.ZERO
+		_apply_compact_card_layout(card, card_width, card_height, scale)
+		if index < 3:
+			card.focus_neighbor_left = card.get_path_to(_cards[(index + 2) % 3])
+			card.focus_neighbor_right = card.get_path_to(_cards[(index + 1) % 3])
+
+
+func _apply_compact_card_layout(
+	card: Button,
+	card_width_css: float,
+	card_height_css: float,
+	scale: float
+) -> void:
+	var base_w := UILayout.display_units(card_width_css, scale)
+	var base_h := UILayout.display_units(card_height_css, scale)
+	var footer_x := 12.0
+	var footer_width := maxf(1.0, card_width_css - footer_x * 2.0)
+	var footer_gap := 6.0
+	var category_width := clampf(card_width_css * 0.20, 52.0, 68.0)
+	var rarity_width := clampf(card_width_css * 0.29, 76.0, 104.0)
+	var level_width := maxf(42.0, footer_width - category_width - rarity_width - footer_gap * 2.0)
+	var rarity_x := footer_x + level_width + footer_gap
+	var category_x := rarity_x + rarity_width + footer_gap
+	var rects := {
+		"CardAccent": Vector4(0, 0, card_width_css, 3),
+		"CardNumber": Vector4(10, 5, 22, 16),
+		"CardFamily": Vector4(maxf(70.0, card_width_css - 116.0), 5, 106, 16),
+		"CardIconPlate": Vector4(12, 28, 56, 56),
+		"CardKind": Vector4(78, 28, maxf(1.0, card_width_css - 90.0), 16),
+		"CardTitle": Vector4(78, 44, maxf(1.0, card_width_css - 90.0), 50),
+		"CardTitleRule": Vector4(0, 0, 1, 1),
+		"CardDescription": Vector4(12, 100, maxf(1.0, card_width_css - 24.0), 68),
+		"CardEffect": Vector4(12, 172, maxf(1.0, card_width_css - 24.0), 36),
+		"CardMetaRule": Vector4(12, card_height_css - 44, maxf(1.0, card_width_css - 24.0), 1),
+		"CardLevel": Vector4(footer_x, card_height_css - 39, level_width, 16),
+		"CardRarity": Vector4(rarity_x, card_height_css - 39, rarity_width, 16),
+		"CardCategory": Vector4(category_x, card_height_css - 39, category_width, 16),
+	}
+	for control_name in rects:
+		var rect: Vector4 = rects[control_name]
+		var control := card.find_child(str(control_name), true, false) as Control
+		if control == null:
+			continue
+		UILayout.place_in(
+			control,
+			UILayout.display_units(rect.x, scale),
+			UILayout.display_units(rect.y, scale),
+			UILayout.display_units(rect.z, scale),
+			UILayout.display_units(rect.w, scale),
+			base_w,
+			base_h
+		)
+	var icon := card.find_child("CardIcon", true, false) as TextureRect
+	icon.custom_minimum_size = Vector2.ONE * UILayout.display_units(42.0, scale)
+	var font_map := {
+		"CardNumber": 10.0,
+		"CardFamily": 10.0,
+		"CardKind": 10.0,
+		"CardTitle": 18.0,
+		"CardDescription": 13.0,
+		"CardEffect": 12.0,
+		"CardLevel": 10.0,
+		"CardRarity": 10.0,
+		"CardCategory": 9.0,
+	}
+	for control_name in font_map:
+		var label := card.find_child(str(control_name), true, false) as Label
+		if label != null:
+			label.add_theme_font_size_override(
+				"font_size",
+				maxi(9, roundi(float(font_map[control_name]) / scale))
+			)
+	(card.find_child("CardTitle", true, false) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	(card.find_child("CardDescription", true, false) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	(card.find_child("CardEffect", true, false) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	(card.find_child("CardKind", true, false) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	(card.find_child("CardCategory", true, false) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	(card.find_child("CardNumber", true, false) as Label).visible = true
+	(card.find_child("CardTitleRule", true, false) as Control).visible = false
+	(card.find_child("CardCultureLabel", true, false) as Label).visible = false
+	(card.find_child("CardCulture", true, false) as Label).visible = false
 
 
 func _build_card(card: Button, index: int) -> void:
@@ -453,6 +606,10 @@ func _build_card(card: Button, index: int) -> void:
 func _cache_mobile_card_layout(card: Button) -> void:
 	for node in card.find_children("*", "Control", true, false):
 		var control := node as Control
+		control.set_meta("mobile_base_anchors", Vector4(
+			control.anchor_left, control.anchor_top,
+			control.anchor_right, control.anchor_bottom
+		))
 		control.set_meta("mobile_base_offsets", Vector4(
 			control.offset_left, control.offset_top,
 			control.offset_right, control.offset_bottom

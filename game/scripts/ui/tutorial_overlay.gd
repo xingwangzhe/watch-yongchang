@@ -37,6 +37,7 @@ var _panel: PanelContainer
 var _content_margin: MarginContainer
 var _content_scroll: ScrollContainer
 var _portrait := false
+var _compact_landscape := false
 var _ui_scale := 1.0
 var _layout_screen_size := Vector2.ZERO
 var _layout_safe := Vector4.ZERO
@@ -169,6 +170,7 @@ func _apply_responsive_layout_for(viewport_size: Vector2, screen_size: Vector2, 
 	_layout_safe = safe
 	_ui_scale = UILayout.display_scale(viewport_size, screen_size)
 	_portrait = screen_size.y > screen_size.x
+	_compact_landscape = UILayout.is_compact_landscape(screen_size)
 	if _portrait:
 		var margin := UILayout.display_units(8.0, _ui_scale)
 		var safe_top := UILayout.display_units(safe.y + 9.0, _ui_scale)
@@ -209,16 +211,77 @@ func _apply_responsive_layout_for(viewport_size: Vector2, screen_size: Vector2, 
 		content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	elif _compact_landscape:
+		_apply_compact_landscape_layout(viewport_size, screen_size, safe)
 	else:
 		var tabs := _tabs[0].get_parent() as GridContainer
 		tabs.columns = PAGE_COUNT
 		_hint.visible = true
 		UILayout.place(_panel, 120.0, 55.0, 1040.0, 610.0, 0.5, 0.5)
+		_content_margin.add_theme_constant_override("margin_left", 24)
+		_content_margin.add_theme_constant_override("margin_right", 24)
+		_content_margin.add_theme_constant_override("margin_top", 20)
+		_content_margin.add_theme_constant_override("margin_bottom", 16)
 		_skip_button.custom_minimum_size = Vector2(146.0, 44.0)
 		_prev_button.custom_minimum_size = Vector2(108.0, 44.0)
 		_next_button.custom_minimum_size = Vector2(150.0, 44.0)
+		for button in [_skip_button, _prev_button, _next_button]:
+			button.add_theme_font_size_override("font_size", 16)
+		for tab in _tabs:
+			tab.custom_minimum_size.y = 40.0
+			tab.add_theme_font_size_override("font_size", 16)
 		_title_label.add_theme_font_size_override("font_size", 29)
 		_page_title.add_theme_font_size_override("font_size", 28)
+		_body.add_theme_font_size_override("font_size", 17)
+		_note.add_theme_font_size_override("font_size", 12)
+		_kicker_label.add_theme_font_size_override("font_size", 12)
+		_page_label.add_theme_font_size_override("font_size", 12)
+
+
+func _apply_compact_landscape_layout(
+	viewport_size: Vector2,
+	screen_size: Vector2,
+	safe: Vector4
+) -> void:
+	var scale := _ui_scale
+	var left := UILayout.display_units(10.0 + safe.x, scale)
+	var right := UILayout.display_units(10.0 + safe.z, scale)
+	var top := UILayout.display_units(8.0 + safe.y, scale)
+	var bottom := UILayout.display_units(8.0 + safe.w, scale)
+	UILayout.place(
+		_panel,
+		left,
+		top,
+		viewport_size.x - left - right,
+		viewport_size.y - top - bottom
+	)
+	_content_margin.add_theme_constant_override("margin_left", roundi(UILayout.display_units(10.0, scale)))
+	_content_margin.add_theme_constant_override("margin_right", roundi(UILayout.display_units(10.0, scale)))
+	_content_margin.add_theme_constant_override("margin_top", roundi(UILayout.display_units(6.0, scale)))
+	_content_margin.add_theme_constant_override("margin_bottom", roundi(UILayout.display_units(6.0, scale)))
+	_hint.visible = false
+	var tabs := _tabs[0].get_parent() as GridContainer
+	tabs.columns = PAGE_COUNT
+	tabs.add_theme_constant_override("h_separation", roundi(UILayout.display_units(5.0, scale)))
+	tabs.add_theme_constant_override("v_separation", roundi(UILayout.display_units(5.0, scale)))
+	_footer.add_theme_constant_override("separation", roundi(UILayout.display_units(4.0, scale)))
+	_skip_button.custom_minimum_size = Vector2(82.0 / scale, UILayout.display_units(40.0, scale))
+	_prev_button.custom_minimum_size = Vector2(64.0 / scale, UILayout.display_units(40.0, scale))
+	_next_button.custom_minimum_size = Vector2(98.0 / scale, UILayout.display_units(40.0, scale))
+	for button in [_skip_button, _prev_button, _next_button]:
+		button.add_theme_font_size_override("font_size", maxi(12, roundi(13.0 / scale)))
+	for tab in _tabs:
+		tab.custom_minimum_size.y = UILayout.display_units(38.0, scale)
+		tab.add_theme_font_size_override("font_size", maxi(12, roundi(13.0 / scale)))
+	_body.add_theme_font_size_override("font_size", maxi(14, roundi(15.0 / scale)))
+	_body.add_theme_constant_override("line_spacing", roundi(UILayout.display_units(3.0, scale)))
+	_page_title.add_theme_font_size_override("font_size", maxi(16, roundi(18.0 / scale)))
+	_title_label.add_theme_font_size_override("font_size", maxi(18, roundi(20.0 / scale)))
+	_kicker_label.add_theme_font_size_override("font_size", maxi(10, roundi(11.0 / scale)))
+	_page_label.add_theme_font_size_override("font_size", maxi(10, roundi(11.0 / scale)))
+	_note.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale)))
+	_content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
 
 func _build() -> void:

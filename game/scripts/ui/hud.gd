@@ -57,6 +57,7 @@ var _weapon_signature := ""
 var _last_boss_visible := false
 var _pause_button: Button
 var _portrait_layout := false
+var _compact_landscape_layout := false
 var _score_box: VBoxContainer
 var _score_stats_row: HBoxContainer
 var _portrait_resources_row: HBoxContainer
@@ -72,6 +73,9 @@ var _xp_row: HBoxContainer
 var _portrait_notice_layout := Vector4.ZERO
 var _portrait_notice_scale := 1.0
 var _portrait_safe_bottom := 0.0
+var _compact_notice_layout := Vector4.ZERO
+var _compact_notice_scale := 1.0
+var _compact_safe_bottom := 0.0
 
 
 func _ready() -> void:
@@ -111,6 +115,10 @@ func _apply_responsive_layout_for(
 	safe_insets: Vector4 = Vector4.ZERO
 ) -> void:
 	if viewport_size.x >= viewport_size.y:
+		if UILayout.is_compact_landscape(size):
+			_apply_compact_landscape_layout(viewport_size, size, safe_insets)
+			return
+		_compact_landscape_layout = false
 		_portrait_layout = false
 		_set_portrait_health_layout(false)
 		_set_portrait_resource_layout(false)
@@ -126,6 +134,11 @@ func _apply_responsive_layout_for(
 		_xp_bar.custom_minimum_size = Vector2(120, 5)
 		_oil_meter.custom_minimum_size = Vector2(168, 18)
 		_scale_meter.custom_minimum_size = Vector2(150, 18)
+		_hp_label.custom_minimum_size = Vector2(66, 16)
+		_level_label.custom_minimum_size = Vector2(46, 15)
+		_shield_label.custom_minimum_size = Vector2(58, 14)
+		_pause_button.custom_minimum_size = Vector2(44, 44)
+		_banner_panel.custom_minimum_size = Vector2.ZERO
 		_set_portrait_icon_size("HealthIcon", 14.0, 1.0)
 		_set_portrait_icon_size("LevelIcon", 13.0, 1.0)
 		_set_portrait_icon_size("KillIcon", 12.0, 1.0)
@@ -138,12 +151,23 @@ func _apply_responsive_layout_for(
 		UILayout.place(_root.get_node("TimerChip"), 520, 10, 240, 50, 0.5, 0.0)
 		UILayout.place(_root.get_node("ScoreChip"), 846, 10, 198, 52)
 		_minimap.visible = true
+		_minimap.custom_minimum_size = Vector2(212, 144)
 		UILayout.place(_minimap, 1054, 10, 212, 144, 1.0, 0.0)
 		UILayout.place(_root.get_node("OilChip"), 14, 658, 182, 44, 0.0, 1.0)
 		UILayout.place(_root.get_node("ScaleChip"), 202, 658, 168, 44, 0.0, 1.0)
 		var landscape_weapon_row := _root.get_node("WeaponRow") as Control
 		landscape_weapon_row.scale = Vector2.ONE
 		UILayout.place(landscape_weapon_row, 377.5, 650, 625, 48, 0.5, 1.0)
+		landscape_weapon_row.add_theme_constant_override("separation", 5)
+		for slot in _weapon_slots:
+			var panel := slot["root"] as PanelContainer
+			panel.size_flags_horizontal = Control.SIZE_FILL
+			panel.custom_minimum_size = Vector2(100, 48)
+			(slot["icon"] as TextureRect).custom_minimum_size = Vector2(20, 20)
+			var name_label := slot["name"] as Label
+			name_label.add_theme_font_size_override("font_size", 9)
+			name_label.custom_minimum_size = Vector2(0, 24)
+			(slot["level"] as Label).add_theme_font_size_override("font_size", 9)
 		UILayout.place(_passive_label, 190, 624, 900, 20, 0.5, 1.0)
 		_root.get_node("BuildChip").visible = true
 		UILayout.place(_root.get_node("BuildChip"), 1036, 660, 230, 38, 1.0, 1.0)
@@ -156,6 +180,7 @@ func _apply_responsive_layout_for(
 		return
 	# Portrait layout uses a single readable column above the playfield.
 	# Keep the lower area clear for the joystick and action controls.
+	_compact_landscape_layout = false
 	_portrait_layout = true
 	_set_portrait_health_layout(true)
 	_set_portrait_resource_layout(true)
@@ -232,7 +257,210 @@ func _apply_responsive_layout_for(
 		call_deferred("_layout_portrait_notices")
 
 
+func _apply_compact_landscape_layout(
+	viewport_size: Vector2,
+	screen_size: Vector2,
+	safe_insets: Vector4
+) -> void:
+	_compact_landscape_layout = true
+	_portrait_layout = false
+	_set_portrait_health_layout(false)
+	_set_portrait_resource_layout(true)
+	var scale := UILayout.display_scale(viewport_size, screen_size)
+	var safe := Vector4(
+		UILayout.display_units(safe_insets.x, scale),
+		UILayout.display_units(safe_insets.y, scale),
+		UILayout.display_units(safe_insets.z, scale),
+		UILayout.display_units(safe_insets.w, scale)
+	)
+	UILayout.scale_theme_fonts(_root, 1.0 / scale)
+	_apply_compact_hud_fonts(scale)
+	_hp_bar.custom_minimum_size = Vector2(
+		UILayout.display_units(92.0, scale),
+		UILayout.display_units(7.0, scale)
+	)
+	_xp_bar.custom_minimum_size = Vector2(
+		UILayout.display_units(68.0, scale),
+		UILayout.display_units(5.0, scale)
+	)
+	_oil_meter.custom_minimum_size = Vector2(
+		UILayout.display_units(56.0, scale),
+		UILayout.display_units(9.0, scale)
+	)
+	_scale_meter.custom_minimum_size = Vector2(
+		UILayout.display_units(52.0, scale),
+		UILayout.display_units(9.0, scale)
+	)
+	_portrait_resources_row.add_theme_constant_override(
+		"separation", roundi(UILayout.display_units(4.0, scale))
+	)
+	_oil_compact_row.add_theme_constant_override(
+		"separation", roundi(UILayout.display_units(3.0, scale))
+	)
+	_scale_compact_row.add_theme_constant_override(
+		"separation", roundi(UILayout.display_units(3.0, scale))
+	)
+	_set_compact_icon_size("HealthIcon", 14.0, scale)
+	_set_compact_icon_size("LevelIcon", 13.0, scale)
+	_set_compact_icon_size("KillIcon", 13.0, scale)
+	_set_compact_icon_size("MeritIcon", 13.0, scale)
+	_set_compact_icon_size("CoinIcon", 13.0, scale)
+	_set_compact_icon_size("OilIcon", 13.0, scale)
+	_set_compact_icon_size("ScaleIcon", 13.0, scale)
+	_hp_label.custom_minimum_size = Vector2(
+		UILayout.display_units(48.0, scale), UILayout.display_units(16.0, scale)
+	)
+	_level_label.custom_minimum_size = Vector2(
+		UILayout.display_units(42.0, scale), UILayout.display_units(15.0, scale)
+	)
+	_shield_label.custom_minimum_size = Vector2(
+		UILayout.display_units(42.0, scale), UILayout.display_units(14.0, scale)
+	)
+	var margin := 8.0
+	var gap := 6.0
+	var top := margin + safe_insets.y
+	var health_width := clampf(screen_size.x * 0.34, 236.0, 330.0)
+	var health_height := 50.0
+	var timer_width := clampf(screen_size.x * 0.18, 130.0, 180.0)
+	var timer_height := 48.0
+	var attack_width := clampf(screen_size.x * 0.24, 190.0, 250.0)
+	var attack_height := 38.0
+	var score_width := clampf(screen_size.x * 0.27, 214.0, 280.0)
+	var score_height := 64.0
+	var pause_size := 44.0
+	UILayout.place(
+		_root.get_node("TopLeftChip"),
+		UILayout.display_units(margin + safe_insets.x, scale),
+		UILayout.display_units(top, scale),
+		UILayout.display_units(health_width, scale),
+		UILayout.display_units(health_height, scale)
+	)
+	UILayout.place(
+		_root.get_node("TimerChip"),
+		UILayout.display_units((screen_size.x - timer_width) * 0.5 + safe_insets.x * 0.5 - safe_insets.z * 0.5, scale),
+		UILayout.display_units(top, scale),
+		UILayout.display_units(timer_width, scale),
+		UILayout.display_units(timer_height, scale)
+	)
+	var show_touch_pause := (
+		GameSettings.touch_hud_enabled
+		and not GameSettings.touch_hud_hidden_by_gamepad()
+	)
+	_pause_button.visible = show_touch_pause
+	_pause_button.custom_minimum_size = Vector2.ONE * UILayout.display_units(pause_size, scale)
+	UILayout.place(
+		_pause_button,
+		UILayout.display_units(screen_size.x - margin - safe_insets.z - pause_size, scale),
+		UILayout.display_units(top, scale),
+		UILayout.display_units(pause_size, scale),
+		UILayout.display_units(pause_size, scale)
+	)
+	var second_row := top + maxf(health_height, timer_height) + gap
+	var attack_x := margin + safe_insets.x
+	var score_x := screen_size.x - margin - safe_insets.z - score_width
+	UILayout.place(
+		_root.get_node("AttackModeChip"),
+		UILayout.display_units(attack_x, scale),
+		UILayout.display_units(second_row, scale),
+		UILayout.display_units(attack_width, scale),
+		UILayout.display_units(attack_height, scale)
+	)
+	UILayout.place(
+		_root.get_node("ScoreChip"),
+		UILayout.display_units(score_x, scale),
+		UILayout.display_units(second_row, scale),
+		UILayout.display_units(score_width, scale),
+		UILayout.display_units(score_height, scale)
+	)
+	_root.get_node("OilChip").visible = false
+	_root.get_node("ScaleChip").visible = false
+	_minimap.visible = true
+	var minimap_width := clampf(screen_size.x * 0.14, 98.0, 132.0)
+	var minimap_height := minimap_width * 0.72
+	_minimap.custom_minimum_size = Vector2(
+		UILayout.display_units(minimap_width, scale),
+		UILayout.display_units(minimap_height, scale)
+	)
+	UILayout.place(
+		_minimap,
+		UILayout.display_units(screen_size.x - margin - safe_insets.z - minimap_width, scale),
+		UILayout.display_units(second_row + score_height + gap, scale),
+		UILayout.display_units(minimap_width, scale),
+		UILayout.display_units(minimap_height, scale)
+	)
+	var weapon_width := minf(screen_size.x - (margin + safe_insets.x) * 2.0, 620.0)
+	var weapon_height := 46.0
+	var weapon_row := _root.get_node("WeaponRow") as Control
+	weapon_row.visible = true
+	weapon_row.scale = Vector2.ONE
+	UILayout.place(
+		weapon_row,
+		UILayout.display_units((screen_size.x - weapon_width) * 0.5, scale),
+		viewport_size.y - UILayout.display_units(margin + safe_insets.w + weapon_height, scale),
+		UILayout.display_units(weapon_width, scale),
+		UILayout.display_units(weapon_height, scale)
+	)
+	weapon_row.add_theme_constant_override("separation", roundi(UILayout.display_units(4.0, scale)))
+	for slot in _weapon_slots:
+		var panel := slot["root"] as PanelContainer
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		panel.custom_minimum_size = Vector2(0.0, UILayout.display_units(weapon_height, scale))
+		var icon := slot["icon"] as TextureRect
+		icon.custom_minimum_size = Vector2.ONE * UILayout.display_units(17.0, scale)
+		var name_label := slot["name"] as Label
+		name_label.add_theme_font_size_override("font_size", maxi(10, roundi(11.0 / scale)))
+		name_label.custom_minimum_size = Vector2(0.0, UILayout.display_units(22.0, scale))
+		(slot["level"] as Label).add_theme_font_size_override(
+			"font_size", maxi(9, roundi(10.0 / scale))
+		)
+	_passive_label.visible = false
+	_root.get_node("BuildChip").visible = false
+	_move_hint.visible = false
+	_compact_notice_layout = Vector4(
+		UILayout.display_units(attack_x + attack_width + gap, scale),
+		UILayout.display_units(second_row, scale),
+		UILayout.display_units(maxf(1.0, score_x - attack_width - attack_x - gap * 2.0), scale),
+		UILayout.display_units(58.0, scale)
+	)
+	_compact_notice_scale = scale
+	_compact_safe_bottom = safe.w
+	_banner_panel.custom_minimum_size = Vector2.ZERO
+	_boss_bar.custom_minimum_size = Vector2(
+		UILayout.display_units(180.0, scale),
+		UILayout.display_units(8.0, scale)
+	)
+	_layout_portrait_notices()
+	if _banner_panel.visible:
+		call_deferred("_layout_portrait_notices")
+
+
+func _apply_compact_hud_fonts(scale: float) -> void:
+	_set_portrait_font_size(_hp_label, 14.0, scale)
+	_set_portrait_font_size(_shield_label, 12.0, scale)
+	_set_portrait_font_size(_level_label, 13.0, scale)
+	_set_portrait_font_size(_attack_mode_label, 14.0, scale)
+	_set_portrait_font_size(_attack_toggle_label, 11.0, scale)
+	_set_portrait_font_size(_timer_label, 18.0, scale)
+	_set_portrait_font_size(_clock_label, 12.0, scale)
+	_set_portrait_font_size(_kill_label, 14.0, scale)
+	_set_portrait_font_size(_merit_label, 14.0, scale)
+	_set_portrait_font_size(_coin_label, 14.0, scale)
+	_set_portrait_font_size(_oil_label, 13.0, scale)
+	_set_portrait_font_size(_scale_label, 13.0, scale)
+	_set_portrait_font_size(_pause_button, 14.0, scale)
+	_set_portrait_font_size(_banner_title, 18.0, scale)
+	_set_portrait_font_size(_banner_subtitle, 14.0, scale)
+	_set_portrait_font_size(_boss_name, 15.0, scale)
+
+
+func _set_compact_icon_size(node_name: String, display_pixels: float, scale: float) -> void:
+	_set_portrait_icon_size(node_name, display_pixels, scale)
+
+
 func _layout_portrait_notices() -> void:
+	if _compact_landscape_layout:
+		_layout_compact_notices()
+		return
 	if not _portrait_layout or _root == null or _boss_panel == null or _banner_panel == null:
 		return
 	var notice_x := _portrait_notice_layout.x
@@ -284,6 +512,55 @@ func _layout_portrait_notices() -> void:
 		banner_height += subtitle_font.get_height(subtitle_size) * maxi(1, ceili(subtitle_width / text_width))
 	banner_height += panel_style.get_content_margin(SIDE_TOP) + panel_style.get_content_margin(SIDE_BOTTOM)
 	banner_height += UILayout.display_units(4.0, scale)
+	banner_height = minf(
+		available_height,
+		maxf(banner_height, UILayout.display_units(44.0, scale))
+	)
+	_banner_panel.custom_minimum_size = Vector2(0.0, banner_height)
+	UILayout.place(_banner_panel, notice_x, banner_y, notice_width, banner_height)
+
+
+func _layout_compact_notices() -> void:
+	if not _compact_landscape_layout or _root == null or _boss_panel == null or _banner_panel == null:
+		return
+	var notice_x := _compact_notice_layout.x
+	var notice_y := _compact_notice_layout.y
+	var notice_width := _compact_notice_layout.z
+	var boss_height := _compact_notice_layout.w
+	var scale := _compact_notice_scale
+	UILayout.place(_boss_panel, notice_x, notice_y, notice_width, boss_height)
+	if not _banner_panel.visible:
+		_banner_panel.custom_minimum_size = Vector2.ZERO
+		return
+	var banner_y := notice_y
+	if _boss_panel.visible:
+		banner_y += boss_height + UILayout.display_units(6.0, scale)
+	var viewport_height := _root.get_viewport_rect().size.y
+	var bottom_margin := UILayout.display_units(8.0, scale) + _compact_safe_bottom
+	var available_height := maxf(1.0, viewport_height - banner_y - bottom_margin)
+	UILayout.place(_banner_panel, notice_x, banner_y, notice_width, available_height)
+	var panel_style := _banner_panel.get_theme_stylebox("panel")
+	var text_width := maxf(
+		1.0,
+		notice_width
+		- panel_style.get_content_margin(SIDE_LEFT)
+		- panel_style.get_content_margin(SIDE_RIGHT)
+	)
+	var title_font := _banner_title.get_theme_font("font")
+	var title_size := _banner_title.get_theme_font_size("font_size")
+	var title_width := title_font.get_string_size(
+		_banner_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size
+	).x
+	var banner_height := title_font.get_height(title_size) * maxi(1, ceili(title_width / text_width))
+	if _banner_subtitle.visible:
+		var subtitle_font := _banner_subtitle.get_theme_font("font")
+		var subtitle_size := _banner_subtitle.get_theme_font_size("font_size")
+		var subtitle_width := subtitle_font.get_string_size(
+			_banner_subtitle.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, subtitle_size
+		).x
+		banner_height += UILayout.display_units(4.0, scale)
+		banner_height += subtitle_font.get_height(subtitle_size) * maxi(1, ceili(subtitle_width / text_width))
+	banner_height += panel_style.get_content_margin(SIDE_TOP) + panel_style.get_content_margin(SIDE_BOTTOM)
 	banner_height = minf(
 		available_height,
 		maxf(banner_height, UILayout.display_units(44.0, scale))
@@ -426,13 +703,20 @@ func update_hud(state: Dictionary) -> void:
 	var kills := int(state.get("kills", 0))
 	var merit := int(state.get("merit", 0))
 	var coins := int(state.get("coin", 0))
-	_set_label_text(_kill_label, str(kills) if _portrait_layout else Locale.t("hud.kills", {"count": kills}))
-	_set_label_text(_merit_label, str(merit) if _portrait_layout else Locale.t("hud.merit", {"count": merit}))
-	_set_label_text(_coin_label, str(coins) if _portrait_layout else Locale.t("hud.coin", {"count": coins}))
+	var compact_labels := _portrait_layout or _compact_landscape_layout
+	_set_label_text(_kill_label, str(kills) if compact_labels else Locale.t("hud.kills", {"count": kills}))
+	_set_label_text(_merit_label, str(merit) if compact_labels else Locale.t("hud.merit", {"count": merit}))
+	_set_label_text(_coin_label, str(coins) if compact_labels else Locale.t("hud.coin", {"count": coins}))
 	_oil_meter.set_values(int(state.get("oil", 0)), int(state.get("oil_max", 6)), bool(state.get("dark", false)))
-	_set_label_text(_oil_label, Locale.t("hud.dark" if bool(state.get("dark", false)) else "hud.oil", {"current": int(state.get("oil", 0)), "max": int(state.get("oil_max", 6))}))
+	if _compact_landscape_layout:
+		_set_label_text(_oil_label, "%d/%d" % [int(state.get("oil", 0)), int(state.get("oil_max", 6))])
+	else:
+		_set_label_text(_oil_label, Locale.t("hud.dark" if bool(state.get("dark", false)) else "hud.oil", {"current": int(state.get("oil", 0)), "max": int(state.get("oil_max", 6))}))
 	_scale_meter.set_scales(state.get("scales", []) as Array)
-	_set_label_text(_scale_label, Locale.t("hud.scales", {"count": (state.get("scales", []) as Array).size()}))
+	if _compact_landscape_layout:
+		_set_label_text(_scale_label, "%d/5" % (state.get("scales", []) as Array).size())
+	else:
+		_set_label_text(_scale_label, Locale.t("hud.scales", {"count": (state.get("scales", []) as Array).size()}))
 	_update_weapons(state.get("weapons", []) as Array)
 	var mercenary_summary := str(state.get("mercenary_summary", ""))
 	var passive_text := str(state.get("passive_summary", ""))

@@ -2514,6 +2514,10 @@ func _show_result(victory: bool, preview_only: bool = false) -> void:
 		"unlocks": " · ".join(unlocks),
 	}) if not unlocks.is_empty() else Locale.t("result.no_unlocks")
 	result_overlay.visible = true
+	_layout_result_overlay()
+	var retry := result_overlay.find_child("ResultRetryButton", true, false) as Button
+	if retry != null and not retry.disabled and DisplayServer.get_name() != "headless":
+		retry.grab_focus()
 	if not preview_only:
 		SaveSystem.record_run(merit, kills, victory, elapsed)
 		_result_recorded = true
@@ -3080,8 +3084,75 @@ func _layout_pause_overlay() -> void:
 			screen_size = Vector2(float(parsed[0]), float(parsed[1]))
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
 		screen_size = viewport_size
+	_layout_pause_overlay_for(viewport_size, screen_size, UILayout.safe_area_insets())
+
+
+func _layout_pause_overlay_for(
+	viewport_size: Vector2,
+	screen_size: Vector2,
+	safe_insets: Vector4 = Vector4.ZERO
+) -> void:
+	if not is_instance_valid(_pause_panel):
+		return
+	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
+		screen_size = viewport_size
 	var portrait := screen_size.y > screen_size.x
 	if not portrait:
+		if UILayout.is_compact_landscape(screen_size):
+			var compact_scale := UILayout.display_scale(viewport_size, screen_size)
+			var safe := safe_insets
+			var safe_view := Vector4(
+				UILayout.display_units(safe.x, compact_scale),
+				UILayout.display_units(safe.y, compact_scale),
+				UILayout.display_units(safe.z, compact_scale),
+				UILayout.display_units(safe.w, compact_scale)
+			)
+			var margin := UILayout.display_units(10.0, compact_scale)
+			var width := minf(
+				viewport_size.x - margin * 2.0 - safe_view.x - safe_view.z,
+				UILayout.display_units(380.0, compact_scale)
+			)
+			var height := minf(
+				viewport_size.y - margin * 2.0 - safe_view.y - safe_view.w,
+				UILayout.display_units(360.0, compact_scale)
+			)
+			UILayout.place(
+				_pause_panel,
+				(viewport_size.x - width) * 0.5,
+				(viewport_size.y - height) * 0.5,
+				width,
+				height
+			)
+			var compact_column := _pause_panel.get_node_or_null("PauseColumn") as VBoxContainer
+			if compact_column != null:
+				compact_column.add_theme_constant_override(
+					"separation", roundi(UILayout.display_units(5.0, compact_scale))
+				)
+			var compact_title := pause_overlay.find_child("PauseTitle", true, false) as Label
+			var compact_stats := pause_overlay.find_child("PauseStats", true, false) as Label
+			var compact_hint := pause_overlay.find_child("PauseHint", true, false) as Label
+			if compact_title != null:
+				compact_title.add_theme_font_size_override(
+					"font_size", maxi(20, roundi(26.0 / compact_scale))
+				)
+			if compact_stats != null:
+				compact_stats.add_theme_font_size_override(
+					"font_size", maxi(12, roundi(14.0 / compact_scale))
+				)
+				compact_stats.custom_minimum_size.y = UILayout.display_units(48.0, compact_scale)
+			if compact_hint != null:
+				compact_hint.add_theme_font_size_override(
+					"font_size", maxi(10, roundi(11.0 / compact_scale))
+				)
+			for button_name in ["ResumeButton", "PauseTutorialButton", "RestartButton", "PauseBackButton"]:
+				var button := pause_overlay.find_child(button_name, true, false) as Button
+				if button != null:
+					button.custom_minimum_size.y = UILayout.display_units(44.0, compact_scale)
+					button.add_theme_font_size_override(
+						"font_size", maxi(12, roundi(14.0 / compact_scale))
+					)
+					button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			return
 		UILayout.place(_pause_panel, 390, 125, 500, 470, 0.5, 0.5)
 		var column := _pause_panel.get_node_or_null("PauseColumn") as VBoxContainer
 		if column != null:
@@ -3103,7 +3174,7 @@ func _layout_pause_overlay() -> void:
 				button.add_theme_font_size_override("font_size", 16)
 		return
 	var scale := UILayout.display_scale(viewport_size, screen_size)
-	var safe := UILayout.safe_area_insets()
+	var safe := safe_insets
 	var left := UILayout.display_units(14.0 + safe.x, scale)
 	var right := UILayout.display_units(14.0 + safe.z, scale)
 	var top := UILayout.display_units(16.0 + safe.y, scale)
@@ -3182,6 +3253,7 @@ func _build_result_overlay() -> void:
 	codex.pressed.connect(_open_codex)
 	action_row.add_child(codex)
 	var retry := _small_button(Locale.t("result.retry"), true)
+	retry.name = "ResultRetryButton"
 	retry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	retry.pressed.connect(func() -> void: get_tree().reload_current_scene())
 	action_row.add_child(retry)
@@ -3210,7 +3282,78 @@ func _layout_result_overlay() -> void:
 
 func _layout_result_overlay_for(viewport_size: Vector2, screen_size: Vector2, safe: Vector4) -> void:
 	if screen_size.x >= screen_size.y:
+		if UILayout.is_compact_landscape(screen_size):
+			var compact_scale := UILayout.display_scale(viewport_size, screen_size)
+			var safe_view := Vector4(
+				UILayout.display_units(safe.x, compact_scale),
+				UILayout.display_units(safe.y, compact_scale),
+				UILayout.display_units(safe.z, compact_scale),
+				UILayout.display_units(safe.w, compact_scale)
+			)
+			var margin := UILayout.display_units(10.0, compact_scale)
+			var width := minf(
+				viewport_size.x - margin * 2.0 - safe_view.x - safe_view.z,
+				UILayout.display_units(520.0, compact_scale)
+			)
+			var height := minf(
+				viewport_size.y - margin * 2.0 - safe_view.y - safe_view.w,
+				UILayout.display_units(350.0, compact_scale)
+			)
+			UILayout.place(
+				_result_panel,
+				(viewport_size.x - width) * 0.5,
+				(viewport_size.y - height) * 0.5,
+				width,
+				height
+			)
+			var compact_column := _result_panel.get_child(0) as VBoxContainer
+			compact_column.add_theme_constant_override(
+				"separation", roundi(UILayout.display_units(4.0, compact_scale))
+			)
+			result_title.add_theme_font_size_override(
+				"font_size", maxi(20, roundi(26.0 / compact_scale))
+			)
+			result_body.add_theme_font_size_override(
+				"font_size", maxi(12, roundi(14.0 / compact_scale))
+			)
+			result_body.custom_minimum_size.y = UILayout.display_units(54.0, compact_scale)
+			result_stats.add_theme_font_size_override(
+				"font_size", maxi(11, roundi(13.0 / compact_scale))
+			)
+			result_stats.custom_minimum_size.y = UILayout.display_units(44.0, compact_scale)
+			result_unlocks.add_theme_font_size_override(
+				"font_size", maxi(10, roundi(12.0 / compact_scale))
+			)
+			result_unlocks.custom_minimum_size.y = UILayout.display_units(30.0, compact_scale)
+			var compact_actions := result_overlay.find_child("ResultActionRow", true, false) as HBoxContainer
+			if compact_actions != null:
+				compact_actions.add_theme_constant_override(
+					"separation", roundi(UILayout.display_units(5.0, compact_scale))
+				)
+				for child in compact_actions.get_children():
+					if child is Button:
+						(child as Button).custom_minimum_size.y = UILayout.display_units(44.0, compact_scale)
+						(child as Button).add_theme_font_size_override(
+							"font_size", maxi(11, roundi(13.0 / compact_scale))
+						)
+			return
 		UILayout.place(_result_panel, 344.0, 100.0, 592.0, 520.0, 0.5, 0.5)
+		var desktop_column := _result_panel.get_child(0) as VBoxContainer
+		desktop_column.add_theme_constant_override("separation", 15)
+		result_title.add_theme_font_size_override("font_size", 48)
+		result_body.add_theme_font_size_override("font_size", 19)
+		result_body.custom_minimum_size.y = 112.0
+		result_stats.add_theme_font_size_override("font_size", 16)
+		result_stats.custom_minimum_size.y = 64.0
+		result_unlocks.add_theme_font_size_override("font_size", 15)
+		result_unlocks.custom_minimum_size.y = 48.0
+		var desktop_actions := result_overlay.find_child("ResultActionRow", true, false) as HBoxContainer
+		if desktop_actions != null:
+			desktop_actions.add_theme_constant_override("separation", 10)
+			for child in desktop_actions.get_children():
+				if child is Button:
+					(child as Button).custom_minimum_size.y = 44.0
+					(child as Button).add_theme_font_size_override("font_size", 17)
 		return
 
 	var scale := UILayout.display_scale(viewport_size, screen_size)

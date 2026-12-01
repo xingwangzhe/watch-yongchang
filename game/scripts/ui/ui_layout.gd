@@ -20,6 +20,9 @@ extends RefCounted
 
 const DESIGN_W := 1280.0
 const DESIGN_H := 720.0
+const COMPACT_LANDSCAPE_MAX_HEIGHT := 600.0
+const COMPACT_HANDHELD_MAX_WIDTH := 1100.0
+const COMPACT_HANDHELD_MAX_HEIGHT := 800.0
 
 
 ## 按设计坐标与锚点放置控件，并显式设置尺寸。
@@ -79,6 +82,24 @@ static func display_scale(viewport_size: Vector2, screen_size: Vector2) -> float
 
 static func display_units(value: float, scale: float) -> float:
 	return value / maxf(0.05, scale)
+
+
+## Phones in landscape and low-resolution handheld consoles keep a 16:9 logical
+## canvas but scale it down until small labels and touch targets become unreadable.
+## Use CSS-pixel layout for those screens instead of the 1280x720 desktop offsets.
+static func is_compact_landscape(screen_size: Vector2) -> bool:
+	return (
+		screen_size.x >= screen_size.y
+		and (
+			screen_size.y <= COMPACT_LANDSCAPE_MAX_HEIGHT
+			or screen_size.x <= COMPACT_HANDHELD_MAX_WIDTH
+			or (
+				screen_size.x <= DESIGN_W + 0.5
+				and screen_size.y > DESIGN_H + 0.5
+				and screen_size.y <= COMPACT_HANDHELD_MAX_HEIGHT
+			)
+		)
+	)
 
 
 ## Read CSS safe-area values on Web and the display safe rectangle on native platforms.

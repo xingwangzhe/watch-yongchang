@@ -484,12 +484,21 @@ func _build_roll_shell() -> void:
 	_ready_for_scroll = false
 
 
-func _apply_responsive_layout() -> void:
+func _apply_responsive_layout(
+	screen_override: Vector2 = Vector2.ZERO,
+	viewport_override: Vector2 = Vector2.ZERO
+) -> void:
 	if not is_instance_valid(_page_margin) or not is_instance_valid(_scroll):
 		return
-	var viewport_size := get_viewport_rect().size
-	var screen_size := Vector2(DisplayServer.window_get_size())
-	if OS.has_feature("web"):
+	var viewport_size := (
+		viewport_override
+		if viewport_override.x > 0.0 and viewport_override.y > 0.0
+		else get_viewport_rect().size
+	)
+	var screen_size := screen_override
+	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
+		screen_size = Vector2(DisplayServer.window_get_size())
+	if OS.has_feature("web") and (screen_override.x <= 0.0 or screen_override.y <= 0.0):
 		var parsed: Variant = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
 		if parsed is Array and (parsed as Array).size() >= 2:
 			screen_size = Vector2(float(parsed[0]), float(parsed[1]))
@@ -497,8 +506,9 @@ func _apply_responsive_layout() -> void:
 		screen_size = viewport_size
 	var scale := UILayout.display_scale(viewport_size, screen_size)
 	var portrait := screen_size.y > screen_size.x
+	var compact_landscape := UILayout.is_compact_landscape(screen_size)
 	var safe := UILayout.safe_area_insets()
-	_mobile_portrait = portrait
+	_mobile_portrait = portrait or compact_landscape
 	_display_scale = scale
 	var header := get_node_or_null("AboutHeader") as Label
 	var brand := get_node_or_null("AboutBrand") as Label
@@ -507,16 +517,24 @@ func _apply_responsive_layout() -> void:
 	var hint := find_child("AboutHint", true, false) as Label
 	if is_instance_valid(header):
 		UILayout.place(header, UILayout.display_units(18.0 + safe.x, scale), UILayout.display_units(10.0 + safe.y, scale), viewport_size.x - UILayout.display_units(36.0 + safe.x + safe.z, scale), UILayout.display_units(34.0, scale))
-		header.add_theme_font_size_override("font_size", maxi(19, roundi((22.0 if portrait else 20.0) / scale)))
+		header.add_theme_font_size_override(
+			"font_size",
+			maxi(19, roundi((22.0 if portrait else 18.0 if compact_landscape else 20.0) / scale))
+		)
 	var status := find_child("ScrollStatus", true, false) as Label
 	if is_instance_valid(status):
-		status.add_theme_font_size_override("font_size", maxi(16, roundi(12.0 / scale)) if portrait else 13)
+		status.add_theme_font_size_override(
+			"font_size",
+			maxi(16, roundi(12.0 / scale)) if portrait or compact_landscape else 13
+		)
 	if is_instance_valid(brand):
-		brand.visible = not portrait
+		brand.visible = not portrait and not compact_landscape
 	if is_instance_valid(hint):
-		hint.visible = not portrait
+		hint.visible = not portrait and not compact_landscape
 	if is_instance_valid(footer_row):
-		var footer_h := UILayout.display_units(62.0 if portrait else 40.0, scale)
+		var footer_h := UILayout.display_units(
+			62.0 if portrait else 52.0 if compact_landscape else 40.0, scale
+		)
 		var footer_side := UILayout.display_units(8.0, scale)
 		var footer_bottom := UILayout.display_units(6.0 + safe.w, scale)
 		footer_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -524,15 +542,31 @@ func _apply_responsive_layout() -> void:
 		footer_row.offset_right = -footer_side - UILayout.display_units(safe.z, scale)
 		footer_row.offset_top = -footer_h - footer_bottom
 		footer_row.offset_bottom = -footer_bottom
-	_scroll.offset_top = UILayout.display_units((52.0 if portrait else 48.0) + safe.y, scale)
-	_scroll.offset_bottom = -UILayout.display_units((76.0 if portrait else 56.0) + safe.w, scale)
-	_page_margin.add_theme_constant_override("margin_left", int(UILayout.display_units(20.0 if portrait else 72.0, scale)))
-	_page_margin.add_theme_constant_override("margin_right", int(UILayout.display_units(20.0 if portrait else 72.0, scale)))
+	_scroll.offset_top = UILayout.display_units(
+		(52.0 if portrait else 48.0) + safe.y, scale
+	)
+	_scroll.offset_bottom = -UILayout.display_units(
+		(76.0 if portrait else 60.0 if compact_landscape else 56.0) + safe.w, scale
+	)
+	_page_margin.add_theme_constant_override("margin_left", int(UILayout.display_units(20.0 if portrait or compact_landscape else 72.0, scale)))
+	_page_margin.add_theme_constant_override("margin_right", int(UILayout.display_units(20.0 if portrait or compact_landscape else 72.0, scale)))
 	_page_margin.add_theme_constant_override("margin_top", int(UILayout.display_units(28.0, scale)))
-	_page_margin.add_theme_constant_override("margin_bottom", int(UILayout.display_units(72.0 if portrait else 120.0, scale)))
-	if footer is Button and portrait:
-		(footer as Button).custom_minimum_size = Vector2(UILayout.display_units(150.0, scale), UILayout.display_units(50.0, scale))
-		(footer as Button).add_theme_font_size_override("font_size", maxi(18, roundi(17.0 / scale)))
+	_page_margin.add_theme_constant_override("margin_bottom", int(UILayout.display_units(72.0 if portrait else 60.0 if compact_landscape else 120.0, scale)))
+	if footer is Button and (portrait or compact_landscape):
+		(footer as Button).custom_minimum_size = Vector2(
+			UILayout.display_units(150.0 if portrait else 128.0, scale),
+			UILayout.display_units(50.0 if portrait else 44.0, scale)
+		)
+		(footer as Button).add_theme_font_size_override(
+			"font_size", maxi(18 if portrait else 14, roundi(17.0 / scale))
+		)
+	if compact_landscape:
+		var top_bar := get_node_or_null("TopBar") as Control
+		var bottom_bar := get_node_or_null("BottomBar") as Control
+		if top_bar != null:
+			top_bar.offset_bottom = UILayout.display_units(44.0, scale)
+		if bottom_bar != null:
+			bottom_bar.offset_top = -UILayout.display_units(52.0, scale)
 	_apply_content_text_sizes()
 
 

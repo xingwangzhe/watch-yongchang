@@ -56,6 +56,41 @@ func _css_view_size() -> Vector2:
 func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 	if css_size.x <= 0.0 or css_size.y <= 0.0:
 		return
+	var compact_landscape := UILayout.is_compact_landscape(css_size)
+	if compact_landscape:
+		var scale_x := view_size.x / css_size.x
+		var scale_y := view_size.y / css_size.y
+		var safe := UILayout.safe_area_insets()
+		var side_css := clampf(css_size.x * 0.23, 170.0, 240.0)
+		var panel_height_css := clampf(css_size.y * 0.38, 132.0, 172.0)
+		var bottom_css := safe.w + 8.0
+		_bottom_fade.offset_top = -(panel_height_css + 24.0) * scale_y
+		for panel in [_subtitle_bg, _panel]:
+			panel.anchor_top = 1.0
+			panel.anchor_bottom = 1.0
+			panel.offset_left = (side_css + safe.x) * scale_x
+			panel.offset_right = -(side_css + safe.z) * scale_x
+			panel.offset_top = -(panel_height_css + bottom_css) * scale_y
+			panel.offset_bottom = -bottom_css * scale_y
+		_heading.add_theme_font_size_override("font_size", maxi(12, roundi(13.0 / scale_x)))
+		_category.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale_x)))
+		_source.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale_x)))
+		_speaker.add_theme_font_size_override("font_size", maxi(15, roundi(16.0 / scale_x)))
+		_body.add_theme_font_size_override("font_size", maxi(15, roundi(16.0 / scale_x)))
+		_body.custom_minimum_size.y = 40.0 * scale_y
+		_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.clip_text = false
+		_progress.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale_x)))
+		_hint.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale_x)))
+		_margin.add_theme_constant_override("margin_left", roundi(12.0 * scale_x))
+		_margin.add_theme_constant_override("margin_right", roundi(12.0 * scale_x))
+		_margin.add_theme_constant_override("margin_top", roundi(8.0 * scale_y))
+		_margin.add_theme_constant_override("margin_bottom", roundi(6.0 * scale_y))
+		for button in [_skip, _next]:
+			button.custom_minimum_size = Vector2(78.0 * scale_x, 38.0 * scale_y)
+			button.add_theme_font_size_override("font_size", maxi(12, roundi(13.0 / scale_x)))
+		_hint.visible = false
+		return
 	if css_size.x >= css_size.y:
 		_bottom_fade.offset_top = -224.0
 		_subtitle_bg.offset_left = 210.0

@@ -319,6 +319,84 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 	var scale_y := view_size.y / css_size.y
 	var text_scale := minf(scale_x, scale_y)
 	var insets := UILayout.safe_area_insets()
+	if UILayout.is_compact_landscape(css_size):
+		var left_css := 12.0 + insets.x
+		var right_css := 12.0 + insets.z
+		var top_css := 8.0 + insets.y
+		var bottom_css := 8.0 + insets.w
+		var skip_w := 86.0
+		var content_w := css_size.x - left_css - right_css - skip_w - 8.0
+		_title_label.add_theme_font_size_override("font_size", maxi(18, roundi(22.0 / scale_x)))
+		UILayout.place(
+			_title_label,
+			UILayout.display_units(left_css, scale_x),
+			UILayout.display_units(top_css, scale_x),
+			UILayout.display_units(content_w, scale_x),
+			UILayout.display_units(30.0, scale_y)
+		)
+		_subtitle_label.add_theme_font_size_override("font_size", maxi(12, roundi(14.0 / scale_x)))
+		_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UILayout.place(
+			_subtitle_label,
+			UILayout.display_units(left_css, scale_x),
+			UILayout.display_units(top_css + 30.0, scale_x),
+			UILayout.display_units(content_w, scale_x),
+			UILayout.display_units(20.0, scale_y)
+		)
+		UILayout.place(
+			_rule_line,
+			UILayout.display_units(left_css, scale_x),
+			UILayout.display_units(top_css + 52.0, scale_x),
+			UILayout.display_units(content_w, scale_x),
+			UILayout.display_units(1.0, scale_y)
+		)
+		_source_label.add_theme_font_size_override("font_size", maxi(10, roundi(11.0 / scale_x)))
+		_source_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UILayout.place(
+			_source_label,
+			UILayout.display_units(left_css, scale_x),
+			UILayout.display_units(top_css + 56.0, scale_x),
+			UILayout.display_units(content_w, scale_x),
+			UILayout.display_units(30.0, scale_y)
+		)
+		_skip.add_theme_font_size_override("font_size", maxi(12, roundi(14.0 / scale_x)))
+		UILayout.place(
+			_skip,
+			UILayout.display_units(css_size.x - right_css - skip_w, scale_x),
+			UILayout.display_units(top_css, scale_x),
+			UILayout.display_units(skip_w, scale_x),
+			UILayout.display_units(40.0, scale_y)
+		)
+		var objective_w := minf(520.0, css_size.x - left_css - right_css)
+		_objective.add_theme_font_size_override("font_size", maxi(13, roundi(15.0 / scale_x)))
+		_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UILayout.place(
+			_objective,
+			UILayout.display_units((css_size.x - objective_w) * 0.5, scale_x),
+			UILayout.display_units(top_css + 92.0, scale_x),
+			UILayout.display_units(objective_w, scale_x),
+			UILayout.display_units(38.0, scale_y)
+		)
+		_hint_label.visible = false
+		_progress.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale_x)))
+		UILayout.place(
+			_progress,
+			UILayout.display_units(left_css, scale_x),
+			view_size.y - UILayout.display_units(bottom_css + 18.0, scale_y),
+			UILayout.display_units(300.0, scale_x),
+			UILayout.display_units(18.0, scale_y)
+		)
+		var continue_w := 184.0
+		_continue.add_theme_font_size_override("font_size", maxi(14, roundi(15.0 / scale_x)))
+		UILayout.place(
+			_continue,
+			UILayout.display_units((css_size.x - continue_w) * 0.5, scale_x),
+			view_size.y - UILayout.display_units(bottom_css + 108.0, scale_y),
+			UILayout.display_units(continue_w, scale_x),
+			UILayout.display_units(44.0, scale_y)
+		)
+		return
 	if css_size.x >= css_size.y:
 		_title_label.add_theme_font_size_override("font_size", 36)
 		UILayout.place(_title_label, 54, 32, 600, 44)

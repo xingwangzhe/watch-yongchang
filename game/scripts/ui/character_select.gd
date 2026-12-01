@@ -22,6 +22,7 @@ var _selected_character := "wanglu"
 var _selected_map := "tideland"
 var _char_buttons: Dictionary = {}
 var _char_labels: Dictionary = {}
+var _compact_roster_grid: GridContainer
 var _map_buttons: Dictionary = {}
 var _portrait: TextureRect
 var _name_label: Label
@@ -30,6 +31,7 @@ var _role_label: Label
 var _note_label: Label
 var _loadout_label: Label
 var _map_description: Label
+var _map_heading: Label
 var _merit_label: Label
 var _begin_button: Button
 var _title_label: Label
@@ -39,9 +41,11 @@ var _panels: HBoxContainer
 var _mobile_scroll: ScrollContainer
 var _mobile_stack: VBoxContainer
 var _mobile_layout_active := false
+var _compact_layout_active := false
 var _character_panel: PanelContainer
 var _detail_panel: PanelContainer
 var _portrait_frame: PanelContainer
+var _fiction_note: Label
 var _footer_hint: Label
 var _back_button: Button
 var _footer_row: HBoxContainer
@@ -67,6 +71,7 @@ func _ready() -> void:
 	_refresh()
 	_apply_responsive_layout()
 	get_viewport().size_changed.connect(_apply_responsive_layout)
+	call_deferred("_ensure_initial_focus")
 	AudioBus.resume_bgm()
 	SaveSystem.autosave({
 		"last_mode": "select",
@@ -232,6 +237,7 @@ func _build_detail_panel(parent: HBoxContainer) -> void:
 	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	details.add_child(grow)
 	var fiction_note := _label(Locale.t("select.fiction_note"), 12, Color(MUTED, 0.62))
+	_fiction_note = fiction_note
 	fiction_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(fiction_note)
 
@@ -240,6 +246,7 @@ func _build_detail_panel(parent: HBoxContainer) -> void:
 	map_rule.custom_minimum_size = Vector2(0, 1)
 	column.add_child(map_rule)
 	var map_heading := _label(Locale.t("select.map_heading"), 18, MUTED)
+	_map_heading = map_heading
 	column.add_child(map_heading)
 	var map_row := HBoxContainer.new()
 	map_row.add_theme_constant_override("separation", 8)
@@ -340,6 +347,7 @@ func _apply_responsive_layout_for(
 		return
 	var scale := UILayout.display_scale(viewport_size, screen_size)
 	var portrait := screen_size.y > screen_size.x
+	var compact_landscape := UILayout.is_compact_landscape(screen_size)
 	UILayout.scale_theme_fonts(self, 1.0 / scale)
 	if portrait != _mobile_layout_active:
 		_mobile_layout_active = portrait
@@ -358,6 +366,7 @@ func _apply_responsive_layout_for(
 	# Apply CSS-pixel font sizes after theme scaling, which otherwise overwrites
 	# per-label sizes set by the portrait layout.
 	if portrait:
+		_set_compact_roster(false)
 		var css_scale := 1.0 / scale
 		var safe_left := UILayout.display_units(safe_insets.x, scale)
 		var safe_top := UILayout.display_units(safe_insets.y, scale)
@@ -396,6 +405,7 @@ func _apply_responsive_layout_for(
 		_character_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_detail_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_portrait_frame.custom_minimum_size = Vector2.ONE * UILayout.display_units(64.0, scale)
+		_portrait_frame.size_flags_vertical = Control.SIZE_FILL
 		var body := _portrait_frame.get_parent() as HBoxContainer
 		if body != null:
 			body.add_theme_constant_override("separation", roundi(UILayout.display_units(6.0, scale)))
@@ -459,7 +469,11 @@ func _apply_responsive_layout_for(
 		_map_description.custom_minimum_size.y = 0.0
 		_note_label.custom_minimum_size.y = 0.0
 		_loadout_label.custom_minimum_size.y = 0.0
+	elif compact_landscape:
+		_apply_compact_landscape_layout(viewport_size, screen_size, safe_insets, scale)
 	else:
+		_set_compact_roster(false)
+		_compact_layout_active = false
 		_mobile_footer.visible = false
 		_footer_rule.visible = true
 		_footer_row.visible = true
@@ -487,6 +501,7 @@ func _apply_responsive_layout_for(
 		_panels.add_theme_constant_override("separation", 24)
 		_character_panel.custom_minimum_size.x = 344.0
 		_portrait_frame.custom_minimum_size = Vector2(220, 220)
+		_portrait_frame.size_flags_vertical = Control.SIZE_FILL
 		_footer_hint.visible = true
 		_back_button.custom_minimum_size = Vector2(164, 44)
 		_begin_button.custom_minimum_size = Vector2(180, 44)
@@ -494,6 +509,173 @@ func _apply_responsive_layout_for(
 			(button as Button).custom_minimum_size.y = 54.0
 		for button in _map_buttons.values():
 			(button as Button).custom_minimum_size.y = 44.0
+		_fiction_note.visible = true
+		_note_label.max_lines_visible = -1
+		_loadout_label.max_lines_visible = -1
+		_map_description.max_lines_visible = -1
+
+
+func _apply_compact_landscape_layout(
+	viewport_size: Vector2,
+	screen_size: Vector2,
+	safe_insets: Vector4,
+	scale: float
+) -> void:
+	_compact_layout_active = true
+	_mobile_footer.visible = false
+	_footer_rule.visible = true
+	_footer_row.visible = true
+	_panels.visible = true
+	if _back_button.get_parent() != _footer_row:
+		if _back_button.get_parent() != null:
+			_back_button.get_parent().remove_child(_back_button)
+		_footer_row.add_child(_back_button)
+		_footer_row.move_child(_back_button, 0)
+	if _begin_button.get_parent() != _footer_row:
+		if _begin_button.get_parent() != null:
+			_begin_button.get_parent().remove_child(_begin_button)
+		_footer_row.add_child(_begin_button)
+		_footer_row.move_child(_begin_button, _footer_row.get_child_count() - 1)
+	var left := UILayout.display_units(12.0 + safe_insets.x, scale)
+	var right := UILayout.display_units(12.0 + safe_insets.z, scale)
+	var top := UILayout.display_units(8.0 + safe_insets.y, scale)
+	var bottom := UILayout.display_units(8.0 + safe_insets.w, scale)
+	var merit_width := UILayout.display_units(132.0, scale)
+	var title_width := maxf(
+		1.0,
+		viewport_size.x - left - right - merit_width - UILayout.display_units(12.0, scale)
+	)
+	_title_label.add_theme_font_size_override("font_size", maxi(24, roundi(30.0 / scale)))
+	UILayout.place(_title_label, left, top, title_width, UILayout.display_units(36.0, scale))
+	_subtitle_label.visible = false
+	_rule.visible = false
+	_merit_label.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / scale)))
+	UILayout.place(
+		_merit_label,
+		viewport_size.x - right - merit_width,
+		top + UILayout.display_units(4.0, scale),
+		merit_width,
+		UILayout.display_units(24.0, scale)
+	)
+	_panels.offset_left = left
+	_panels.offset_right = -right
+	_panels.offset_top = top + UILayout.display_units(42.0, scale)
+	_panels.offset_bottom = -bottom
+	_panels.add_theme_constant_override("separation", roundi(UILayout.display_units(10.0, scale)))
+	_character_panel.custom_minimum_size.x = UILayout.display_units(
+		clampf(screen_size.x * 0.36, 280.0, 340.0),
+		scale
+	)
+	_set_compact_roster(true, scale)
+	var character_style := _character_panel.get_theme_stylebox("panel") as StyleBoxTexture
+	if character_style != null:
+		character_style.content_margin_left = UILayout.display_units(8.0, scale)
+		character_style.content_margin_right = UILayout.display_units(8.0, scale)
+		character_style.content_margin_top = UILayout.display_units(8.0, scale)
+		character_style.content_margin_bottom = UILayout.display_units(8.0, scale)
+	var detail_style := _detail_panel.get_theme_stylebox("panel") as StyleBoxTexture
+	if detail_style != null:
+		detail_style.content_margin_left = UILayout.display_units(10.0, scale)
+		detail_style.content_margin_right = UILayout.display_units(10.0, scale)
+		detail_style.content_margin_top = UILayout.display_units(8.0, scale)
+		detail_style.content_margin_bottom = UILayout.display_units(8.0, scale)
+	_portrait_frame.custom_minimum_size = Vector2.ONE * UILayout.display_units(76.0, scale)
+	_portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var body := _portrait_frame.get_parent() as HBoxContainer
+	if body != null:
+		body.add_theme_constant_override("separation", roundi(UILayout.display_units(10.0, scale)))
+	var roster_column := _character_panel.get_child(0) as VBoxContainer
+	roster_column.add_theme_constant_override("separation", roundi(UILayout.display_units(3.0, scale)))
+	var roster_heading := roster_column.get_child(0) as Label
+	roster_heading.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / scale)))
+	for character_id in _char_buttons:
+		var button := _char_buttons[character_id] as Button
+		button.custom_minimum_size.y = UILayout.display_units(44.0, scale)
+		var labels := _char_labels[character_id] as Dictionary
+		(labels["title"] as Label).add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / scale)))
+		(labels["meta"] as Label).add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale)))
+	var details_column := _name_label.get_parent() as VBoxContainer
+	if details_column != null:
+		details_column.add_theme_constant_override("separation", roundi(UILayout.display_units(2.0, scale)))
+	var detail_column := _detail_panel.get_child(0) as VBoxContainer
+	if detail_column != null:
+		detail_column.add_theme_constant_override("separation", roundi(UILayout.display_units(2.0, scale)))
+	_name_label.add_theme_font_size_override("font_size", maxi(21, roundi(22.0 / scale)))
+	_alias_label.add_theme_font_size_override("font_size", maxi(13, roundi(14.0 / scale)))
+	_role_label.add_theme_font_size_override("font_size", maxi(12, roundi(12.5 / scale)))
+	_note_label.add_theme_font_size_override("font_size", maxi(12, roundi(13.0 / scale)))
+	_loadout_label.add_theme_font_size_override("font_size", maxi(12, roundi(13.0 / scale)))
+	_map_description.add_theme_font_size_override("font_size", maxi(12, roundi(12.5 / scale)))
+	_map_heading.add_theme_font_size_override("font_size", maxi(13, roundi(14.0 / scale)))
+	_note_label.custom_minimum_size.y = 0.0
+	_loadout_label.custom_minimum_size.y = 0.0
+	_map_description.custom_minimum_size.y = 0.0
+	_note_label.max_lines_visible = 2
+	_loadout_label.max_lines_visible = 2
+	_map_description.max_lines_visible = 2
+	_fiction_note.visible = false
+	for button in _map_buttons.values():
+		(button as Button).custom_minimum_size.y = UILayout.display_units(40.0, scale)
+		(button as Button).add_theme_font_size_override("font_size", maxi(12, roundi(13.0 / scale)))
+	_footer_hint.visible = false
+	_footer_row.custom_minimum_size.y = UILayout.display_units(44.0, scale)
+	_footer_row.add_theme_constant_override("separation", roundi(UILayout.display_units(8.0, scale)))
+	_back_button.custom_minimum_size = Vector2(
+		UILayout.display_units(120.0, scale),
+		UILayout.display_units(44.0, scale)
+	)
+	_begin_button.custom_minimum_size = Vector2(
+		UILayout.display_units(136.0, scale),
+		UILayout.display_units(44.0, scale)
+	)
+	_back_button.add_theme_font_size_override("font_size", maxi(13, roundi(13.0 / scale)))
+	_begin_button.add_theme_font_size_override("font_size", maxi(13, roundi(14.0 / scale)))
+	_ensure_initial_focus()
+
+
+func _set_compact_roster(enabled: bool, scale: float = 1.0) -> void:
+	var roster_column := _character_panel.get_child(0) as VBoxContainer
+	if roster_column == null:
+		return
+	if _compact_roster_grid == null:
+		_compact_roster_grid = GridContainer.new()
+		_compact_roster_grid.name = "CompactRosterGrid"
+		_compact_roster_grid.columns = 2
+		roster_column.add_child(_compact_roster_grid)
+	_compact_roster_grid.visible = enabled
+	if enabled:
+		_compact_roster_grid.add_theme_constant_override(
+			"h_separation", roundi(UILayout.display_units(4.0, scale))
+		)
+		_compact_roster_grid.add_theme_constant_override(
+			"v_separation", roundi(UILayout.display_units(3.0, scale))
+		)
+		for character_id in _char_buttons:
+			var button := _char_buttons[character_id] as Button
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if button.get_parent() != _compact_roster_grid:
+				if button.get_parent() != null:
+					button.get_parent().remove_child(button)
+				_compact_roster_grid.add_child(button)
+	else:
+		for character_id in _char_buttons:
+			var button := _char_buttons[character_id] as Button
+			button.size_flags_horizontal = Control.SIZE_FILL
+			if button.get_parent() == _compact_roster_grid:
+				_compact_roster_grid.remove_child(button)
+				roster_column.add_child(button)
+
+
+func _ensure_initial_focus() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if get_viewport().gui_get_focus_owner() != null:
+		return
+	var selected := _char_buttons.get(_selected_character) as Button
+	if selected != null and not selected.disabled:
+		selected.grab_focus()
+	elif is_instance_valid(_begin_button):
+		_begin_button.grab_focus()
 
 
 func _select_character(character_id: String) -> void:

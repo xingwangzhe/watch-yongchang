@@ -33,6 +33,7 @@ var _scroll: ScrollContainer
 var _footer: VBoxContainer
 var _action_row: HBoxContainer
 var _portrait_layout := false
+var _compact_landscape_layout := false
 var _safe_insets_screen := Vector4.ZERO
 var _portrait_page := 0
 var _portrait_page_size := 4
@@ -295,6 +296,7 @@ func _apply_responsive_layout_for(
 		screen_size = viewport_size
 	_safe_insets_screen = safe_insets_screen
 	_portrait_layout = screen_size.y > screen_size.x
+	_compact_landscape_layout = UILayout.is_compact_landscape(screen_size)
 	var scale := UILayout.display_scale(viewport_size, screen_size)
 	if _portrait_layout:
 		var inset_left := UILayout.display_units(8.0 + safe_insets_screen.x, scale)
@@ -358,6 +360,8 @@ func _apply_responsive_layout_for(
 		_reroll_button.add_theme_font_size_override("font_size", action_font)
 		_continue_button.add_theme_font_size_override("font_size", action_font)
 		_apply_mobile_text_outline(scale)
+	elif _compact_landscape_layout:
+		_apply_compact_landscape_layout(viewport_size, screen_size, scale)
 	else:
 		_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_panel.offset_left = 0.0
@@ -398,6 +402,81 @@ func _apply_responsive_layout_for(
 		_reroll_button.add_theme_font_size_override("font_size", 15)
 		_continue_button.add_theme_font_size_override("font_size", 15)
 		_apply_desktop_text_outline()
+
+
+func _apply_compact_landscape_layout(
+	viewport_size: Vector2,
+	screen_size: Vector2,
+	scale: float
+) -> void:
+	var inset_x := UILayout.display_units(8.0 + _safe_insets_screen.x, scale)
+	var inset_y := UILayout.display_units(8.0 + _safe_insets_screen.y, scale)
+	var inset_r := UILayout.display_units(8.0 + _safe_insets_screen.z, scale)
+	var inset_b := UILayout.display_units(8.0 + _safe_insets_screen.w, scale)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel.offset_left = inset_x
+	_panel.offset_top = inset_y
+	_panel.offset_right = -inset_r
+	_panel.offset_bottom = -inset_b
+	_column.add_theme_constant_override("separation", roundi(UILayout.display_units(4.0, scale)))
+	_header.add_theme_constant_override("separation", roundi(UILayout.display_units(8.0, scale)))
+	if _wallet.get_parent() != _header:
+		_wallet.get_parent().remove_child(_wallet)
+		_header.add_child(_wallet)
+	_wallet.custom_minimum_size = Vector2(UILayout.display_units(196.0, scale), 0.0)
+	_wallet.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_merc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_title.add_theme_font_size_override("font_size", maxi(17, roundi(20.0 / scale)))
+	_subtitle.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale)))
+	_subtitle.custom_minimum_size.y = 0.0
+	_coin_label.add_theme_font_size_override("font_size", maxi(13, roundi(15.0 / scale)))
+	_merc_label.add_theme_font_size_override(
+		"font_size", maxi(10, roundi(11.0 / scale))
+	)
+	var columns := 4 if screen_size.x >= 900.0 else 3
+	_grid.columns = columns
+	_grid.add_theme_constant_override("h_separation", roundi(UILayout.display_units(8.0, scale)))
+	_grid.add_theme_constant_override("v_separation", roundi(UILayout.display_units(8.0, scale)))
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	var panel_padding := 56.0
+	var gap := UILayout.display_units(8.0, scale)
+	var content_width := maxf(
+		1.0,
+		viewport_size.x - inset_x - inset_r - panel_padding - gap * float(columns - 1)
+	)
+	var card_width := content_width / float(columns)
+	var card_height := UILayout.display_units(160.0, scale)
+	for i in range(_cards.size()):
+		var card := _cards[i]
+		card.visible = i < _offers.size()
+		card.custom_minimum_size = Vector2(card_width, card_height)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_layout_mobile_card(card, card_width, card_height, scale)
+	_page_label.visible = false
+	_previous_page.visible = false
+	_next_page.visible = false
+	_footer.add_theme_constant_override("separation", roundi(UILayout.display_units(2.0, scale)))
+	_hint.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / scale)))
+	_hint.custom_minimum_size.y = UILayout.display_units(16.0, scale)
+	_action_row.add_theme_constant_override("separation", roundi(UILayout.display_units(8.0, scale)))
+	_reroll_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_continue_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reroll_button.custom_minimum_size = Vector2(0.0, UILayout.display_units(44.0, scale))
+	_continue_button.custom_minimum_size = Vector2(0.0, UILayout.display_units(44.0, scale))
+	_reroll_button.add_theme_font_size_override("font_size", maxi(13, roundi(14.0 / scale)))
+	_continue_button.add_theme_font_size_override("font_size", maxi(13, roundi(14.0 / scale)))
+	_apply_mobile_text_outline(scale)
+	if (
+		visible
+		and DisplayServer.get_name() != "headless"
+		and get_viewport().gui_get_focus_owner() == null
+	):
+		for card in _cards:
+			if card.visible and not card.disabled:
+				card.grab_focus()
+				break
 
 
 func _change_page(direction: int) -> void:
@@ -524,6 +603,7 @@ func _layout_desktop_card(card: Button) -> void:
 	UILayout.place_in(accent, 0, 0, width, 3, width, height, 0.0, 0.0)
 	var number := card.find_child("Label", true, false) as Label
 	if is_instance_valid(number):
+		number.visible = true
 		UILayout.place_in(number, 7, 5, 18, 16, width, height)
 	var kind := card.find_child("CardKind", true, false) as Label
 	UILayout.place_in(kind, 54, 5, 208, 16, width, height, 1.0, 0.0)

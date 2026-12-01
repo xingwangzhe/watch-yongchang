@@ -77,7 +77,9 @@ var embedded := false
 var defer_page_build := false
 var cache_on_close := false
 var _portrait_layout := false
+var _compact_landscape_layout := false
 var _safe_insets_screen := Vector4.ZERO
+var _last_control_metrics_factor := 1.0
 
 
 func _ready() -> void:
@@ -224,9 +226,11 @@ func _apply_responsive_layout_for(
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
 		screen_size = viewport_size
 	_portrait_layout = screen_size.y > screen_size.x
+	_compact_landscape_layout = UILayout.is_compact_landscape(screen_size) and not _portrait_layout
 	_safe_insets_screen = safe_insets_screen
 	var scale := UILayout.display_scale(viewport_size, screen_size)
-	_apply_control_metrics(self, 1.0 / scale if _portrait_layout else 1.0)
+	var compact_metrics := _portrait_layout or _compact_landscape_layout
+	_apply_control_metrics(self, 1.0 / scale if compact_metrics else 1.0)
 	var title := _content.find_child("CodexTitle", true, false) as Control
 	var subtitle := _content.find_child("CodexSubtitle", true, false) as Control
 	var back := _content.find_child("CodexBack", true, false) as Button
@@ -293,6 +297,8 @@ func _apply_responsive_layout_for(
 			if node.has_method("set_height_scale"):
 				node.call("set_height_scale", 1.0 / scale)
 		_apply_detail_layout(viewport_size, screen_size, safe_insets_screen, scale)
+	elif _compact_landscape_layout:
+		_apply_compact_landscape_layout(viewport_size, screen_size, safe_insets_screen, scale)
 	else:
 		_tabs.columns = TAB_SPECS.size()
 		_tabs.add_theme_constant_override("h_separation", 7)
@@ -323,12 +329,141 @@ func _apply_responsive_layout_for(
 		_focus_control(_tabs.get_child(0) as Button)
 
 
+func _apply_compact_landscape_layout(
+	viewport_size: Vector2,
+	screen_size: Vector2,
+	safe_insets_screen: Vector4,
+	scale: float
+) -> void:
+	var title := _content.find_child("CodexTitle", true, false) as Control
+	var subtitle := _content.find_child("CodexSubtitle", true, false) as Control
+	var back := _content.find_child("CodexBack", true, false) as Button
+	var hint := _content.find_child("CodexHint", true, false) as Control
+	var rule := _content.find_child("CodexRule", true, false) as Control
+	var left_css := 12.0 + safe_insets_screen.x
+	var right_css := 12.0 + safe_insets_screen.z
+	var top_css := 8.0 + safe_insets_screen.y
+	var back_width := 96.0
+	var content_width := screen_size.x - left_css - right_css
+	UILayout.place_in(
+		title,
+		UILayout.display_units(left_css, scale),
+		UILayout.display_units(top_css, scale),
+		UILayout.display_units(content_width - back_width - 8.0, scale),
+		UILayout.display_units(32.0, scale),
+		viewport_size.x,
+		viewport_size.y
+	)
+	title.add_theme_font_size_override("font_size", maxi(17, roundi(20.0 / scale)))
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UILayout.place_in(
+		back,
+		UILayout.display_units(screen_size.x - right_css - back_width, scale),
+		UILayout.display_units(top_css, scale),
+		UILayout.display_units(back_width, scale),
+		UILayout.display_units(44.0, scale),
+		viewport_size.x,
+		viewport_size.y
+	)
+	back.custom_minimum_size = Vector2(
+		UILayout.display_units(back_width, scale), UILayout.display_units(44.0, scale)
+	)
+	back.add_theme_font_size_override("font_size", maxi(12, roundi(14.0 / scale)))
+	UILayout.place_in(
+		subtitle,
+		UILayout.display_units(left_css, scale),
+		UILayout.display_units(top_css + 34.0, scale),
+		UILayout.display_units(content_width, scale),
+		UILayout.display_units(20.0, scale),
+		viewport_size.x,
+		viewport_size.y
+	)
+	subtitle.add_theme_font_size_override("font_size", maxi(10, roundi(12.0 / scale)))
+	UILayout.place_in(
+		rule,
+		UILayout.display_units(left_css, scale),
+		UILayout.display_units(top_css + 56.0, scale),
+		UILayout.display_units(content_width, scale),
+		UILayout.display_units(1.0, scale),
+		viewport_size.x,
+		viewport_size.y
+	)
+	hint.visible = false
+	_tabs.columns = 4
+	_tabs.add_theme_constant_override("h_separation", roundi(UILayout.display_units(5.0, scale)))
+	_tabs.add_theme_constant_override("v_separation", roundi(UILayout.display_units(5.0, scale)))
+	var tabs_top := top_css + 62.0
+	var tabs_height := 88.0
+	UILayout.place_in(
+		_tabs,
+		UILayout.display_units(left_css, scale),
+		UILayout.display_units(tabs_top, scale),
+		UILayout.display_units(content_width, scale),
+		UILayout.display_units(tabs_height, scale),
+		viewport_size.x,
+		viewport_size.y
+	)
+	for button in _tab_buttons.values():
+		(button as Button).custom_minimum_size.y = UILayout.display_units(40.0, scale)
+		(button as Button).add_theme_font_size_override(
+			"font_size", maxi(11, roundi(12.0 / scale))
+		)
+	var scroll_top := tabs_top + tabs_height + 6.0
+	var bottom_css := safe_insets_screen.w + 8.0
+	UILayout.place_in(
+		_scroll,
+		UILayout.display_units(left_css, scale),
+		UILayout.display_units(scroll_top, scale),
+		UILayout.display_units(content_width, scale),
+		maxf(0.0, viewport_size.y - UILayout.display_units(scroll_top + bottom_css, scale)),
+		viewport_size.x,
+		viewport_size.y
+	)
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	for node in _page_host.find_children("*", "", true, false):
+		if node.has_method("set_columns"):
+			node.call("set_columns", 2)
+		elif node is GridContainer:
+			(node as GridContainer).columns = 2
+		if node.has_method("set_height_scale"):
+			node.call("set_height_scale", 1.0 / scale)
+	_scroll.size = Vector2(
+		UILayout.display_units(content_width, scale),
+		maxf(0.0, viewport_size.y - UILayout.display_units(scroll_top + bottom_css, scale))
+	)
+	_apply_detail_layout(viewport_size, screen_size, safe_insets_screen, scale)
+
+
 func _apply_control_metrics(root: Control, factor: float) -> void:
 	if is_equal_approx(factor, 1.0):
 		# Desktop 1:1 layout: every control already carries its base metrics.
 		# Re-writing theme overrides here invalidates the theme cache and forces
 		# a full relayout of every cached codex page, which dominated tab switches.
+		if is_equal_approx(_last_control_metrics_factor, 1.0):
+			return
+		for node in root.find_children("*", "Control", true, false):
+			var control := node as Control
+			if control.has_meta("codex_base_minimum_size"):
+				control.custom_minimum_size = control.get_meta("codex_base_minimum_size")
+			var base_fonts: Dictionary = control.get_meta("codex_base_font_sizes", {}) as Dictionary
+			if base_fonts.has("font_size"):
+				control.add_theme_font_size_override("font_size", int(base_fonts["font_size"]))
+			var base_constants: Dictionary = control.get_meta("codex_base_constants", {}) as Dictionary
+			for key in base_constants:
+				control.add_theme_constant_override(str(key), int(base_constants[key]))
+			var stylebox_bases: Dictionary = control.get_meta("codex_base_stylebox_margins", {}) as Dictionary
+			for style_name in stylebox_bases:
+				var flat_stylebox := control.get_theme_stylebox(str(style_name)) as StyleBoxFlat
+				if flat_stylebox == null:
+					continue
+				var margins: Vector4 = stylebox_bases[style_name]
+				flat_stylebox.content_margin_left = margins.x
+				flat_stylebox.content_margin_top = margins.y
+				flat_stylebox.content_margin_right = margins.z
+				flat_stylebox.content_margin_bottom = margins.w
+		_last_control_metrics_factor = 1.0
 		return
+	_last_control_metrics_factor = factor
 	var controls: Array[Control] = [root]
 	for node in root.find_children("*", "Control", true, false):
 		controls.append(node as Control)
@@ -431,6 +566,36 @@ func _apply_detail_layout(
 		_zoom_close.offset_bottom = UILayout.display_units(safe_insets_screen.y + 54.0, scale)
 		_zoom_hint.offset_left = UILayout.display_units(safe_insets_screen.x + 12.0, scale)
 		_zoom_hint.offset_right = -UILayout.display_units(safe_insets_screen.z + 12.0, scale)
+		_zoom_hint.offset_top = -UILayout.display_units(safe_insets_screen.w + 44.0, scale)
+		_zoom_hint.offset_bottom = -UILayout.display_units(safe_insets_screen.w + 12.0, scale)
+	elif _compact_landscape_layout:
+		_detail_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_detail_panel.offset_left = UILayout.display_units(safe_insets_screen.x + 10.0, scale)
+		_detail_panel.offset_top = UILayout.display_units(safe_insets_screen.y + 8.0, scale)
+		_detail_panel.offset_right = -UILayout.display_units(safe_insets_screen.z + 10.0, scale)
+		_detail_panel.offset_bottom = -UILayout.display_units(safe_insets_screen.w + 8.0, scale)
+		if _detail_image_plate.get_parent() != _detail_body:
+			_detail_outer.remove_child(_detail_image_plate)
+			_detail_body.add_child(_detail_image_plate)
+			_detail_body.move_child(_detail_image_plate, 0)
+		_detail_image_plate.custom_minimum_size = Vector2.ONE * UILayout.display_units(140.0, scale)
+		_detail_image_plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_detail_close.custom_minimum_size = Vector2(
+			UILayout.display_units(92.0, scale), UILayout.display_units(44.0, scale)
+		)
+		_zoom_image.offset_left = UILayout.display_units(safe_insets_screen.x + 14.0, scale)
+		_zoom_image.offset_right = -UILayout.display_units(safe_insets_screen.z + 14.0, scale)
+		_zoom_image.offset_top = UILayout.display_units(safe_insets_screen.y + 12.0, scale)
+		_zoom_image.offset_bottom = -UILayout.display_units(safe_insets_screen.w + 54.0, scale)
+		_zoom_close.custom_minimum_size = Vector2(
+			UILayout.display_units(92.0, scale), UILayout.display_units(44.0, scale)
+		)
+		_zoom_close.offset_left = -UILayout.display_units(safe_insets_screen.z + 106.0, scale)
+		_zoom_close.offset_top = UILayout.display_units(safe_insets_screen.y + 10.0, scale)
+		_zoom_close.offset_right = -UILayout.display_units(safe_insets_screen.z + 14.0, scale)
+		_zoom_close.offset_bottom = UILayout.display_units(safe_insets_screen.y + 54.0, scale)
+		_zoom_hint.offset_left = UILayout.display_units(safe_insets_screen.x + 14.0, scale)
+		_zoom_hint.offset_right = -UILayout.display_units(safe_insets_screen.z + 14.0, scale)
 		_zoom_hint.offset_top = -UILayout.display_units(safe_insets_screen.w + 44.0, scale)
 		_zoom_hint.offset_bottom = -UILayout.display_units(safe_insets_screen.w + 12.0, scale)
 	else:
