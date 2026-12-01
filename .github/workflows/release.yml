@@ -64,8 +64,20 @@ jobs:
           export GIT_TERMINAL_PROMPT=0
           git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
           git fetch --no-tags atomgit main
-          git push --dry-run --force atomgit "$GITHUB_SHA:refs/heads/main"
-          git push --dry-run --force --prune atomgit "refs/tags/*:refs/tags/*"
+          # 与 mirror_atomgit_release.sh 的并行强推保持一致；两项独立收集退出码。
+          mkdir -p "$RUNNER_TEMP/atomgit-preflight-logs"
+          git push --dry-run --force atomgit "$GITHUB_SHA:refs/heads/main" \
+            >"$RUNNER_TEMP/atomgit-preflight-logs/branch.log" 2>&1 &
+          preflight_branch_pid=$!
+          git push --dry-run --force --prune atomgit "refs/tags/*:refs/tags/*" \
+            >"$RUNNER_TEMP/atomgit-preflight-logs/tags.log" 2>&1 &
+          preflight_tags_pid=$!
+          preflight_status=0
+          wait "$preflight_branch_pid" || preflight_status=1
+          wait "$preflight_tags_pid" || preflight_status=1
+          cat "$RUNNER_TEMP/atomgit-preflight-logs/branch.log"
+          cat "$RUNNER_TEMP/atomgit-preflight-logs/tags.log"
+          test "$preflight_status" -eq 0
 
       - name: Asset red lines
         shell: bash

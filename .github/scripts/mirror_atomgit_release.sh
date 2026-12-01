@@ -48,8 +48,30 @@ export GIT_ASKPASS="$RUNNER_TEMP/atomgit-askpass"
 export GIT_TERMINAL_PROMPT=0
 git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
 git fetch --no-tags atomgit main
-git push --force atomgit "$GITHUB_SHA:refs/heads/main"
-git push --force --prune atomgit "refs/tags/*:refs/tags/*"
+# 分支与标签并行强推：两者互不依赖，独立收集退出码，全部完成后再做 refs 校验。
+PUSH_LOG_DIR="$RUNNER_TEMP/atomgit-push-logs"
+mkdir -p "$PUSH_LOG_DIR"
+(
+  git push --force atomgit "$GITHUB_SHA:refs/heads/main"
+) >"$PUSH_LOG_DIR/branch.log" 2>&1 &
+PUSH_BRANCH_PID=$!
+(
+  git push --force --prune atomgit "refs/tags/*:refs/tags/*"
+) >"$PUSH_LOG_DIR/tags.log" 2>&1 &
+PUSH_TAGS_PID=$!
+PUSH_STATUS=0
+if ! wait "$PUSH_BRANCH_PID"; then
+  PUSH_STATUS=1
+fi
+if ! wait "$PUSH_TAGS_PID"; then
+  PUSH_STATUS=1
+fi
+cat "$PUSH_LOG_DIR/branch.log"
+cat "$PUSH_LOG_DIR/tags.log"
+if (( PUSH_STATUS != 0 )); then
+  echo "::error::Parallel AtomGit ref push failed (branch and tags)."
+  exit 1
+fi
 EXPECTED_REFS="$RUNNER_TEMP/atomgit-refs.expected"
 ACTUAL_REFS="$RUNNER_TEMP/atomgit-refs.actual"
 {
