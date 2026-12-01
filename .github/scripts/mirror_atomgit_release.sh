@@ -75,10 +75,20 @@ RELEASE_BODY="$(jq -n --arg tag "$RELEASE_TAG" \
   --arg body "$NOTES" \
   --arg commit "$TAG_COMMIT" \
   '{tag_name:$tag,name:$name,body:$body,target_commitish:$commit,release_status:"latest"}')"
+declare -A EXPECTED_SIZE=()
+declare -A KEEP_ASSET=()
+for file in "${FILES[@]}"; do
+  EXPECTED_SIZE["$(basename "$file")"]="$(stat -c %s "$file")"
+done
 STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
   --header "$AUTH_HEADER" --get "${API}/releases/${ENCODED_TAG}")"
 if [[ "$STATUS" == 2* ]]; then
-  while IFS= read -r asset_id; do
+  while IFS=$'\t' read -r asset_id asset_name asset_size; do
+    if [[ -n "${EXPECTED_SIZE[$asset_name]+x}" && "$asset_size" == "${EXPECTED_SIZE[$asset_name]}" ]]; then
+      KEEP_ASSET["$asset_name"]=1
+      echo "Keeping matching AtomGit attachment ${asset_name}."
+      continue
+    fi
     DELETE_STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
       --request DELETE "${API}/releases/${ENCODED_TAG}/attach_files/${asset_id}" \
       --header "$AUTH_HEADER")"
@@ -87,7 +97,7 @@ if [[ "$STATUS" == 2* ]]; then
       cat "$RESPONSE"
       exit 1
     fi
-  done < <(jq -r '.assets[]? | select(.type=="attach") | .id' "$RESPONSE")
+  done < <(jq -r '.assets[]? | select(.type=="attach") | [.id,.name,(.size|tostring)] | @tsv' "$RESPONSE")
   STATUS="$(curl --silent --show-error --output "$RESPONSE" --write-out '%{http_code}' \
     --request PATCH "${API}/releases/${ENCODED_TAG}" \
     --header "$AUTH_HEADER" \
@@ -110,28 +120,56 @@ if [[ "$STATUS" != 2* ]]; then
   cat "$RESPONSE"
   exit 1
 fi
-for file in "${FILES[@]}"; do
+export API AUTH_HEADER ENCODED_TAG RUNNER_TEMP
+upload_asset() {
+  local file="$1"
+  local name
+  local encoded_name
+  local upload_meta
+  local upload_status
+  local upload_url
+  local -a header_args=()
   name="$(basename "$file")"
-  ENCODED_NAME="$(jq -rn --arg value "$name" '$value|@uri')"
-  UPLOAD_META="$RUNNER_TEMP/atomgit-upload.json"
-  UPLOAD_STATUS="$(curl --silent --show-error --output "$UPLOAD_META" --write-out '%{http_code}' \
+  encoded_name="$(jq -rn --arg value "$name" '$value|@uri')"
+  upload_meta="$(mktemp "$RUNNER_TEMP/atomgit-upload.XXXXXX.json")"
+  upload_status="$(curl --silent --show-error --retry 3 --retry-delay 3 --connect-timeout 30 \
+    --output "$upload_meta" --write-out '%{http_code}' \
     --header "$AUTH_HEADER" --get \
     --data-urlencode "file_name=$name" \
     "${API}/releases/${ENCODED_TAG}/upload_url")"
-  if [[ "$UPLOAD_STATUS" != 2* ]]; then
-    echo "::error::AtomGit upload URL request failed for ${name} (HTTP ${UPLOAD_STATUS})."
-    cat "$UPLOAD_META"
-    exit 1
+  if [[ "$upload_status" != 2* ]]; then
+    echo "::error::AtomGit upload URL request failed for ${name} (HTTP ${upload_status})."
+    cat "$upload_meta"
+    rm -f "$upload_meta"
+    return 1
   fi
-  UPLOAD_URL="$(jq -er '.url' "$UPLOAD_META")"
-  jq -e '.headers|type=="object"' "$UPLOAD_META" >/dev/null
-  HEADER_ARGS=()
+  upload_url="$(jq -er '.url' "$upload_meta")"
+  jq -e '.headers|type=="object"' "$upload_meta" >/dev/null
   while IFS=$'\t' read -r key value; do
-    HEADER_ARGS+=(--header "$key: $value")
-  done < <(jq -r '.headers|to_entries[]|[.key,.value]|@tsv' "$UPLOAD_META")
-  curl --fail --silent --show-error --request PUT \
-    --upload-file "$file" --header "Content-Disposition: attachment; filename*=UTF-8''${ENCODED_NAME}" \
-    "${HEADER_ARGS[@]}" "$UPLOAD_URL" >/dev/null
+    header_args+=(--header "$key: $value")
+  done < <(jq -r '.headers|to_entries[]|[.key,.value]|@tsv' "$upload_meta")
+  if ! curl --fail --silent --show-error --retry 3 --retry-delay 3 \
+    --connect-timeout 30 --max-time 1800 --request PUT \
+    --upload-file "$file" --header "Content-Disposition: attachment; filename*=UTF-8''${encoded_name}" \
+    "${header_args[@]}" "$upload_url" >/dev/null; then
+    echo "::error::AtomGit attachment upload failed for ${name}."
+    rm -f "$upload_meta"
+    return 1
+  fi
+  rm -f "$upload_meta"
   echo "Mirrored ${name} to AtomGit."
+}
+export -f upload_asset
+UPLOAD_FILES=()
+for file in "${FILES[@]}"; do
+  name="$(basename "$file")"
+  if [[ -n "${KEEP_ASSET[$name]+x}" ]]; then
+    continue
+  fi
+  UPLOAD_FILES+=("$file")
 done
+if (( ${#UPLOAD_FILES[@]} > 0 )); then
+  printf '%s\0' "${UPLOAD_FILES[@]}" | xargs -0 -r -n1 -P "${ATOMGIT_UPLOAD_PARALLEL:-4}" \
+    bash -c 'upload_asset "$1"' _
+fi
 echo "Mirrored release ${RELEASE_TAG} with ${#FILES[@]} assets to AtomGit."
