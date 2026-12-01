@@ -117,3 +117,68 @@ jobs:
 
       - name: Enforce performance budgets
         run: bun run tools/perf_quality_guard.ts "$RUNNER_TEMP/stress.log" "$RUNNER_TEMP/flow.log"
+
+  ui-matrix:
+    name: UI matrix · HUD, menus, scenes across resolutions
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GODOT_BIN: ${{ github.workspace }}/.tools/godot
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914d5 # v4.3.1
+
+      - name: Read pinned Godot version
+        run: |
+          VERSION="$(tr -d '[:space:]' < game/.godot-version)"
+          test -n "$VERSION"
+          echo "GODOT_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Install Godot
+        run: |
+          set -euo pipefail
+          mkdir -p .tools
+          curl -fL --retry 3 \
+            -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d .tools
+          mv ".tools/Godot_v${GODOT_VERSION}_linux.x86_64" "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+
+      - name: Install Xvfb
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils
+
+      - name: Import Godot project
+        run: timeout 300 "$GODOT_BIN" --headless --path game --import
+
+      - name: Render UI matrix across resolutions
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/ui_matrix"
+          mkdir -p "$OUT"
+          Xvfb :99 -screen 0 1920x1080x24 > "$RUNNER_TEMP/xvfb.log" 2>&1 &
+          XVFB_PID=$!
+          trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          sleep 3
+          UI_MATRIX_OUT="$OUT" timeout 900 "$GODOT_BIN" \
+            --path game --rendering-driver opengl3 -s tests/ui_matrix_probe.gd
+          echo "screenshots=$(find "$OUT" -name '*.png' | wc -l)"
+
+      - name: Verify UI matrix coverage
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Enforce UI matrix coverage
+        run: bun run tools/ui_matrix_guard.ts "$RUNNER_TEMP/ui_matrix"
+
+      - name: Upload UI matrix screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-matrix-screenshots
+          path: ${{ runner.temp }}/ui_matrix
+          if-no-files-found: error
+          retention-days: 14
