@@ -5,7 +5,7 @@
 | 作品 | 《守望 · 永昌》 / Watch of Yongchang |
 | 作者 | xingwangzhe |
 | 联系方式 | xingwangzhe@outlook.com |
-| 版本 | 1.17.0（唯一版本源：根 `.env` 的 `APP_VERSION`） |
+| 版本 | 1.17.1（唯一版本源：根 `.env` 的 `APP_VERSION`） |
 | 声明更新 | 2026-12-01 |
 | 赛事 | 2026 OSGJ 开源游戏开发大赛 |
 | 主仓库 | [GitHub · xingwangzhe/watch-yongchang](https://github.com/xingwangzhe/watch-yongchang) |
@@ -26,7 +26,7 @@
 |---|---|---|
 | 项目仓库 | 公开；GitHub 主仓库 + AtomGit 镜像仓库 | 第 1 节；仓库首页均无锁形图标 |
 | 源码评审 / 运行包 | 完整 Godot 工程 + 四平台与 Web 发行版 | `game/`、Release 资产 |
-| 锁定版本标识 | 以 1.17.0 提交与对应 Tag 为准 | `.env`、`game/data/project_meta.json` |
+| 锁定版本标识 | 以 1.17.1 提交与对应 Tag 为准 | `.env`、`game/data/project_meta.json` |
 | README 运行说明 | 启动、操作、构建、Dora 导入说明齐备 | `README.md`、`DORA.md` |
 | 代码许可 | AGPL-3.0-or-later，英文原版全文 | `LICENSE`、`NOTICE` |
 | 资产许可 | CC BY 4.0；第三方保留原许可 | `LICENSE-CC-BY-4.0.txt`、下文第 7、8 节 |
