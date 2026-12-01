@@ -73,8 +73,20 @@ export const FORBIDDEN_PCK_PREFIXES = ["scripts/dev/", "scenes/debug/", "tools/"
 /**
  * 这些目录下的场景被排除时，转换出来的二进制产物也必须一起消失。
  * Godot 把 .tscn 转成 .scn 后放在 .godot/exported/<hash>/export-<md5>-<名字>.scn，
- * 原路径只留一个 .remap 存根；只排原路径的话，调试场景的数据仍会随包发布。
- * 这里从工程目录现场读出这些 stem，避免硬编码场景名。
+ * 原路径只留一个 .remap 存根。
+ *
+ * 说明（依据 Godot 4.7.2 的 editor/export/editor_export_platform.cpp）：
+ *   - 转换产物与 .remap 存根的写盘都在「遍历 paths 的那个循环」里，
+ *     而 paths 已经过 include/exclude 过滤 → 源路径被排除时两者一起消失；
+ *   - 但转换产物**不匹配任何 exclude_filter**（它不是 paths 里的项目路径，
+ *     只是由源资源派生出来的），所以「只排源路径、产物留在包里」这种孤儿
+ *     不会由排除规则引发；
+ *   - 唯一能绕过 paths 与过滤、直接把文件塞进包的是导出插件的 extra_files。
+ *
+ * 所以这条断言是**防御性**的：它防的是插件/未来改动带来的孤儿数据。
+ * 留着它的理由是——调试场景数据留在包里不会有任何运行时报错
+ * （remap 存根已删，运行时也加载不到那个场景），只有构建期扫才能发现。
+ * 场景名从工程目录现场读出，避免硬编码。
  */
 const FORBIDDEN_SCENE_DIRS = ["scenes/debug"];
 
@@ -202,8 +214,10 @@ export function verifyWebExport(
     for (const entry of violations) {
       failures.push(`index.pck must not contain debug content: ${entry.path} (${entry.size} bytes)`);
     }
-    // 转换产物残留在包内不会有任何运行时报错（remap 存根已删），
-    // 但调试场景的数据照样被发布出去，所以单独查一遍。
+    // 转换产物（.godot/exported/…）不匹配任何 exclude_filter，只能由源资源派生；
+    // 正常路径下排除源路径时它会一起消失，但导出插件的 extra_files 可以绕过
+    // paths 直接塞文件进包。这类残留不会有任何运行时报错（remap 存根已删），
+    // 所以单独扫一遍，作为防御性断言。
     const stems = forbiddenSceneStems(FORBIDDEN_SCENE_DIRS);
     for (const entry of findConvertedArtifactsFor(contents, stems)) {
       failures.push(
