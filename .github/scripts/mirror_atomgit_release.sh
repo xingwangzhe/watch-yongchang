@@ -48,15 +48,16 @@ export GIT_ASKPASS="$RUNNER_TEMP/atomgit-askpass"
 export GIT_TERMINAL_PROMPT=0
 git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
 git fetch --no-tags atomgit main
-# 分支与标签并行强推：两者互不依赖，独立收集退出码，全部完成后再做 refs 校验。
+# 赛事手册第四章第三节：提交后不得强推、变基、删除重建分支或覆盖 Release Tag。
+# 分支只做快进推送，Tag 只推送本次新版本；两者独立执行，完成后只校验这两条 ref。
 PUSH_LOG_DIR="$RUNNER_TEMP/atomgit-push-logs"
 mkdir -p "$PUSH_LOG_DIR"
 (
-  git push --force atomgit "$GITHUB_SHA:refs/heads/main"
+  git push atomgit "$GITHUB_SHA:refs/heads/main"
 ) >"$PUSH_LOG_DIR/branch.log" 2>&1 &
 PUSH_BRANCH_PID=$!
 (
-  git push --force --prune atomgit "refs/tags/*:refs/tags/*"
+  git push atomgit "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
 ) >"$PUSH_LOG_DIR/tags.log" 2>&1 &
 PUSH_TAGS_PID=$!
 PUSH_STATUS=0
@@ -69,20 +70,16 @@ fi
 cat "$PUSH_LOG_DIR/branch.log"
 cat "$PUSH_LOG_DIR/tags.log"
 if (( PUSH_STATUS != 0 )); then
-  echo "::error::Parallel AtomGit ref push failed (branch and tags)."
+  echo "::error::AtomGit ref push failed (branch or release tag)."
   exit 1
 fi
 EXPECTED_REFS="$RUNNER_TEMP/atomgit-refs.expected"
 ACTUAL_REFS="$RUNNER_TEMP/atomgit-refs.actual"
 {
   printf '%s refs/heads/main\n' "$GITHUB_SHA"
-  git ls-remote origin 'refs/tags/*' | awk '
-    $2 ~ /\^\{\}$/ { ref=$2; sub(/\^\{\}$/, "", ref); peeled[ref]=$1; next }
-    { refs[$2]=$1 }
-    END { for (ref in refs) print (ref in peeled ? peeled[ref] : refs[ref]), ref }
-  '
+  printf '%s refs/tags/%s\n' "$TAG_COMMIT" "$RELEASE_TAG"
 } | sort > "$EXPECTED_REFS"
-git ls-remote atomgit refs/heads/main 'refs/tags/*' | awk '
+git ls-remote atomgit refs/heads/main "refs/tags/${RELEASE_TAG}" | awk '
   $2 ~ /\^\{\}$/ { ref=$2; sub(/\^\{\}$/, "", ref); peeled[ref]=$1; next }
   { refs[$2]=$1 }
   END { for (ref in refs) print (ref in peeled ? peeled[ref] : refs[ref]), ref }

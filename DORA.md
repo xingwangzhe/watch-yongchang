@@ -1,6 +1,8 @@
 # Dora SSR 适配说明
 
 本目录提供《守望 · 永昌》Godot 4 工程的最小 Dora SSR `GodotNode` 适配入口。
+仓库根目录的 `init.lua` 是赛事手册要求的入口，`.dora/repo.json` 与 `.dora/banner.png`
+为中英文项目信息与实机封面；`dora/init.lua` 与根目录入口逐字节一致，由构建器打包为 ZIP 根目录入口。
 当前交付包含源码 ZIP、构建器、静态检查和运行文档。Godot 工程已完成导入、单元测试与
 场景预检；**本机没有 Dora CLI，尚未执行真实 Dora 运行验收**。桌面 PCK 已随发布包导出，
 但没有制成 Dora PCK 专用包，也未上传或发布。
@@ -47,7 +49,7 @@ Go Mode 的源码包要求根目录有可运行的 `init` 入口；本包使用�
 
 ## 2. 入口与异步启动
 
-入口文件是 `dora/init.lua`，打包后位于 ZIP 根目录。核心设置为：
+入口文件是仓库根目录的 `init.lua`，`dora/init.lua` 与其逐字节一致，打包后位于 ZIP 根目录。核心设置为：
 
 ```lua
 local PROJECT_PATH = "watch-yongchang"

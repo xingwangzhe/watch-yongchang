@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -30,6 +31,8 @@ ROOT_DOCUMENTS = (
     "LICENSE",
     "NOTICE",
     "LICENSE-CC-BY-4.0.txt",
+    "LICENSES/CC-BY-4.0.txt",
+    "LICENSES/OFL-1.1-LXGW-WenKai.txt",
     "AI使用与素材声明.md",
     "素材授权清单.csv",
 )
@@ -123,9 +126,7 @@ def validate_project(project_text: str, files: set[str]) -> None:
             raise BuildError(f"runtime autoload {name} is disabled")
         script = value[1:].strip('"')
         if name == "GdaHarness":
-            if script != "res://addons/gda_harness/gda_harness.gd":
-                raise BuildError("unexpected GdaHarness script path")
-            continue
+            raise BuildError("development GdaHarness autoload must not be committed")
         require_source_file(files, script, f"autoload {name}")
 
     font = setting(project_text, "gui", "theme/custom_font")
@@ -319,6 +320,39 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def validate_manual_compliance() -> None:
+    """Check the competition manual's repository-level requirements."""
+    root_init = ROOT / "init.lua"
+    if not root_init.is_file():
+        raise BuildError("competition manual requires a repository-root init.lua")
+    if read_utf8(root_init) != read_utf8(ROOT / "dora" / "init.lua"):
+        raise BuildError("root init.lua and dora/init.lua must stay byte-identical")
+
+    repo_json = ROOT / ".dora" / "repo.json"
+    if not repo_json.is_file():
+        raise BuildError("missing .dora/repo.json")
+    try:
+        meta = json.loads(read_utf8(repo_json))
+    except json.JSONDecodeError as exc:
+        raise BuildError(f"invalid .dora/repo.json: {exc}") from exc
+    for group in ("title", "description"):
+        block = meta.get(group)
+        if not isinstance(block, dict):
+            raise BuildError(f".dora/repo.json needs an object for {group}")
+        for language in ("zh", "en"):
+            if not str(block.get(language, "")).strip():
+                raise BuildError(f".dora/repo.json needs non-empty {group}.{language}")
+
+    banner = ROOT / ".dora" / "banner.png"
+    if not banner.is_file():
+        banner = ROOT / ".dora" / "banner.jpg"
+    if not banner.is_file() or banner.stat().st_size < 10_000:
+        raise BuildError(".dora needs a real in-game banner.png or banner.jpg")
+    for license_file in ("LICENSES/CC-BY-4.0.txt", "LICENSES/OFL-1.1-LXGW-WenKai.txt"):
+        if not (ROOT / license_file).is_file():
+            raise BuildError(f"missing license text required by the manual: {license_file}")
+
+
 def build(output: Path) -> None:
     output = output if output.is_absolute() else ROOT / output
     output = output.resolve()
@@ -329,6 +363,7 @@ def build(output: Path) -> None:
     else:
         raise BuildError("ZIP output must be outside game/ so it cannot package itself")
 
+    validate_manual_compliance()
     entries, sidecar_count = collect_entries()
     output.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
@@ -371,6 +406,7 @@ def main() -> int:
         if args.check:
             files = collect_game_files()
             validate_project(read_utf8(GAME / "project.godot"), files)
+            validate_manual_compliance()
             for document in ROOT_DOCUMENTS:
                 if not (ROOT / document).is_file():
                     raise BuildError(f"missing required package document: {document}")

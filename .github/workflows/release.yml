@@ -64,12 +64,13 @@ jobs:
           export GIT_TERMINAL_PROMPT=0
           git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
           git fetch --no-tags atomgit main
-          # 与 mirror_atomgit_release.sh 的并行强推保持一致；两项独立收集退出码。
+          # 与 mirror_atomgit_release.sh 一致：只做分支快进与本次新 Tag 的 dry-run。
+          # 赛事手册禁止强推和覆盖已锁定的 Release Tag。
           mkdir -p "$RUNNER_TEMP/atomgit-preflight-logs"
-          git push --dry-run --force atomgit "$GITHUB_SHA:refs/heads/main" \
+          git push --dry-run atomgit "$GITHUB_SHA:refs/heads/main" \
             >"$RUNNER_TEMP/atomgit-preflight-logs/branch.log" 2>&1 &
           preflight_branch_pid=$!
-          git push --dry-run --force --prune atomgit "refs/tags/*:refs/tags/*" \
+          git push --dry-run atomgit "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}" \
             >"$RUNNER_TEMP/atomgit-preflight-logs/tags.log" 2>&1 &
           preflight_tags_pid=$!
           preflight_status=0
