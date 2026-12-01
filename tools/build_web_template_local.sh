@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
-# 本地重建 Godot Web 导出模板，参数与 .github/actions/build-web-engine/action.yml
-# 逐字一致，唯一差异是恢复 module_regex_enabled=yes（RegEx 类必须存在）。
-# 目的：让本机构建产物与 CI 产物同源，避免"本机能跑、线上崩"的分裂。
+# 本地重建 Godot Web 导出模板。
+#
+# scons 参数必须与 .github/actions/build-web-engine/action.yml 的 scons 命令
+# 逐字一致（此处即 action.yml 第 111-136 行），目的是让本机构建产物与 CI 产物
+# 同源，避免"本机能跑、线上崩"的分裂。
+#
+# 注意：action.yml 本身已经带上了正则模块开关（RegEx 类必须存在），
+# 两边没有差异；改动本文件任何 module_*/disable_* 开关时，必须同步改 action.yml。
+# 改完可用这条命令自查两边的参数集是否仍然一致（先滤掉整行注释再比对）：
+#   for f in .github/actions/build-web-engine/action.yml tools/build_web_template_local.sh; do
+#     grep -v '^[[:space:]]*#' "$f" \
+#       | grep -oE '(module_[a-z0-9_]+_enabled|disable_[a-z0-9_]+)=(yes|no)' | sort
+#   done | sort | uniq -c
 set -euo pipefail
 
 SRC="/home/xingwangzhe/godot-4.7.2-src-4.0.20"
@@ -39,13 +49,24 @@ scons -j"$JOBS" platform=web target=template_release arch=wasm32 threads=no \
   module_interactive_music_enabled=no module_multiplayer_enabled=no \
   module_betsy_enabled=no module_glslang_enabled=no \
   module_meshoptimizer_enabled=no module_visual_shader_enabled=no \
-  module_msdfgen_enabled=no
+  module_msdfgen_enabled=no module_tinyexr_enabled=no module_mbedtls_enabled=no \
+  module_objectdb_profiler_enabled=no
 
 WASM="$SRC/bin/godot.web.template_release.wasm32.nothreads.wasm"
 test -s "$WASM"
-echo "=== wasm-opt -Oz ==="
+echo "=== wasm-opt 第 1 遍：-Oz ==="
+# 两遍 wasm-opt，档位组合与 .github/actions/build-web-engine/action.yml 保持一致，
+# 改一处必须改另一处，否则本机与 CI 不同源。实测结论（CI flags 的 raw 22,351,408 B）：
+#   单遍 -Oz        → 20,538,860 B   （CI 现状，第一遍必须是 -Oz）
+#   单遍 -Os        → 22,396,340 B   （回退，比单遍 -Oz 大 1,857,480 B，不要用）
+#   -Oz → -Oz 两遍  → 20,525,235 B
+#   -Oz → -Os 两遍  → 20,525,209 B   （最小，最终采用）
 "$EMSDK/upstream/bin/wasm-opt" -Oz --all-features \
-  --strip-debug --strip-producers "$WASM" -o "$WASM.opt"
-mv "$WASM.opt" "$WASM"
+  --strip-debug --strip-producers "$WASM" -o "$WASM.opt1"
+echo "=== wasm-opt 第 2 遍：-Os ==="
+"$EMSDK/upstream/bin/wasm-opt" -Os --all-features \
+  --strip-debug --strip-producers "$WASM.opt1" -o "$WASM.opt2"
+mv "$WASM.opt2" "$WASM"
+rm -f "$WASM.opt1"
 stat -c '%n %s bytes' "$WASM"
 echo "WEB_TEMPLATE_BUILD_OK"

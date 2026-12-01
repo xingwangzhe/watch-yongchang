@@ -147,9 +147,19 @@ runs:
         SRC="$RUNNER_TEMP/godot-${GODOT_VERSION}-web"
         WASM="$SRC/bin/godot.web.template_release.wasm32.nothreads.wasm"
         test -s "$WASM"
+        # 两遍 wasm-opt，档位组合是实测结论，不要随手改：
+        #   第一遍 -Oz：真正做压缩。实测 raw(scons, CI flags) 22,351,408 → 20,538,860 B（-8.1%）。
+        #   第二遍 -Os：在已优化产物上再收敛一轮，再省 13,651 B；
+        #     -Os 偏"优化速度"、比 -Oz 少一轮 shrink pass，运行期更稳。
+        # 反例：把第一遍换成单遍 -Os 会得到 22,396,340 B，比单遍 -Oz 反而大
+        # 1,857,480 B（+9.05%），是回退——上游 platform/web/detect.py 的注释也指出
+        # "-Oz only saves about 100 KiB over -Os"，而这里的差距远大于 100 KiB。
         "$EMSDK/upstream/bin/wasm-opt" -Oz --all-features \
-          --strip-debug --strip-producers "$WASM" -o "$WASM.opt"
-        mv "$WASM.opt" "$WASM"
+          --strip-debug --strip-producers "$WASM" -o "$WASM.opt1"
+        "$EMSDK/upstream/bin/wasm-opt" -Os --all-features \
+          --strip-debug --strip-producers "$WASM.opt1" -o "$WASM.opt2"
+        mv "$WASM.opt2" "$WASM"
+        rm -f "$WASM.opt1"
         stat -c '%n %s bytes' "$WASM"
       env:
         GODOT_VERSION: ${{ inputs.godot-version }}
@@ -169,7 +179,9 @@ runs:
         (cd "$STAGE" && zip -q -9 -r "$OUTPUT_DIR/web_nothreads_release.zip" .)
         unzip -l "$OUTPUT_DIR/web_nothreads_release.zip"
         SIZE="$(stat -c '%s' "$STAGE/godot.wasm")"
-        LIMIT=$((25 * 1024 * 1024))
+        # 平台单文件硬上限是 25 MiB = 26,214,400 B；本仓库按 25,000,000 B 严守，
+        # 与 tools/build_web.ts 的 MAX_UPLOAD_FILE_BYTES 保持一致，多留 1.2 MB 余量。
+        LIMIT=25000000
         test "$SIZE" -lt "$LIMIT"
         echo "web wasm bytes=${SIZE} limit=${LIMIT}"
       env:
@@ -185,7 +197,9 @@ runs:
         unzip -tq "$ZIP"
         unzip -p "$ZIP" godot.wasm > "$RUNNER_TEMP/godot-template.wasm"
         SIZE="$(stat -c '%s' "$RUNNER_TEMP/godot-template.wasm")"
-        LIMIT=$((25 * 1024 * 1024))
+        # 平台单文件硬上限是 25 MiB = 26,214,400 B；本仓库按 25,000,000 B 严守，
+        # 与 tools/build_web.ts 的 MAX_UPLOAD_FILE_BYTES 保持一致，多留 1.2 MB 余量。
+        LIMIT=25000000
         test "$SIZE" -lt "$LIMIT"
         echo "compiled template wasm bytes=${SIZE} limit=${LIMIT}"
       env:
