@@ -156,5 +156,5 @@ writeFileSync(INDEX_PATH, html);
 // 写在导出目录里，部署命令不需要额外参数，产物与配置永远同版本。
 const deployConfig = writeDeployConfig(WEB_DIR);
 
-console.log(`enhanced ${INDEX_PATH}; index.pck=${pckBytesTotal} bytes (single file, no chunked loader)`);
+console.log(`enhanced ${INDEX_PATH}; index.pck=${pckBytesTotal} bytes (raw Godot export)`);
 console.log(`deploy config written: ${deployConfig.headersFile}, ${deployConfig.edgeoneFile}`);

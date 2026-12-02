@@ -69,6 +69,8 @@ func _ready() -> void:
 	_apply_performance()
 	InputSetup.ensure_defaults()
 	InputSetup.apply_bindings(bindings)
+	if OS.has_feature("web") and JavaScriptBridge.eval("new URLSearchParams(location.search).has(\"web_flow\")", true):
+		add_child(preload("res://scripts/core/web_flow_observer.gd").new())
 
 
 func load_settings() -> void:

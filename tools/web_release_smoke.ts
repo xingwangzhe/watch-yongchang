@@ -16,17 +16,17 @@
  *   3. AudioContext 进入 running（可选：有活跃音源与实测电平）。
  * 同时给出首屏资源清单，用于确认 wasm/pck 都真的被取到。
  *
- * release 产物没有调试钩子（`?debug_case=` 入口依赖被 preset 排除掉的
- * scenes/debug/），所以只做首屏，不切场景。
+ * --flow 通过正常按键和鼠标事件遍历场景。发布包内没有调试场景。
  *
  * 用法：
  *   bun tools/web_release_smoke.ts --url http://127.0.0.1:8899/
- *   bun tools/web_release_smoke.ts --url https://example.com/ --shot out.png
+ *   bun tools/web_release_smoke.ts --url https://example.com/ --flow --shot out.png
  *
  * 环境变量：
  *   WEB_SMOKE_CDP_PORT   Chrome DevTools 端口（默认 9430）
  *   CHROMIUM_BIN         Chromium 可执行文件
  */
+import { exerciseWebFlow } from "./web_release_flow";
 import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 
@@ -52,6 +52,10 @@ const chrome = spawn(
     `--user-data-dir=${userDataDir}`,
     "--no-sandbox",
     "--disable-gpu",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-background-timer-throttling",
+    "--disable-dev-shm-usage",
     "--mute-audio",
     "--autoplay-policy=no-user-gesture-required",
     "--window-size=1280,720",
@@ -191,7 +195,9 @@ try {
   };
   cdp("Runtime.enable");
 
-  await cdp("Page.navigate", { url: BASE_URL });
+  const navigate = new URL(BASE_URL);
+  if (args.includes("--flow")) navigate.searchParams.set("web_flow", "1");
+  await cdp("Page.navigate", { url: navigate.href });
 
   const deadline = Date.now() + TIMEOUT_MS;
   let ready = false;
@@ -247,13 +253,22 @@ try {
   }
 
   // 关键资源必须被取到。只看「canvas 存在」会误判（引擎启动前 canvas 已在 DOM）。
-  const got = (needle: string) => [...responses.values()].find((r) => r.url.endsWith(needle));
-  const wasm = got("index.wasm") ?? got("godot.wasm");
-  const pck = got("index.pck");
-  if (!wasm) fail("wasm-loaded", "响应里没有 index.wasm / godot.wasm");
-  else pass("wasm-loaded", `${wasm.bytes.toLocaleString()} B ${wasm.mime}`);
-  if (!pck) fail("pck-loaded", "响应里没有 index.pck");
-  else pass("pck-loaded", `${pck.bytes.toLocaleString()} B ${pck.mime}`);
+  const manifestUrl = new URL("web-payloads.json", BASE_URL);
+  const manifestResponse = await fetch(manifestUrl);
+  if (!manifestResponse.ok) throw new Error(`Web shard manifest HTTP ${manifestResponse.status}`);
+  const manifest = await manifestResponse.json() as Record<string, { bytes: number; parts: { file: string; bytes: number }[] }>;
+  for (const name of ["index.wasm", "index.pck"]) {
+    const entry = manifest[name];
+    const missing = entry?.parts.filter(({ file }) => {
+      const url = new URL(file, manifestUrl).href;
+      return ![...responses.values()].some((response) => response.url === url && response.bytes > 0);
+    });
+    if (!entry || entry.parts.length < 2 || missing?.length) {
+      fail(name, `Missing shard responses: ${missing?.map(({ file }) => file).join(", ") ?? name}`);
+    } else {
+      pass(name, `${entry.parts.length} shards, ${entry.bytes.toLocaleString()} decoded bytes`);
+    }
+  }
 
   // 画面非空白：截图后检查尺寸、完全不透明度与亮度方差。
   const shot = await cdp("Page.captureScreenshot", { format: "png" });
@@ -312,6 +327,21 @@ try {
     console.log(`     截图已存 ${SHOT}`);
   }
 
+  if (args.includes("--flow") && failures.length === 0) {
+    try {
+      await exerciseWebFlow(cdp, pass);
+    } catch (error) {
+      fail("web-flow", String(error));
+    }
+    for (const event of cdpEvents) {
+      collectConsole(event);
+      if (event.method === "Runtime.exceptionThrown") {
+        consoleErrors.push(String(event.params.exceptionDetails?.exception?.description ?? event.params.exceptionDetails?.text ?? "Browser exception"));
+      }
+    }
+    if (consoleErrors.length) fail("web-flow-console", consoleErrors.slice(0, 5).join(" | "));
+  }
+
   // 解析期类型错误：裁剪模板最常见的静默失败模式。
   const typeErrors = consoleErrors.filter((t) => /could not find (type|class)/i.test(t));
   if (typeErrors.length) {
@@ -320,11 +350,6 @@ try {
     pass("no-type-errors", `控制台 0 条解析期类型错误（共 ${consoleErrors.length} 条 error）`);
   }
 
-  /** 只查关键的 wasm/pck：它们 0 字节就是截断，其他资源 0 字节可能是
-   * 304/HEAD 之类，未必是问题。 */
-  const fatal = [...responses.values()].filter((r) => r.bytes === 0 && /index\.(wasm|pck)$/.test(r.url));
-  if (fatal.length) fail("no-empty-payloads", `有资源 0 字节：${fatal.map((f) => f.url).join(", ")}`);
-  else pass("no-empty-payloads", "wasm/pck 均非 0 字节（防截断）");
 } finally {
   activeWs.close();
   chrome.kill();

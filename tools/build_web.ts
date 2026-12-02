@@ -1,3 +1,4 @@
+import { splitWebPayloads } from "./web_payload_parts";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -188,7 +189,7 @@ export function verifyWebExport(
     failures.push(`index.wasm ${wasmBytes} bytes exceeds limit ${MAX_WASM_BYTES}`);
   }
 
-  // PCK 必须是单个文件：超限时构建红灯，不做自研的分片重组加载器。
+  // 必须在拆成发布分片前检查 Godot 生成的完整 PCK。
   const pckPath = join(dir, "index.pck");
   if (!existsSync(pckPath) || statSync(pckPath).size === 0) {
     failures.push("missing or empty: index.pck");
@@ -321,6 +322,10 @@ export function buildWeb(options: { godot: string; debug?: boolean; skipImport?:
   // debug 产物用官方未裁剪模板，体积天然超限，只做结构性校验；
   // 调试内容断言也只对 release 生效（debug 产物必须带调试场景才能验收）。
   const result = verifyWebExport(outDir, !debug, { assertNoDebugContent: !debug });
+  if (!debug) {
+    splitWebPayloads(outDir);
+    result.files = listFiles(outDir).map((name) => ({ name, bytes: statSync(join(outDir, name)).size }));
+  }
   console.log(
     `web build verified: mode=${debug ? "debug" : "release"} dir=${outDir} ` +
       `files=${result.files.length} wasm=${result.wasmBytes} pck=${result.pckBytes}`,

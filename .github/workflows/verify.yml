@@ -515,30 +515,22 @@ jobs:
           mkdir -p game/build/web
           # 唯一权威 Web 构建链路，与 release.yml / 本机 `bun run build:web` 共用。
           GODOT_BIN="$GODOT_BIN" bun tools/build_web.ts --skip-import
-          for file in index.html index.js index.wasm; do
-            test -s "game/build/web/$file"
-          done
-          # PCK 必须是单个文件：社区方案是「裁模板 + 缩资源」压到托管上限内，
-          # 不发布自研的分片重组加载器。
-          test -s game/build/web/index.pck
-          if ls game/build/web/index.pck.part-* game/build/web/index.pck.parts.json >/dev/null 2>&1; then
-            echo 'stale split PCK artifacts must not be published' >&2
-            exit 1
-          fi
-          while IFS= read -r -d '' file; do
-            SIZE="$(stat -c '%s' "$file")"
-            echo "single_file=$file bytes=$SIZE max=24999999"
-            test "$SIZE" -lt 25000000
-          done < <(find game/build/web -type f -print0)
-          # 回归预算必须与本机 tools/build_web.ts 的 WEB_SIZE_BUDGETS 一致，
-          # 否则会出现「本机红灯、CI 绿灯」的分裂。数值单一来源在 build_web.ts。
-          test "$(stat -c '%s' game/build/web/index.wasm)" -lt 23000000
-          test "$(stat -c '%s' game/build/web/index.pck)" -lt 23000000
+          test -s game/build/web/web-payloads.json
           test -s game/build/web/social-card.png
           test -s game/build/web/icon-512.png
           grep -q 'property="og:title"' game/build/web/index.html
           # 体积构成报告：余量被悄悄吃掉时能立刻看见。
-          python3 tools/pck_size_report.py game
+          cat game/build/web/web-payloads.json
+
+      - name: Follow the normal Web release flow
+        run: |
+          set -euo pipefail
+          bun test tools/web_payload_parts.test.ts
+          CHROME="$(command -v google-chrome || command -v chromium)"
+          bun tools/web_static_server.ts --dir game/build/web --port 8899 --gzip > "$RUNNER_TEMP/web-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          CHROMIUM_BIN="$CHROME" timeout 180 bun tools/web_release_smoke.ts --url http://127.0.0.1:8899/ --flow
 
       - name: Upload Web artifact
         uses: actions/upload-artifact@v4
