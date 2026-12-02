@@ -204,23 +204,26 @@ func is_point_walkable(position: Vector2, radius: float = 18.0) -> bool:
 		return false
 	if position.x + radius >= world_size.x or position.y + radius >= world_size.y:
 		return false
-	var min_cell := world_to_cell(position - Vector2.ONE * radius)
-	var max_cell := world_to_cell(position + Vector2.ONE * radius)
-	if _walkable_summary_ready and max_cell.x - min_cell.x <= 2 and max_cell.y - min_cell.y <= 2:
+	# With at most one tile of reach, a clear 3×3 neighborhood covers the circle.
+	if _walkable_summary_ready and radius <= TILE_SIZE:
 		var center_cell := world_to_cell(position)
 		if _open3x3_flags[center_cell.y * world_tiles.x + center_cell.x] != 0:
 			return true
+	var min_cell := world_to_cell(position - Vector2.ONE * radius)
+	var max_cell := world_to_cell(position + Vector2.ONE * radius)
+	var radius_sq := radius * radius + 0.001
 	for cell_y in range(min_cell.y, max_cell.y + 1):
+		var row := cell_y * world_tiles.x
 		for cell_x in range(min_cell.x, max_cell.x + 1):
-			var cell := Vector2i(cell_x, cell_y)
-			if is_cell_walkable(cell):
+			# The world-space bounds check above keeps this rectangle on the map.
+			if _solid_flags[row + cell_x] == 0:
 				continue
-			var rect := Rect2(Vector2(cell) * TILE_SIZE, Vector2.ONE * TILE_SIZE)
+			var cell_origin := Vector2(cell_x, cell_y) * TILE_SIZE
 			var closest := Vector2(
-				clampf(position.x, rect.position.x, rect.end.x),
-				clampf(position.y, rect.position.y, rect.end.y)
+				clampf(position.x, cell_origin.x, cell_origin.x + TILE_SIZE),
+				clampf(position.y, cell_origin.y, cell_origin.y + TILE_SIZE)
 			)
-			if closest.distance_squared_to(position) <= radius * radius + 0.001:
+			if closest.distance_squared_to(position) <= radius_sq:
 				return false
 	return true
 

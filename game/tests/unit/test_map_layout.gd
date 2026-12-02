@@ -15,6 +15,20 @@ func after_each() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 
 
+func test_circle_walkability_handles_open_tiles_walls_and_wide_units() -> void:
+	var layout := MapLayout.new()
+	layout.setup("collision_test", {"layout": {"world_tiles": [8, 8]}})
+	layout.mark_solid_rect(Rect2i(4, 3, 1, 1))
+	layout.finalize()
+	assert_true(layout.is_point_walkable(Vector2(64, 64), 18.0))
+	assert_false(layout.is_point_walkable(Vector2(120, 112), 8.0), "tangent contact blocks")
+	assert_true(layout.is_point_walkable(Vector2(120, 112), 7.0))
+	assert_false(layout.is_point_walkable(Vector2(91, 112), 40.0), "wide circle reaches beyond adjacent tiles")
+	assert_false(layout.is_point_walkable(Vector2(16, 112), 18.0))
+	layout.clear_solid_rect(Rect2i(4, 3, 1, 1))
+	assert_true(layout.is_point_walkable(Vector2(120, 112), 8.0), "tile mutation invalidates the summary")
+
+
 func test_three_maps_have_real_spatial_structure() -> void:
 	var maps := GameData.get_maps()
 	for map_id in maps.keys():
