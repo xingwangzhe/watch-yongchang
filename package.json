@@ -25,6 +25,7 @@
     "assets:optimize": "bun run assets:font && bun run assets:images",
     "assets:check": "bun run assets:font -- --check && bun run assets:images -- --check",
     "web:trim:guard": "bun tools/web_trim_guard.ts",
+    "web:font:guard": "bun tools/font_coverage_guard.ts",
     "assets:mapping": "bun tools/unit_mapping_audit.ts"
   },
   "devDependencies": {
