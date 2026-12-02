@@ -190,6 +190,13 @@ jobs:
           Xvfb :99 -screen 0 1920x1080x24 > "$RUNNER_TEMP/xvfb.log" 2>&1 &
           XVFB_PID=$!
           trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          # Xvfb 起了虚拟显示器，但 Godot 不会自动找它——X11 Display Server
+          # 是从 $DISPLAY 环境变量决定连哪个屏幕的。不 export 会报
+          # "X11 Display is not available"，再退到 Wayland，然后
+          # "Unable to create DisplayServer, all display drivers failed"，
+          # 整个 job exit 1。这一行漏掉时表现为"截图 0 张 + 引擎连不上"，
+          # 看起来像渲染问题，实际是环境变量没接上。
+          export DISPLAY=:99
           sleep 3
           UI_MATRIX_OUT="$OUT" timeout 900 "$GODOT_BIN" \
             --path game --rendering-driver opengl3 -s tests/ui_matrix_probe.gd
