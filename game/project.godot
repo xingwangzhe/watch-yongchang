@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="守望·永昌"
-config/version="1.17.2"
+config/version="1.18.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/max_fps=60
@@ -114,3 +114,11 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.031, 0.058, 0.074, 1)
+; 无损纹理改用 WebP 打包时的编码参数（Godot 4.7.2 键名，见
+; modules/webp/webp_common.cpp 与 servers/rendering/rendering_server.cpp）。
+; compress/mode=0 的纹理走 webp_lossless_packer，method 是编码 effort（0-6），
+; lossless_compression_factor 是无损模式的 quality（0-100）。
+; 实测 allies_walk 图集：默认 method=2/quality=25 → 494,540 B，
+; method=6/quality=75 → 459,770 B（-7.0%，像素流逐字节一致）。
+textures/webp_compression/compression_method=6
+textures/webp_compression/lossless_compression_factor=75
