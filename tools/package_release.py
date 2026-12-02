@@ -17,7 +17,10 @@ sys.path.insert(0, str(TOOLS))
 import release as r
 
 
-WEB_REQUIRED = ("index.html", "index.js", "index.wasm")
+WEB_REQUIRED = ("index.html", "index.js")
+WEB_PAYLOAD_MANIFEST = "web-payloads.json"
+WEB_PART_BYTES = 4 * 1024 * 1024
+WEB_PAYLOAD_TYPES = {"index.wasm": "application/wasm", "index.pck": "application/octet-stream"}
 WEB_CHECK_MARKER = "WEB_BUILD_CHECKS_OK"
 ANDROID_CHECK_MARKER = "ANDROID_BUILD_CHECKS_OK"
 ANDROID_CERT_SHA256_ENV = "ANDROID_SIGNING_CERT_SHA256"
@@ -168,6 +171,52 @@ def audit_desktop(output: Path) -> None:
         raise RuntimeError("GdaHarness marker found in a release executable")
 
 
+def audit_web_payloads(web: Path, index: str) -> bytes:
+    manifest = json.loads((web / WEB_PAYLOAD_MANIFEST).read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.keys() != WEB_PAYLOAD_TYPES.keys():
+        raise RuntimeError("Web payload manifest must describe WASM and PCK")
+    loader_manifest = json.dumps(manifest, separators=(",", ":"))
+    if f"const payloads = {loader_manifest};" not in index:
+        raise RuntimeError("Web payload manifest differs from the inline loader")
+    for filename, mime in WEB_PAYLOAD_TYPES.items():
+        extension = Path(filename).suffix
+        entry = manifest[filename]
+        if not isinstance(entry, dict) or entry.get("mime") != mime:
+            raise RuntimeError(f"Invalid Web payload MIME type: {filename}")
+        parts = entry.get("parts")
+        if not isinstance(parts, list) or not parts:
+            raise RuntimeError(f"Missing Web payload parts: {filename}")
+        if (web / filename).exists():
+            raise RuntimeError(f"Unexpected full Web payload beside shards: {filename}")
+        listed = set()
+        assembled = bytearray()
+        for position, part in enumerate(parts):
+            name = part.get("file") if isinstance(part, dict) else None
+            pattern = rf"{re.escape(filename)}\.part-{position}-([0-9a-f]{{64}}){re.escape(extension)}"
+            match = re.fullmatch(pattern, name) if isinstance(name, str) else None
+            if not match:
+                raise RuntimeError(f"Invalid Web part name or order: {name}")
+            payload = (web / name).read_bytes()
+            size = len(payload)
+            if not 0 < size <= WEB_PART_BYTES or size != part.get("bytes"):
+                raise RuntimeError(f"Invalid Web part size: {name}")
+            if position < len(parts) - 1 and size != WEB_PART_BYTES:
+                raise RuntimeError(f"Short non-final Web part: {name}")
+            if hashlib.sha256(payload).hexdigest() != match[1]:
+                raise RuntimeError(f"Web part checksum mismatch: {name}")
+            listed.add(name)
+            assembled.extend(payload)
+        if listed != {path.name for path in web.glob(f"{filename}.part-*{extension}")}:
+            raise RuntimeError(f"Unexpected Web parts on disk: {filename}")
+        if len(assembled) != entry.get("bytes"):
+            raise RuntimeError(f"Reassembled Web payload size mismatch: {filename}")
+        if filename == "index.wasm" and not assembled.startswith(b"\x00asm\x01\x00\x00\x00"):
+            raise RuntimeError("Reassembled Web WASM header is invalid")
+        if filename == "index.pck":
+            return bytes(assembled)
+    raise RuntimeError("Web payload manifest did not provide PCK")
+
+
 def audit_web(root: Path, output: Path) -> None:
     web = root / "web" / "site"
     for name in WEB_REQUIRED:
@@ -179,7 +228,12 @@ def audit_web(root: Path, output: Path) -> None:
         raise RuntimeError("Web export must not require COOP/COEP headers")
     parts_manifest = web / "index.pck.parts.json"
     pck_path = web / "index.pck"
-    if parts_manifest.is_file():
+    if (web / WEB_PAYLOAD_MANIFEST).is_file():
+        if parts_manifest.exists():
+            raise RuntimeError("Web site contains two PCK manifests")
+        pck_bytes = audit_web_payloads(web, index)
+    elif parts_manifest.is_file():
+        require_file(web / "index.wasm")
         manifest = json.loads(parts_manifest.read_text(encoding="utf-8"))
         if manifest.get("schema_version") != 1 or manifest.get("file_name") != "index.pck":
             raise RuntimeError("Web PCK parts manifest has an unsupported schema")
@@ -209,6 +263,7 @@ def audit_web(root: Path, output: Path) -> None:
         if pck_path.exists():
             raise RuntimeError("Web site contains both split parts and an oversized index.pck")
     else:
+        require_file(web / "index.wasm")
         require_file(pck_path)
         if pck_path.stat().st_size >= 25_000_000:
             raise RuntimeError("Web index.pck exceeds 25 MB and was not split")
@@ -357,15 +412,17 @@ def build_web_zip(root: Path, output: Path, legal: list[tuple[str, Path]]) -> No
     web = root / "web" / "site"
     entries = legal + [(path.name, path) for path in sorted(web.iterdir()) if path.is_file()]
     required = [
-        "index.html",
-        "index.js",
-        "index.wasm",
+        *WEB_REQUIRED,
         "README.md",
         "LICENSE",
         "NOTICE",
         "LICENSE-CC-BY-4.0.txt",
     ]
-    required.append("index.pck.parts.json" if (web / "index.pck.parts.json").is_file() else "index.pck")
+    if (web / WEB_PAYLOAD_MANIFEST).is_file():
+        required.append(WEB_PAYLOAD_MANIFEST)
+    else:
+        required.append("index.wasm")
+        required.append("index.pck.parts.json" if (web / "index.pck.parts.json").is_file() else "index.pck")
     r.write_zip(
         output / "watch-yongchang-web.zip",
         entries,

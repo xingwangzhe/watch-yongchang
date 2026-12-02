@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -207,6 +209,32 @@ class PackageReleaseTests(unittest.TestCase):
                 archive.getinfo(part.name).compress_type,
                 zipfile.ZIP_STORED,
             )
+
+    def test_web_payload_audit_checks_both_shards(self) -> None:
+        manifest = {}
+        payloads = {"index.wasm": b"\x00asm\x01\x00\x00\x00", "index.pck": b"GDPC"}
+        for filename, payload in payloads.items():
+            digest = hashlib.sha256(payload).hexdigest()
+            extension = Path(filename).suffix
+            part_name = f"{filename}.part-0-{digest}{extension}"
+            (self.root / part_name).write_bytes(payload)
+            manifest[filename] = {
+                "mime": release.WEB_PAYLOAD_TYPES[filename],
+                "bytes": len(payload),
+                "parts": [{"file": part_name, "bytes": len(payload)}],
+            }
+        encoded = json.dumps(manifest, separators=(",", ":"))
+        self.write(release.WEB_PAYLOAD_MANIFEST, encoded)
+        index = f"const payloads = {encoded};"
+        self.assertEqual(release.audit_web_payloads(self.root, index), payloads["index.pck"])
+
+        for filename, payload in payloads.items():
+            part_path = self.root / manifest[filename]["parts"][0]["file"]
+            part_path.write_bytes(b"!" + payload[1:])
+            with self.subTest(filename=filename):
+                with self.assertRaisesRegex(RuntimeError, "checksum mismatch"):
+                    release.audit_web_payloads(self.root, index)
+            part_path.write_bytes(payload)
 
 
 if __name__ == "__main__":

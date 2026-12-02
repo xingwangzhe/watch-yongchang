@@ -793,7 +793,7 @@ jobs:
           test -n "$WEB_URL_VALUE"
           CHROME=""
           for candidate in google-chrome chromium chromium-browser; do
-            if command -v "$candidate" >/dev/null 2>&1; then CHROME="$candidate"; break; fi
+            if command -v "$candidate" >/dev/null 2>&1; then CHROME="$(command -v "$candidate")"; break; fi
           done
           test -n "$CHROME"
           echo "Smoke target: $WEB_URL_VALUE (Chromium: $CHROME)"

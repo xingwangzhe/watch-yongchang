@@ -14,8 +14,9 @@ const withFlow = args.includes("--flow");
 if (withFlow) url.searchParams.set("web_flow", "1");
 const timeout = Number(process.env.WEB_SMOKE_TIMEOUT_MS ?? 60_000);
 const shot = option("--shot", "");
+const chromeCommand = process.env.CHROMIUM_BIN ?? "/home/xingwangzhe/.local/bin/chromium";
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_BIN ?? "/home/xingwangzhe/.local/bin/chromium",
+  executablePath: Bun.which(chromeCommand) ?? chromeCommand,
   args: ["--no-sandbox", "--disable-gpu", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"],
 });
 
