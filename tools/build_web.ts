@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   findConvertedArtifactsFor,
@@ -275,6 +275,23 @@ export function buildWeb(options: { godot: string; debug?: boolean; skipImport?:
   // 否则 debug 产物会覆盖可发布产物（或反之），造成"本机过了、线上崩了"。
   const outDir = debug ? WEB_DEBUG_DIR : WEB_DIR;
   const preset = debug ? DEBUG_PRESET : "Web";
+
+  // 导出前先清空产物目录。
+  //
+  // Godot 的导出不会删除上一轮遗留、而本轮已不再产出的文件。若资源流水线
+  // 有变动（例如字体分片从 14 片重划为 4 片、某个纹理被删除），旧文件会
+  // 留在发布目录里被一起上传——它们不在 PCK 内，运行时不会被引用，
+  // 但会白占下载量与托管配额，且没有任何断言能发现。
+  // 本次就实测到 fontcheck/ 下残留 12.6 MB 的旧版 14 片字体。
+  //
+  // 之所以在导出前而不是导出后删：导出后删需要一份"本轮应该产出什么"的
+  // 清单来判干净，那份清单本身会随流水线漂移；而"目录应当是空的"是无条件
+  // 成立的。整个目录都是构建产物，源码只存在于 game/ 与 tools/ 下。
+  rmSync(outDir, { recursive: true, force: true });
+  // Godot 导出器要求目标目录已存在（"目标文件夹不存在或无法访问"），
+  // 所以删完必须立刻建回来，不能只删不建。
+  mkdirSync(outDir, { recursive: true });
+
   run(godot, [
     "--headless",
     "--path",
