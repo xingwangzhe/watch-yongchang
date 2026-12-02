@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { MOBILE_WEB_ORIENTATION, injectMobileOrientationShell } from "./web_mobile";
@@ -48,10 +48,9 @@ if (!existsSync(META_PATH)) {
 
 const meta = JSON.parse(readFileSync(META_PATH, "utf8")) as ProjectMeta;
 if (!existsSync(PCK_PATH)) throw new Error(`Missing exported Web PCK: ${PCK_PATH}`);
-const pckBytes = readFileSync(PCK_PATH);
 // 社区通行方案：PCK 保持单个文件，靠「裁剪模板 + 压缩资源」把体积压到托管上限内，
 // 不做自研的分片/重组加载器。若 PCK 超限，构建阶段就应当红灯，而不是在这里偷偷拆分。
-const pckBytesTotal = pckBytes.byteLength;
+const pckBytesTotal = statSync(PCK_PATH).size;
 // 清理上一轮构建可能残留的分片产物，避免与整包同时发布。
 for (const name of readdirSync(WEB_DIR)) {
   if (name.startsWith("index.pck.part-") || name === "index.pck.parts.json") {
@@ -137,6 +136,13 @@ const tags = `
 
 let html = readFileSync(INDEX_PATH, "utf8");
 html = html.replace(/<html\b[^>]*>/i, '<html lang="zh-CN">');
+// 提前并行下载启动资源。as 和 crossorigin 要与 Godot 加载器的 fetch() 匹配，
+// 浏览器才能复用请求。保留 WASM 流式编译和原有的加载进度。
+const startupPreloads = `\t\t<link rel="preload" href="index.wasm" as="fetch" type="application/wasm" crossorigin="anonymous">
+\t\t<link rel="preload" href="index.pck" as="fetch" crossorigin="anonymous">`;
+if (!html.includes(startupPreloads)) {
+  html = html.replace("<head>", `<head>\n${startupPreloads}`);
+}
 html = localizeShellText(html);
 html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
 html = html.replace("</head>", `${tags}\t</head>`);
