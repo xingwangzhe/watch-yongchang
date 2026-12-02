@@ -9,10 +9,17 @@ const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const GOLD := Color("#e1b35a")
 const PAPER := Color("#efe1c2")
 const JOYSTICK_RADIUS := 68.0
+const JOYSTICK_DEADZONE := 0.16
 const JOYSTICK_ICON := preload("res://assets/icons/game_icons/card_compass.svg")
 const INTERACT_SIZE := Vector2(156.0, 82.0)
 
-var enabled := false
+var enabled := false:
+	set(value):
+		enabled = value
+		if not enabled:
+			release_all()
+		else:
+			queue_redraw()
 var move_vector := Vector2.ZERO
 var _move_touch := -1
 var _move_center := Vector2.ZERO
@@ -43,10 +50,7 @@ func _apply_layout(view_size: Vector2, css_size: Vector2) -> void:
 	_scale_y = view_size.y / css_size.y
 	_safe_bottom = _read_safe_bottom_inset() * _scale_y
 	_joystick_radius = JOYSTICK_RADIUS * minf(_scale_x, _scale_y)
-	if _move_touch < 0:
-		_move_center = _joystick_rest_position()
-		_move_point = _move_center
-	queue_redraw()
+	release_all()
 
 
 func _css_view_size() -> Vector2:
@@ -54,8 +58,7 @@ func _css_view_size() -> Vector2:
 		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth, window.innerHeight])", true)))
 		if parsed is Array and (parsed as Array).size() >= 2:
 			return Vector2(float(parsed[0]), float(parsed[1]))
-	var window_size := DisplayServer.window_get_size()
-	return Vector2(window_size.x, window_size.y)
+	return Vector2(get_window().size)
 
 
 func _input(event: InputEvent) -> void:
@@ -68,35 +71,47 @@ func _input(event: InputEvent) -> void:
 			return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		if touch.pressed:
-			if _interact_rect().has_point(touch.position):
-				interact_pressed.emit()
-				get_viewport().set_input_as_handled()
-			elif _move_touch < 0 and touch.position.x < size.x * 0.48 and touch.position.y > size.y * 0.42:
-				_move_touch = touch.index
-				_move_center = _joystick_rest_position()
-				_update_move(touch.position)
-		else:
+		if touch.canceled or not touch.pressed:
 			if touch.index == _move_touch:
-				_move_touch = -1
-				move_vector = Vector2.ZERO
-				queue_redraw()
+				release_all()
+				get_viewport().set_input_as_handled()
+			return
+		if _interact_rect().has_point(touch.position):
+			interact_pressed.emit()
+			get_viewport().set_input_as_handled()
+			return
+		var rest := _joystick_rest_position()
+		var hit_radius := _joystick_radius + 12.0 * minf(_scale_x, _scale_y)
+		if _move_touch < 0 and touch.position.distance_squared_to(rest) <= hit_radius * hit_radius:
+			_move_touch = touch.index
+			_move_center = rest
+			_update_move(touch.position)
+			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _move_touch:
 			_update_move(drag.position)
+			get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		release_all()
 
 
 func release_all() -> void:
 	_move_touch = -1
 	move_vector = Vector2.ZERO
+	_move_center = _joystick_rest_position()
+	_move_point = _move_center
 	queue_redraw()
 
 
 func _update_move(position: Vector2) -> void:
 	_move_point = _move_center + (position - _move_center).limit_length(_joystick_radius)
-	var vector := (_move_point - _move_center) / _joystick_radius
-	move_vector = vector if vector.length() >= 0.16 else Vector2.ZERO
+	var vector := (_move_point - _move_center) / maxf(_joystick_radius, 1.0)
+	var strength := clampf(inverse_lerp(JOYSTICK_DEADZONE, 1.0, vector.length()), 0.0, 1.0)
+	move_vector = vector.normalized() * strength
 	queue_redraw()
 
 
@@ -109,10 +124,7 @@ func _interact_rect() -> Rect2:
 
 
 func _interact_size() -> Vector2:
-	var css := _css_view_size()
-	var portrait := css.y > css.x
-	var design_size := Vector2(176.0, 94.0) if portrait else INTERACT_SIZE
-	return design_size * Vector2(_scale_x, _scale_y)
+	return INTERACT_SIZE * Vector2(_scale_x, _scale_y)
 
 
 func _joystick_rest_position() -> Vector2:
@@ -126,7 +138,7 @@ func _read_safe_bottom_inset() -> float:
 		"""(() => { const e=document.createElement('div'); e.style.cssText='position:fixed;inset:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom)'; document.body.appendChild(e); const n=parseFloat(getComputedStyle(e).paddingBottom)||0; e.remove(); return n; })()""",
 		true
 	)
-	return float(raw) * _scale_y
+	return float(raw)
 
 
 func _bottom_inset() -> float:

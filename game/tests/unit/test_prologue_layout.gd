@@ -54,6 +54,66 @@ func test_player_follows_stage_when_viewport_becomes_wider() -> void:
 	)
 
 
+func test_portrait_stage_moves_below_header_and_subtitles() -> void:
+	var view := Vector2(1280.0, 2328.0)
+	var offset: float = _prologue.stage_draw_offset_y(view)
+	assert_eq(_prologue.stage_draw_offset_y(Vector2(1280.0, 720.0)), 0.0)
+	assert_gt(offset + 218.0, view.y * 0.48)
+	assert_lt(offset + 630.0, view.y * 0.75)
+
+
+func test_patrol_checks_lights_in_order_before_allowing_boundary_work() -> void:
+	var scene := load("res://scenes/prologue.tscn") as PackedScene
+	var prologue := scene.instantiate()
+	add_child_autofree(prologue)
+	await wait_process_frames(2)
+	prologue.story._skip_all()
+	var done: Dictionary = prologue.get("_done")
+	var objective := prologue.get("_objective") as Label
+	var progress := prologue.get("_progress") as Label
+	var lamp: Vector2 = prologue.call("_marker_position", "lamp")
+	var stake: Vector2 = prologue.call("_marker_position", "stake")
+	var banner: Vector2 = prologue.call("_marker_position", "banner")
+	var first: Vector2 = prologue.call("_patrol_point", 0)
+	var second: Vector2 = prologue.call("_patrol_point", 1)
+
+	prologue.set("_player_pos", lamp)
+	prologue.call("_update_tutorial")
+	assert_true(objective.text.contains(Locale.t("prologue.lamp")))
+	prologue.call("_try_interact")
+	assert_true(bool(done["lamp"]))
+	assert_eq(progress.text, Locale.t("prologue.progress", {"done": 1}))
+
+	prologue.set("_player_pos", stake)
+	prologue.call("_try_interact")
+	assert_false(bool(done["stake"]))
+	assert_eq(objective.text, Locale.t("prologue.patrol_walk"))
+
+	prologue.set("_player_pos", second)
+	prologue.call("_update_tutorial")
+	assert_eq(prologue.get("_patrol_steps"), 0)
+	prologue.set("_player_pos", first)
+	prologue.call("_update_tutorial")
+	assert_eq(prologue.get("_patrol_steps"), 1)
+	assert_eq(objective.text, Locale.t("prologue.goal_patrol", {"done": 1}))
+	prologue.set("_player_pos", second)
+	prologue.call("_update_tutorial")
+	assert_eq(prologue.get("_patrol_steps"), 2)
+	assert_eq(progress.text, Locale.t("prologue.progress", {"done": 2}))
+
+	prologue.set("_player_pos", stake)
+	prologue.call("_try_interact")
+	assert_true(bool(done["stake"]))
+	assert_eq(progress.text, Locale.t("prologue.progress", {"done": 3}))
+	prologue.set("_player_pos", banner)
+	prologue.call("_try_interact")
+	assert_true(bool(done["banner"]))
+	assert_true(bool(prologue.get("_complete")))
+	assert_true((prologue.get("_continue") as Button).visible)
+	assert_false((prologue.get("_touch_controls") as PrologueTouchControls).enabled)
+	assert_eq(progress.text, Locale.t("prologue.progress", {"done": 4}))
+
+
 func test_interacting_outside_marker_range_gives_recoverable_bilingual_feedback() -> void:
 	var scene := load("res://scenes/prologue.tscn") as PackedScene
 	var prologue := scene.instantiate()

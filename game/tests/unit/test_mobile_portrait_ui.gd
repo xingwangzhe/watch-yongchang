@@ -137,9 +137,25 @@ func test_480x854_portrait_objective_and_bottom_controls_do_not_overlap() -> voi
 	var scale := view_size.y / css_size.y
 	assert_eq(objective.autowrap_mode, TextServer.AUTOWRAP_WORD_SMART)
 	assert_gte((continue_button.offset_top - objective.offset_bottom) / scale, 30.0)
-	var progress_top := css_size.y + progress.offset_top / scale
-	var continue_bottom := continue_button.offset_bottom / scale
-	assert_gte(progress_top - continue_bottom, 20.0)
+	var progress_top := progress.offset_top / scale
+	var continue_top := continue_button.offset_top / scale
+	assert_gte(continue_top - progress_top, 56.0)
+	assert_gte(css_size.y - continue_button.offset_bottom / scale, 108.0)
+
+
+func test_main_menu_tutorial_can_replay_prologue_without_exposing_action_in_run() -> void:
+	var tutorial := TutorialScript.new()
+	add_child_autofree(tutorial)
+	var replay := tutorial.find_child("TutorialReplayPrologue", true, false) as Button
+	tutorial.open(true)
+	assert_false(replay.visible)
+	tutorial.open(false, true)
+	assert_true(replay.visible)
+	watch_signals(tutorial)
+	replay.pressed.emit()
+	assert_signal_emitted(tutorial, "replay_prologue_requested")
+	tutorial.open()
+	assert_false(replay.visible)
 
 
 func test_landscape_prologue_keeps_desktop_composition_and_scale() -> void:

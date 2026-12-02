@@ -1220,6 +1220,7 @@ func _build_tutorial_overlay() -> void:
 	_tutorial_overlay.z_index = 40
 	add_child(_tutorial_overlay)
 	_tutorial_overlay.closed.connect(_on_tutorial_closed)
+	_tutorial_overlay.replay_prologue_requested.connect(_on_tutorial_replay_prologue)
 
 
 func _build_web_exit_overlay() -> void:
@@ -1281,7 +1282,12 @@ func _build_web_exit_overlay() -> void:
 func _on_tutorial_pressed() -> void:
 	for button in [_start_button, _menu_codex_button, _tutorial_button, _settings_button, _about_button, _language_button, _quit_button]:
 		button.focus_mode = Control.FOCUS_NONE
-	_tutorial_overlay.open(false)
+	_tutorial_overlay.open(false, true)
+
+
+func _on_tutorial_replay_prologue() -> void:
+	SaveSystem.autosave({"last_mode": "prologue"})
+	get_tree().change_scene_to_file("res://scenes/prologue.tscn")
 
 
 func _on_tutorial_closed(_skipped: bool) -> void:

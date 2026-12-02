@@ -36,8 +36,9 @@ func _css_view_size() -> Vector2:
 		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth, window.innerHeight])", true)))
 		if parsed is Array and (parsed as Array).size() >= 2:
 			return Vector2(float(parsed[0]), float(parsed[1]))
-	var window_size := DisplayServer.window_get_size()
-	return Vector2(window_size.x, window_size.y)
+	if DisplayServer.get_name() == "headless":
+		return get_viewport().get_visible_rect().size
+	return Vector2(get_window().size)
 
 
 func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
@@ -70,19 +71,24 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 		_margin.add_theme_constant_override("margin_bottom", roundi(6.0 * compact_scale_y))
 		return
 	if css_size.x >= css_size.y:
-		_backing.offset_left = 210.0
-		_backing.offset_right = -210.0
-		_backing.offset_top = -114.0
-		_backing.offset_bottom = -20.0
-		_panel.offset_left = 210.0
-		_panel.offset_right = -210.0
-		_panel.offset_top = -114.0
-		_panel.offset_bottom = -20.0
+		for panel in [_backing, _panel]:
+			panel.anchor_top = 1.0
+			panel.anchor_bottom = 1.0
+			panel.offset_left = 210.0
+			panel.offset_right = -210.0
+			panel.offset_top = -114.0
+			panel.offset_bottom = -20.0
 		_speaker.add_theme_font_size_override("font_size", 18)
 		_category.add_theme_font_size_override("font_size", 12)
 		_source.add_theme_font_size_override("font_size", 12)
 		_body.add_theme_font_size_override("font_size", 18)
 		_body.custom_minimum_size.y = 38.0
+		_speaker.custom_minimum_size.x = 120.0
+		_source.custom_minimum_size.x = 280.0
+		_margin.add_theme_constant_override("margin_left", 20)
+		_margin.add_theme_constant_override("margin_right", 20)
+		_margin.add_theme_constant_override("margin_top", 12)
+		_margin.add_theme_constant_override("margin_bottom", 10)
 		return
 	var scale_x := view_size.x / css_size.x
 	var scale_y := view_size.y / css_size.y

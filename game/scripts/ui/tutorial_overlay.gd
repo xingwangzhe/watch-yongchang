@@ -5,6 +5,7 @@ extends Control
 ## 只负责展示和导航；是否记住教程由调用方写入 SaveSystem。
 
 signal closed(skipped: bool)
+signal replay_prologue_requested
 
 const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
@@ -31,6 +32,7 @@ var _hint: Label
 var _prev_button: Button
 var _next_button: Button
 var _skip_button: Button
+var _replay_button: Button
 var _footer: HBoxContainer
 var _tabs: Array[Button] = []
 var _panel: PanelContainer
@@ -61,8 +63,9 @@ func _ready() -> void:
 	_apply_responsive_layout()
 
 
-func open(first_run: bool = false) -> void:
+func open(first_run: bool = false, allow_prologue_replay: bool = false) -> void:
 	_first_run = first_run
+	_replay_button.visible = allow_prologue_replay
 	_page = 0
 	visible = true
 	_refresh()
@@ -86,6 +89,8 @@ func _input(event: InputEvent) -> void:
 			_go_page(_page + 1)
 			get_viewport().set_input_as_handled()
 		KEY_ENTER, KEY_KP_ENTER:
+			if _replay_button.has_focus():
+				return
 			if _page == PAGE_COUNT - 1:
 				_finish(false)
 			else:
@@ -136,6 +141,7 @@ func _refresh(_code: String = "") -> void:
 	# Keep the skip action distinct from the last page's close/finish action.
 	# Replaying the tutorial previously showed two identical "关闭教程" buttons.
 	_skip_button.text = Locale.t("tutorial.skip")
+	_replay_button.text = Locale.t("tutorial.replay_prologue")
 	_hint.text = Locale.t("tutorial.hint")
 	_prev_button.text = Locale.t("tutorial.prev")
 	for index in range(_tabs.size()):
@@ -149,7 +155,7 @@ func _refresh(_code: String = "") -> void:
 
 func _apply_responsive_layout() -> void:
 	var viewport_size := get_viewport_rect().size
-	var screen_size := Vector2(DisplayServer.window_get_size())
+	var screen_size := viewport_size if DisplayServer.get_name() == "headless" else Vector2(get_window().size)
 	if OS.has_feature("web"):
 		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
 		if parsed is Array and (parsed as Array).size() >= 2:
@@ -173,6 +179,9 @@ func _apply_responsive_layout_for(viewport_size: Vector2, screen_size: Vector2, 
 	_ui_scale = UILayout.display_scale(viewport_size, screen_size)
 	_portrait = screen_size.y > screen_size.x
 	_compact_landscape = UILayout.is_compact_landscape(screen_size)
+	var replay_scale := _ui_scale if _portrait or _compact_landscape else 1.0
+	_replay_button.custom_minimum_size.y = UILayout.display_units(44.0, replay_scale)
+	_replay_button.add_theme_font_size_override("font_size", maxi(14, roundi(16.0 / replay_scale)))
 	if _portrait:
 		var margin := UILayout.display_units(8.0, _ui_scale)
 		var safe_top := UILayout.display_units(safe.y + 9.0, _ui_scale)
@@ -386,6 +395,11 @@ func _build() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.custom_minimum_size = Vector2(0, 40)
 	content_column.add_child(_note)
+
+	_replay_button = _button("TutorialReplayPrologue", Locale.t("tutorial.replay_prologue"), false)
+	_replay_button.hide()
+	_replay_button.pressed.connect(func() -> void: replay_prologue_requested.emit())
+	column.add_child(_replay_button)
 
 	var footer := HBoxContainer.new()
 	_footer = footer

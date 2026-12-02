@@ -49,8 +49,9 @@ func _css_view_size() -> Vector2:
 		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth, window.innerHeight])", true)))
 		if parsed is Array and (parsed as Array).size() >= 2:
 			return Vector2(float(parsed[0]), float(parsed[1]))
-	var window_size := DisplayServer.window_get_size()
-	return Vector2(window_size.x, window_size.y)
+	if DisplayServer.get_name() == "headless":
+		return get_viewport().get_visible_rect().size
+	return Vector2(get_window().size)
 
 
 func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
@@ -204,7 +205,7 @@ func advance() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or event.is_echo():
 		return
 	if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
 		advance()

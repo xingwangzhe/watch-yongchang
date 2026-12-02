@@ -7,7 +7,15 @@ const MUTED := Color("#baa98a")
 const GOLD := Color("#e1b35a")
 const VERMILION := Color("#c05a41")
 const STAGE_WIDTH := 1280.0
+const PLAYER_WALK_AREA := Rect2(70.0, 150.0, 1140.0, 480.0)
+const PLAYER_SPEED := 218.0
+const PLAYER_ACCELERATION := 3000.0
+const PLAYER_BRAKING := 4300.0
+const PLAYER_STRIDE_LENGTH := 30.0
 const OBJECTIVE_ORDER := ["lamp", "stake", "banner"]
+const PATROL_POINTS := [Vector2(926.0, 278.0), Vector2(988.0, 335.0)]
+const INTERACTION_RADIUS := 70.0
+const PATROL_RADIUS := 34.0
 const TOUCH_CONTROLS_SCENE := preload("res://scenes/components/prologue_touch_controls.tscn")
 
 var story: StoryOverlay
@@ -17,10 +25,18 @@ var _narrative_data: Dictionary = {}
 var _lines_by_id: Dictionary = {}
 var _player_pos := Vector2(640.0, 480.0)
 var _stage_offset_cache := 0.0
-var _last_move := Vector2.RIGHT
+var _player_velocity := Vector2.ZERO
+var _previous_player_pos := Vector2(640.0, 480.0)
+var _player_facing_left := false
+var _walk_distance := 0.0
+var _player_moving := false
+var _movement_focused := true
 var _active := false
 var _complete := false
 var _done := {"lamp": false, "stake": false, "banner": false}
+var _patrol_steps := 0
+var _target_in_range := false
+var _gamepad_hint := false
 var _time := 0.0
 var _ground: Texture2D
 var _tanghe_idle: Texture2D
@@ -49,6 +65,7 @@ var _last_gamepad_connected := false
 func _ready() -> void:
 	_stage_offset_cache = stage_offset_for_width(get_viewport().get_visible_rect().size.x)
 	_player_pos = Vector2(_stage_offset_cache + STAGE_WIDTH * 0.5, 480.0)
+	_previous_player_pos = _player_pos
 	_ground = GROUND_TEXTURE.make(1386)
 	_load_forge_actors()
 	InputSetup.ensure_defaults()
@@ -62,8 +79,10 @@ func _ready() -> void:
 	var prologue_lines := _narrative_data.get("prologue", []) as Array
 	for i in range(mini(2, prologue_lines.size())):
 		intro.append(prologue_lines[i])
-	story.start(intro, Locale.t("prologue.title"))
 	story.finished.connect(_on_intro_finished)
+	story.start(intro, Locale.t("prologue.title"))
+	if intro.is_empty():
+		_on_intro_finished()
 	_play_sfx("res://assets/audio/sfx_wave.ogg")
 
 
@@ -81,50 +100,87 @@ func _load_forge_actors() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	queue_redraw()
+
+
+func _physics_process(delta: float) -> void:
 	var stage_offset := _stage_offset_x()
 	if not is_equal_approx(stage_offset, _stage_offset_cache):
-		_player_pos.x = shift_player_x_for_view_change(
-			_player_pos.x,
-			_stage_offset_cache + STAGE_WIDTH,
-			stage_offset + STAGE_WIDTH
-		)
+		_player_pos.x += stage_offset - _stage_offset_cache
 		_stage_offset_cache = stage_offset
-		_player_pos.x = clampf(
-			_player_pos.x,
-			stage_offset + 70.0,
-			stage_offset + STAGE_WIDTH - 70.0
-		)
-	if _active and not story.visible and not _complete:
-		var input_vector := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-		if is_instance_valid(_touch_controls) and _touch_controls.move_vector.length_squared() > 0.001:
-			input_vector = _touch_controls.move_vector
-		if input_vector.length_squared() > 0.001:
-			_last_move = input_vector.normalized()
-			_player_pos += input_vector * 150.0 * delta
-			var offset := _stage_offset_x()
-			_player_pos.x = clampf(_player_pos.x, offset + 70.0, offset + STAGE_WIDTH - 70.0)
-			_player_pos.y = clampf(_player_pos.y, 150.0, 630.0)
-	queue_redraw()
+	_previous_player_pos = _player_pos
+	if not _active or story.visible or _complete or not _movement_focused:
+		_player_velocity = Vector2.ZERO
+		_player_moving = false
+		return
+	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if (
+		is_instance_valid(_touch_controls)
+		and _touch_controls.move_vector.length_squared() > direction.length_squared()
+	):
+		direction = _touch_controls.move_vector
+	_move_player(direction, delta)
+	_update_tutorial()
+
+
+func _move_player(direction: Vector2, delta: float) -> void:
+	if absf(direction.x) > 0.1:
+		_player_facing_left = direction.x < 0.0
+	var target := direction.limit_length() * PLAYER_SPEED
+	var turning := _player_velocity.dot(target) < 0.0
+	var acceleration := PLAYER_BRAKING if target.is_zero_approx() or turning else PLAYER_ACCELERATION
+	_player_velocity = _player_velocity.move_toward(target, acceleration * delta)
+	var requested := _player_pos + _player_velocity * delta
+	var stage_shift := Vector2(_stage_offset_cache, 0.0)
+	var resolved := requested.clamp(
+		PLAYER_WALK_AREA.position + stage_shift,
+		PLAYER_WALK_AREA.end + stage_shift
+	)
+	if not is_equal_approx(requested.x, resolved.x):
+		_player_velocity.x = 0.0
+	if not is_equal_approx(requested.y, resolved.y):
+		_player_velocity.y = 0.0
+	var distance := resolved.distance_to(_player_pos)
+	_player_moving = distance > 0.01
+	_walk_distance = fmod(_walk_distance + distance, PLAYER_STRIDE_LENGTH)
+	_player_pos = resolved
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_movement_focused = false
+		_player_velocity = Vector2.ZERO
+		_player_moving = false
+		_previous_player_pos = _player_pos
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_movement_focused = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_gamepad_activity(event):
+		var changed_device := not _gamepad_hint or _touch_revealed_by_user
+		_gamepad_hint = true
 		GameSettings.note_gamepad_input()
 		_touch_revealed_by_user = false
 		_refresh_touch_controls_visibility()
+		if changed_device:
+			_refresh_objective_if_idle()
+	elif event is InputEventKey and event.is_pressed() and _gamepad_hint:
+		_gamepad_hint = false
+		_refresh_objective_if_idle()
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		if GameSettings.touch_hud_hidden_by_gamepad() and not _touch_revealed_by_user:
 			_touch_revealed_by_user = true
 			_refresh_touch_controls_visibility()
-	if story.visible:
+	if story.visible or event.is_echo():
 		return
 	if event.is_action_pressed("ui_cancel"):
-		_finish_prologue()
 		get_viewport().set_input_as_handled()
+		_finish_prologue()
 		return
 	if _complete and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
-		_finish_prologue()
 		get_viewport().set_input_as_handled()
+		_finish_prologue()
 		return
 	if not _active:
 		return
@@ -135,48 +191,93 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_intro_finished() -> void:
 	_active = true
+	_apply_ui_layout(get_viewport().get_visible_rect().size, _css_view_size())
 	_refresh_objective()
 	if is_instance_valid(_touch_controls):
 		_touch_controls.enabled = true
 		_touch_controls.queue_redraw()
-	narrative.show_line(_lines_by_id["narr_1386_03"] as Dictionary)
-	_narrative_timer.start(5.0)
+	_show_tutorial_line("narr_1386_03", 5.0)
 
 
 func _try_interact() -> void:
+	if not _active or story.visible or _complete:
+		return
+	if _patrol_active():
+		_show_interaction_hint("prologue.patrol_walk")
+		return
 	var marker_id := _next_objective_marker()
 	if marker_id.is_empty():
 		return
-	var interaction_range := 70.0
-	if _is_portrait_view():
-		interaction_range = 140.0
-	if _player_pos.distance_to(_marker_position(marker_id)) > interaction_range:
-		_objective.text = Locale.t("prologue.too_far")
-		_interaction_hint_timer.start(1.4)
+	if not _within_interaction_range(marker_id):
+		_show_interaction_hint("prologue.too_far")
 		return
 	_interaction_hint_timer.stop()
 	_done[marker_id] = true
-	var line_id := "narr_1386_03"
+	_target_in_range = false
 	match marker_id:
+		"lamp":
+			narrative.clear_line()
+			_narrative_timer.stop()
 		"stake":
-			line_id = "narr_1386_04"
+			_show_tutorial_line("narr_1386_05")
 		"banner":
-			line_id = "narr_1386_05"
-	narrative.show_line(_lines_by_id[line_id] as Dictionary)
-	_narrative_timer.start(5.5)
-	_play_sfx("res://assets/audio/sfx_build.ogg")
+			_finish_training()
+	if not _complete:
+		_play_sfx("res://assets/audio/sfx_build.ogg")
 	_refresh_progress()
 	_refresh_objective()
-	if _next_objective_marker().is_empty():
-		_complete = true
-		_continue.visible = true
-		_objective.text = Locale.t("prologue.done")
-		if is_instance_valid(_touch_controls):
-			_touch_controls.enabled = false
-			_touch_controls.queue_redraw()
-		narrative.show_line(_lines_by_id["narr_1386_06"] as Dictionary)
-		_narrative_timer.start(7.5)
-		_play_sfx("res://assets/audio/sfx_win.ogg")
+
+
+func _show_tutorial_line(line_id: String, seconds: float = 5.5) -> void:
+	var line := _lines_by_id.get(line_id, {}) as Dictionary
+	if not line.is_empty():
+		narrative.show_line(line)
+		_narrative_timer.start(seconds)
+
+
+func _finish_training() -> void:
+	_complete = true
+	_continue.visible = true
+	_continue.grab_focus()
+	if is_instance_valid(_touch_controls):
+		_touch_controls.enabled = false
+		_touch_controls.release_all()
+		_touch_controls.queue_redraw()
+	_show_tutorial_line("narr_1386_06", 7.5)
+	_play_sfx("res://assets/audio/sfx_win.ogg")
+
+
+func _patrol_active() -> bool:
+	return bool(_done["lamp"]) and _patrol_steps < PATROL_POINTS.size()
+
+
+func _patrol_point(index: int) -> Vector2:
+	return PATROL_POINTS[index] + Vector2(_stage_offset_x(), 0.0)
+
+
+func _within_interaction_range(marker_id: String) -> bool:
+	var radius := INTERACTION_RADIUS * (2.0 if _is_portrait_view() else 1.0)
+	return _player_pos.distance_squared_to(_marker_position(marker_id)) <= radius * radius
+
+
+func _update_tutorial() -> void:
+	if not _active or story.visible or _complete:
+		return
+	if _patrol_active():
+		if _player_pos.distance_squared_to(_patrol_point(_patrol_steps)) <= PATROL_RADIUS * PATROL_RADIUS:
+			_patrol_steps += 1
+			_interaction_hint_timer.stop()
+			_play_sfx("res://assets/audio/sfx_pickup.ogg")
+			if not _patrol_active():
+				_show_tutorial_line("narr_1386_04")
+				_refresh_progress()
+			_refresh_objective()
+		return
+	var in_range := _within_interaction_range(_next_objective_marker())
+	if in_range != _target_in_range:
+		_target_in_range = in_range
+		_interaction_hint_timer.stop()
+		_refresh_objective()
 
 
 func _next_objective_marker() -> String:
@@ -187,10 +288,32 @@ func _next_objective_marker() -> String:
 
 
 func _refresh_objective() -> void:
-	var marker_id := _next_objective_marker()
-	if marker_id.is_empty():
+	if _complete:
+		_objective.text = Locale.t("prologue.done")
 		return
-	_objective.text = Locale.t("prologue.goal_" + marker_id)
+	if _patrol_active():
+		_objective.text = Locale.t("prologue.goal_patrol", {"done": _patrol_steps})
+		return
+	var marker_id := _next_objective_marker()
+	if _target_in_range:
+		var action := Locale.t("prologue." + marker_id)
+		if not _gamepad_hint and is_instance_valid(_touch_controls) and _touch_controls.visible:
+			_objective.text = Locale.t("prologue.ready_touch", {"action": action})
+		else:
+			var binding := "X" if _gamepad_hint else InputSetup.describe("interact")
+			_objective.text = Locale.t("prologue.ready_key", {"key": binding, "action": action})
+	else:
+		_objective.text = Locale.t("prologue.goal_" + marker_id)
+
+
+func _show_interaction_hint(key: String) -> void:
+	_objective.text = Locale.t(key)
+	_interaction_hint_timer.start()
+
+
+func _refresh_objective_if_idle() -> void:
+	if _active and _interaction_hint_timer.is_stopped():
+		_refresh_objective()
 
 
 func _restore_objective_after_interaction_hint() -> void:
@@ -203,6 +326,8 @@ func _refresh_progress() -> void:
 	for value in _done.values():
 		if bool(value):
 			done += 1
+	if _patrol_steps == PATROL_POINTS.size():
+		done += 1
 	_progress.text = Locale.t("prologue.progress", {"done": done})
 
 
@@ -306,8 +431,9 @@ func _css_view_size() -> Vector2:
 		var parsed: Variant = GameSettings.parse_web_json(str(raw))
 		if parsed is Array and (parsed as Array).size() >= 2:
 			return Vector2(float(parsed[0]), float(parsed[1]))
-	var window_size := DisplayServer.window_get_size()
-	return Vector2(window_size.x, window_size.y)
+	if DisplayServer.get_name() == "headless":
+		return get_viewport().get_visible_rect().size
+	return Vector2(get_window().size)
 
 
 func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
@@ -319,12 +445,14 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 	var scale_y := view_size.y / css_size.y
 	var text_scale := minf(scale_x, scale_y)
 	var insets := UILayout.safe_area_insets()
+	_source_label.visible = css_size.x >= css_size.y or not _active
 	if UILayout.is_compact_landscape(css_size):
 		var left_css := 12.0 + insets.x
 		var right_css := 12.0 + insets.z
 		var top_css := 8.0 + insets.y
 		var bottom_css := 8.0 + insets.w
-		var skip_w := 86.0
+		_skip.add_theme_font_size_override("font_size", maxi(12, roundi(14.0 / scale_x)))
+		var skip_w := maxf(86.0, _skip.get_minimum_size().x / scale_x + 12.0)
 		var content_w := css_size.x - left_css - right_css - skip_w - 8.0
 		_title_label.add_theme_font_size_override("font_size", maxi(18, roundi(22.0 / scale_x)))
 		UILayout.place(
@@ -359,7 +487,6 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 			UILayout.display_units(content_w, scale_x),
 			UILayout.display_units(30.0, scale_y)
 		)
-		_skip.add_theme_font_size_override("font_size", maxi(12, roundi(14.0 / scale_x)))
 		UILayout.place(
 			_skip,
 			UILayout.display_units(css_size.x - right_css - skip_w, scale_x),
@@ -406,7 +533,7 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 		_source_label.add_theme_font_size_override("font_size", 11)
 		UILayout.place(_source_label, 56, 120, 640, 26)
 		_objective.add_theme_font_size_override("font_size", 16)
-		UILayout.place(_objective, 306, 500, 640, 28, 0.5, 0.0)
+		UILayout.place(_objective, 666, 94, 560, 34, 1.0, 0.0)
 		_progress.add_theme_font_size_override("font_size", 14)
 		UILayout.place(_progress, 54, 670, 300, 22, 0.0, 1.0)
 		_hint_label.visible = true
@@ -425,7 +552,8 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 	var title_y := safe_top + 8.0 * scale_y
 	_title_label.add_theme_font_size_override("font_size", maxi(30, roundi(28.0 * text_scale)))
 	var content_w := maxf(1.0, view_size.x - margin_x - margin_right)
-	var button_w := minf(92.0 * scale_x, content_w * 0.30)
+	_skip.add_theme_font_size_override("font_size", maxi(16, roundi(16.0 * text_scale)))
+	var button_w := maxf(92.0 * scale_x, _skip.get_minimum_size().x + 12.0 * scale_x)
 	UILayout.place(_title_label, margin_x, title_y, maxf(1.0, content_w - button_w - 8.0 * scale_x), 42.0 * scale_y)
 	_subtitle_label.add_theme_font_size_override("font_size", maxi(20, roundi(18.0 * text_scale)))
 	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -437,10 +565,10 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 	_objective.add_theme_font_size_override("font_size", maxi(20, roundi(18.0 * text_scale)))
 	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	# Keep progress and its action stack above the pale bottom fade of the map.
+	# Keep the objective above narration and the continue action above touch controls.
 	var progress_top := view_size.y - safe_bottom - 242.0 * scale_y
-	var continue_top := progress_top - 68.0 * scale_y
-	var objective_top := continue_top - 74.0 * scale_y
+	var continue_top := view_size.y - safe_bottom - 160.0 * scale_y
+	var objective_top := title_y + 101.0 * scale_y
 	UILayout.place(_objective, margin_x, objective_top, content_w, 44.0 * scale_y)
 	_progress.add_theme_font_size_override("font_size", maxi(16, roundi(14.0 * text_scale)))
 	_progress.add_theme_color_override("font_color", Color("#f2d889"))
@@ -450,7 +578,6 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 	UILayout.place(_progress, margin_x, progress_top, content_w, 28.0 * scale_y)
 	_hint_label.visible = false
 	var button_h := 48.0 * scale_y
-	_skip.add_theme_font_size_override("font_size", maxi(16, roundi(16.0 * text_scale)))
 	UILayout.place(_skip, view_size.x - margin_right - button_w, title_y, button_w, button_h)
 	_continue.add_theme_font_size_override("font_size", maxi(18, roundi(18.0 * text_scale)))
 	var continue_w := minf(156.0 * scale_x, content_w)
@@ -462,13 +589,54 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, view_size), Color("#0b1517"))
 	_draw_ground()
 	_draw_water()
+	draw_set_transform(Vector2(0.0, stage_draw_offset_y(view_size)))
 	_draw_fort_outline()
+	_draw_patrol()
 	_draw_marker("lamp", _marker_position("lamp"), Color("#e2b85c"))
 	_draw_marker("stake", _marker_position("stake"), Color("#b99660"))
 	_draw_marker("banner", _marker_position("banner"), Color("#b54f3d"))
 	_draw_militia()
 	_draw_tanghe()
+	_draw_target_direction()
+	draw_set_transform(Vector2.ZERO)
 	_draw_vignette()
+
+
+func stage_draw_offset_y(view_size: Vector2) -> float:
+	if view_size.y <= view_size.x:
+		return 0.0
+	return maxf(0.0, view_size.y * 0.60 - 390.0)
+
+
+func _draw_patrol() -> void:
+	if not bool(_done["lamp"]):
+		return
+	var previous := _marker_position("lamp")
+	for index in range(PATROL_POINTS.size()):
+		var point := _patrol_point(index)
+		var reached := index < _patrol_steps
+		var active := index == _patrol_steps
+		draw_dashed_line(previous, point, Color(GOLD, 0.44 if reached or active else 0.16), 2.0, 6.0)
+		draw_circle(point, 8.0 if reached else 6.0, Color(GOLD, 0.80 if reached or active else 0.20))
+		if active:
+			var pulse := 0.5 + 0.5 * sin(_time * 4.0)
+			draw_arc(point, PATROL_RADIUS + pulse * 5.0, 0.0, TAU, 24, Color(GOLD, 0.85), 2.0, true)
+		previous = point
+	draw_dashed_line(previous, _marker_position("stake"), Color(GOLD, 0.44 if not _patrol_active() else 0.16), 2.0, 6.0)
+
+
+func _draw_target_direction() -> void:
+	if not _active or _complete or _target_in_range:
+		return
+	var target := _patrol_point(_patrol_steps) if _patrol_active() else _marker_position(_next_objective_marker())
+	var toward := target - _player_pos
+	if toward.length_squared() < 96.0 * 96.0:
+		return
+	var direction := toward.normalized()
+	var tip := _player_pos + direction * (104.0 if _is_portrait_view() else 64.0)
+	var tail := tip - direction * 14.0
+	var wing := direction.orthogonal() * 7.0
+	draw_polyline(PackedVector2Array([tail + wing, tip, tail - wing]), GOLD, 3.0, true)
 
 
 func _draw_ground() -> void:
@@ -524,7 +692,7 @@ func _draw_fort_outline() -> void:
 
 func _draw_marker(marker_id: String, position: Vector2, color: Color) -> void:
 	var done := bool(_done[marker_id])
-	var active := marker_id == _next_objective_marker()
+	var active := _active and not _patrol_active() and marker_id == _next_objective_marker()
 	var pulse := 0.5 + 0.5 * sin(_time * 3.0 + position.x)
 	if not done and not active:
 		color = Color(color, 0.38)
@@ -583,23 +751,26 @@ func _draw_militia() -> void:
 
 
 func _draw_tanghe() -> void:
-	var bob := sin(_time * 4.0) * 2.0
+	var pos := _previous_player_pos.lerp(_player_pos, Engine.get_physics_interpolation_fraction())
+	var bob := -absf(sin(_walk_distance * TAU / PLAYER_STRIDE_LENGTH)) * 2.5 if _player_moving else 0.0
 	var portrait := _is_portrait_view()
 	var character_scale := 2.0 if portrait else 1.0
 	var character_size := 80.0 * character_scale
-	draw_circle(_player_pos + Vector2(0, 20) * character_scale, 24.0 * character_scale, Color(0, 0, 0, 0.26))
-	draw_circle(_player_pos, 48.0 * character_scale, Color(0.94, 0.70, 0.30, 0.055))
+	var sprite_offset := Vector2(character_size * 0.5, character_size * 0.575 - bob * character_scale)
+	draw_circle(pos + Vector2(0, 20) * character_scale, 24.0 * character_scale, Color(0, 0, 0, 0.26))
+	draw_circle(pos, 48.0 * character_scale, Color(0.94, 0.70, 0.30, 0.055))
+	# The registered Tang He strip is a spear attack. Use its ready pose for locomotion.
 	_draw_sprite_sheet_frame(
 		_tanghe_idle,
-		int(_time * 6.0),
+		0,
 		_tanghe_frames,
-		Rect2(_player_pos - Vector2(character_size * 0.5, character_size * 0.575) + Vector2(0, bob * character_scale), Vector2.ONE * character_size),
+		Rect2(pos - sprite_offset, Vector2.ONE * character_size),
 		Color(1.05, 0.98, 0.82, 1.0),
-		_tanghe_rows, 0
+		_tanghe_rows, 0, _player_facing_left
 	)
-	draw_circle(_player_pos + Vector2(0, -45 * character_scale), 5.0 * character_scale, Color(1.0, 0.81, 0.42, 0.55))
+	draw_circle(pos + Vector2(0, -45 * character_scale), 5.0 * character_scale, Color(1.0, 0.81, 0.42, 0.55))
 	var label_size := 20 if portrait else 14
-	draw_string(UI_FONT, _player_pos + Vector2(-character_size * 0.5, character_size * 0.75), Locale.t("prologue.character_tanghe"), HORIZONTAL_ALIGNMENT_CENTER, character_size, label_size, Color(GOLD, 0.95))
+	draw_string(UI_FONT, pos + Vector2(-character_size * 0.5, character_size * 0.75), Locale.t("prologue.character_tanghe"), HORIZONTAL_ALIGNMENT_CENTER, character_size, label_size, Color(GOLD, 0.95))
 
 
 func _is_portrait_view() -> bool:
@@ -614,17 +785,19 @@ func _draw_sprite_sheet_frame(
 	destination: Rect2,
 	modulate: Color,
 	rows: int = 1,
-	row: int = 0
+	row: int = 0,
+	flip_horizontal: bool = false
 ) -> void:
 	if texture == null:
 		return
 	var frame_width := float(texture.get_width()) / float(maxi(1, frames))
 	var cell_height := float(texture.get_height()) / float(maxi(1, rows))
 	var frame_index := posmod(frame, maxi(1, frames))
+	var source_width := -frame_width if flip_horizontal else frame_width
 	draw_texture_rect_region(
 		texture,
 		destination,
-		Rect2(float(frame_index) * frame_width, float(row) * cell_height, frame_width, cell_height),
+		Rect2(float(frame_index) * frame_width, float(row) * cell_height, source_width, cell_height),
 		modulate
 	)
 
@@ -664,8 +837,10 @@ func _on_game_settings_changed() -> void:
 
 
 func _on_touch_controls_reveal_requested() -> void:
+	_gamepad_hint = false
 	_touch_revealed_by_user = true
 	_refresh_touch_controls_visibility()
+	_refresh_objective_if_idle()
 
 
 func _is_gamepad_activity(event: InputEvent) -> bool:
