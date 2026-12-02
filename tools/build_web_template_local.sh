@@ -73,19 +73,17 @@ scons -j"$JOBS" platform=web target=template_release arch=wasm32 threads=no \
 
 WASM="$SRC/bin/godot.web.template_release.wasm32.nothreads.wasm"
 test -s "$WASM"
-echo "=== wasm-opt 第 1 遍：-Oz ==="
-# 两遍 wasm-opt，档位组合与 .github/actions/build-web-engine/action.yml 保持一致，
-# 改一处必须改另一处，否则本机与 CI 不同源。实测结论（CI flags 的 raw 22,351,408 B）：
-#   单遍 -Oz        → 20,538,860 B   （CI 现状，第一遍必须是 -Oz）
-#   单遍 -Os        → 22,396,340 B   （回退，比单遍 -Oz 大 1,857,480 B，不要用）
-#   -Oz → -Oz 两遍  → 20,525,235 B
-#   -Oz → -Os 两遍  → 20,525,209 B   （最小，最终采用）
+echo "=== wasm-opt：只有一遍 -Oz，不要加第二遍 ==="
+# 这里踩过一次线上白屏，已修。原因与判据写在
+# .github/actions/build-web-engine/action.yml 的同一步骤注释里，
+# 一句话：第二遍 wasm-opt 会把堆类型重写成浏览器默认不接受的
+# WasmGC custom descriptors 编码（偏移 532 处 0x64 → 0x62），
+# 引擎起不来、页面只剩加载图，而 wasm-opt 自检 VALID 且体积更小，
+# 所有体积断言全绿。第二遍收益仅 13,651 B。
+# 要重新评估的判据是 tools/web_release_smoke.ts 的浏览器冒烟通过，
+# 不是「wasm-opt 能解析 + 更小」。
 "$EMSDK/upstream/bin/wasm-opt" -Oz --all-features \
-  --strip-debug --strip-producers "$WASM" -o "$WASM.opt1"
-echo "=== wasm-opt 第 2 遍：-Os ==="
-"$EMSDK/upstream/bin/wasm-opt" -Os --all-features \
-  --strip-debug --strip-producers "$WASM.opt1" -o "$WASM.opt2"
-mv "$WASM.opt2" "$WASM"
-rm -f "$WASM.opt1"
+  --strip-debug --strip-producers "$WASM" -o "$WASM.opt"
+mv "$WASM.opt" "$WASM"
 stat -c '%n %s bytes' "$WASM"
 echo "WEB_TEMPLATE_BUILD_OK"

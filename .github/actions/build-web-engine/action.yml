@@ -165,19 +165,25 @@ runs:
         SRC="$RUNNER_TEMP/godot-${GODOT_VERSION}-web"
         WASM="$SRC/bin/godot.web.template_release.wasm32.nothreads.wasm"
         test -s "$WASM"
-        # 两遍 wasm-opt，档位组合是实测结论，不要随手改：
-        #   第一遍 -Oz：真正做压缩。实测 raw(scons, CI flags) 22,351,408 → 20,538,860 B（-8.1%）。
-        #   第二遍 -Os：在已优化产物上再收敛一轮，再省 13,651 B；
-        #     -Os 偏"优化速度"、比 -Oz 少一轮 shrink pass，运行期更稳。
-        # 反例：把第一遍换成单遍 -Os 会得到 22,396,340 B，比单遍 -Oz 反而大
-        # 1,857,480 B（+9.05%），是回退——上游 platform/web/detect.py 的注释也指出
-        # "-Oz only saves about 100 KiB over -Os"，而这里的差距远大于 100 KiB。
+        # 只有一遍 -Oz，不要加第二遍。
+        #
+        # 这里踩过一次线上白屏：第二遍（-Oz 之后再跑一遍 wasm-opt）会把
+        # 类型段的堆类型重写成 WasmGC "custom descriptors" 的新编码
+        # （偏移 532 处由 0x64 变成 0x62），产物在浏览器里报
+        #   CompileError: WebAssembly.instantiateStreaming():
+        #   invalid heap type 'exact', enable with --wasm-custom-descriptors
+        # 引擎根本起不来，canvas 停在 HTML 默认 300x150，页面只剩一张
+        # Godot 加载图。本机与 CI 的体积/CompileError 断言都查不出来——
+        # wasm-opt 自己是能 round-trip 这种编码的（VALID），
+        # 只有浏览器会拒绝，而体积只会更小，所以断言全绿。
+        #
+        # 第二遍的收益实测只有 13,651 B（-0.065%），
+        # 拿它换线上白屏，永远不值。若将来想重新评估，判据是：
+        # 产物必须通过 tools/web_release_smoke.ts 的浏览器冒烟，
+        # 而不是「wasm-opt 能解析 + 体积更小」。
         "$EMSDK/upstream/bin/wasm-opt" -Oz --all-features \
-          --strip-debug --strip-producers "$WASM" -o "$WASM.opt1"
-        "$EMSDK/upstream/bin/wasm-opt" -Os --all-features \
-          --strip-debug --strip-producers "$WASM.opt1" -o "$WASM.opt2"
-        mv "$WASM.opt2" "$WASM"
-        rm -f "$WASM.opt1"
+          --strip-debug --strip-producers "$WASM" -o "$WASM.opt"
+        mv "$WASM.opt" "$WASM"
         stat -c '%n %s bytes' "$WASM"
       env:
         GODOT_VERSION: ${{ inputs.godot-version }}
