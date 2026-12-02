@@ -20,6 +20,7 @@ const SCENARIOS := [
 	{"id": "result_victory", "group": "覆盖层", "title": "胜利结算", "kind": "run_overlay", "state": "result_victory"},
 	{"id": "result_defeat", "group": "覆盖层", "title": "失败结算", "kind": "run_overlay", "state": "result_defeat"},
 	{"id": "hud_standard", "group": "HUD 状态", "title": "标准战斗 HUD", "kind": "hud", "state": {"hp": 100, "max_hp": 100, "xp": 45, "xp_need": 120, "level": 8, "elapsed": 265, "duration": 960, "kills": 74, "merit": 18, "coin": 60, "oil": 4, "oil_max": 6, "scales": [], "weapons": [], "build_label": "守灯阵 · 雁翎刀", "skills": 2, "cards": 5, "auto_attack": false}},
+	{"id": "battlefield_live", "group": "HUD 状态", "title": "真实战斗场景 · HUD 实机布局", "kind": "run_overlay", "state": "battlefield"},
 	{"id": "hud_critical", "group": "HUD 状态", "title": "残血与补给", "kind": "hud", "state": {"hp": 7, "max_hp": 100, "shield": 12, "xp": 115, "xp_need": 120, "level": 12, "elapsed": 652, "duration": 960, "kills": 311, "merit": 68, "coin": 95, "oil": 1, "oil_max": 6, "scales": ["red"], "weapons": [], "build_label": "潮汐将尽", "skills": 4, "cards": 12, "auto_attack": true}},
 	{"id": "hud_dark", "group": "HUD 状态", "title": "灯油耗尽 · 摸黑", "kind": "hud", "state": {"hp": 52, "max_hp": 100, "xp": 88, "xp_need": 160, "level": 16, "elapsed": 721, "duration": 960, "kills": 420, "merit": 94, "coin": 130, "oil": 0, "oil_max": 6, "dark": true, "scales": [], "weapons": [], "build_label": "摸黑守夜", "skills": 5, "cards": 16, "auto_attack": true}},
 	{"id": "hud_boss", "group": "HUD 状态", "title": "Boss 与自动攻击", "kind": "hud", "state": {"hp": 61, "max_hp": 100, "xp": 62, "xp_need": 180, "level": 20, "elapsed": 846, "duration": 960, "kills": 682, "merit": 144, "coin": 180, "oil": 2, "oil_max": 6, "scales": ["gold", "blue"], "weapons": [], "build_label": "龙灯阵 · Boss 来袭", "skills": 7, "cards": 21, "auto_attack": true, "boss_active": true, "boss_name": "倭寇头目", "boss_hp": 380, "boss_max_hp": 1000}},
@@ -122,8 +123,13 @@ func _load_case(case_id: String) -> void:
 		return
 	_current_case = case_id
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("window.__WATCH_DEBUG_CASE__ = '%s'" % case_id, true)
-		JavaScriptBridge.eval("if (window.__watchDebugReady) window.__watchDebugReady('%s')" % case_id, true)
+		# 这两处上报必须是非阻塞（blocking=false）。截图脚本用
+		# window.__watchSetDebugCase(...) 触发场景切换，而该 JS 调用本身是
+		# JavaScriptBridge 回调，要排队等 Godot 主线程处理；若此处用阻塞式
+		# eval，Godot 主线程会反过来等 JS 执行完，形成互等死锁，
+		# 表现为「场景切不过去、ready 回调永不触发」。
+		JavaScriptBridge.eval("window.__WATCH_DEBUG_CASE__ = '%s'" % case_id, false)
+		JavaScriptBridge.eval("if (window.__watchDebugReady) window.__watchDebugReady('%s')" % case_id, false)
 	_clear_preview()
 	await get_tree().process_frame
 
@@ -148,7 +154,7 @@ func _load_case(case_id: String) -> void:
 		_:
 			push_error("Unsupported debug state kind: %s" % kind)
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("if (window.__watchDebugReady) window.__watchDebugReady('%s')" % case_id, true)
+		JavaScriptBridge.eval("if (window.__watchDebugReady) window.__watchDebugReady('%s')" % case_id, false)
 
 
 func _scenario(case_id: String) -> Dictionary:
@@ -201,7 +207,17 @@ func _preview_run_overlay(scenario: Dictionary) -> void:
 
 
 func _preview_hud(scenario: Dictionary) -> void:
-	var hud := RunHUD.new()
+	# 必须用真实场景实例化，不能用 RunHUD.new()：
+	# 裸 CanvasLayer 缺少场景内的布局子节点与锚点，会导致面板溢出视口被裁切，
+	# 截图反映的不是线上真实布局。
+	var packed := load("res://scenes/components/run_hud.tscn") as PackedScene
+	if packed == null:
+		push_error("Missing run HUD scene: res://scenes/components/run_hud.tscn")
+		return
+	var hud := packed.instantiate() as RunHUD
+	if hud == null:
+		push_error("run_hud.tscn root is not a RunHUD")
+		return
 	_preview_host.add_child(hud)
 	_current_preview = hud
 	await get_tree().process_frame

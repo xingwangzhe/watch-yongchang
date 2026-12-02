@@ -2582,6 +2582,12 @@ func debug_preview_state(state: String) -> void:
 			_set_pause(true)
 			for node in pause_overlay.find_children("*", "Button", true, false):
 				(node as Button).disabled = true
+		"battlefield":
+			# 只暂停模拟，不弹暂停菜单：用于核验真实战场里 HUD 的实机布局。
+			# HUD 在 _build_ui 里按真实场景锚点摆放，调试面板隐藏即可。
+			_paused = true
+			_release_attack()
+			pause_overlay.visible = false
 		"result_victory", "result_defeat":
 			elapsed = 846.0
 			kills = 682
