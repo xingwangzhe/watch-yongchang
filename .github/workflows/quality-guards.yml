@@ -12,6 +12,34 @@ permissions:
   contents: read
 
 jobs:
+  web-size-budget:
+    name: Web size budget · engine trim, font coverage, PCK headroom
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install build dependencies
+        run: bun install --frozen-lockfile
+
+      # 托管商（Cloudflare Pages）单文件上限 25 MiB。社区方案是「裁引擎模板 +
+      # 缩资源」把体积压下去，而不是拆包。这三条守卫守住这条路线：
+      #   1. 裁剪清单不能砍掉项目依赖的引擎类
+      #   2. 字体子集化产物未漂移（源码加文案后必须重跑）
+      #   3. 已发布字体覆盖源码里出现的每一个字符
+      - name: Guard engine trim, font assets and size budget
+        run: |
+          set -euo pipefail
+          bun tools/web_trim_guard.ts
+          bun run assets:font -- --check
+          bun tools/font_coverage_guard.ts
+
   formal-model:
     name: Formal gameplay model · TLC
     runs-on: ubuntu-latest

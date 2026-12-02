@@ -518,23 +518,27 @@ jobs:
           for file in index.html index.js index.wasm; do
             test -s "game/build/web/$file"
           done
-          if [ -f game/build/web/index.pck.parts.json ]; then
-            test ! -e game/build/web/index.pck
-            grep -q 'index.pck.parts.json' game/build/web/index.html
-            grep -q 'await this.init(GODOT_CONFIG.executable)' game/build/web/index.html
-            if grep -q 'await this.init();' game/build/web/index.html; then
-              echo 'split PCK loader calls init without a base path' >&2
-              exit 1
-            fi
+          # PCK 必须是单个文件：社区方案是「裁模板 + 缩资源」压到托管上限内，
+          # 不发布自研的分片重组加载器。
+          test -s game/build/web/index.pck
+          if ls game/build/web/index.pck.part-* game/build/web/index.pck.parts.json >/dev/null 2>&1; then
+            echo 'stale split PCK artifacts must not be published' >&2
+            exit 1
           fi
           while IFS= read -r -d '' file; do
             SIZE="$(stat -c '%s' "$file")"
             echo "single_file=$file bytes=$SIZE max=24999999"
             test "$SIZE" -lt 25000000
           done < <(find game/build/web -type f -print0)
+          # 回归预算必须与本机 tools/build_web.ts 的 WEB_SIZE_BUDGETS 一致，
+          # 否则会出现「本机红灯、CI 绿灯」的分裂。数值单一来源在 build_web.ts。
+          test "$(stat -c '%s' game/build/web/index.wasm)" -lt 23000000
+          test "$(stat -c '%s' game/build/web/index.pck)" -lt 23000000
           test -s game/build/web/social-card.png
           test -s game/build/web/icon-512.png
           grep -q 'property="og:title"' game/build/web/index.html
+          # 体积构成报告：余量被悄悄吃掉时能立刻看见。
+          python3 tools/pck_size_report.py game
 
       - name: Upload Web artifact
         uses: actions/upload-artifact@v4
@@ -572,6 +576,68 @@ jobs:
         with:
           name: baidu-h5-${{ github.sha }}
           path: ci-artifacts/baidu
+          if-no-files-found: error
+          retention-days: 14
+
+  web-debug-screenshots:
+    name: Web debug screenshots · every scene must actually render
+    needs:
+      - gut
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT_BIN: ${{ github.workspace }}/.tools/godot
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Read pinned Godot version
+        run: |
+          VERSION="$(tr -d '[:space:]' < game/.godot-version)"
+          if [ -z "$VERSION" ]; then
+            echo "game/.godot-version is empty" >&2
+            exit 1
+          fi
+          echo "GODOT_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Install Godot
+        run: |
+          set -euo pipefail
+          mkdir -p .tools
+          curl -fL --retry 3 \
+            -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d .tools
+          mv ".tools/Godot_v${GODOT_VERSION}_linux.x86_64" "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install build dependencies
+        run: bun install --frozen-lockfile
+
+      # debug 导出走独立预设与独立目录（game/build/web-debug），
+      # 绝不能覆盖可发布产物 game/build/web。
+      - name: Export Web debug build
+        run: |
+          set -euo pipefail
+          GODOT_BIN="$GODOT_BIN" bun tools/build_web.ts --debug
+          test -s game/build/web-debug/index.html
+          test -s game/build/web-debug/index.pck
+
+      # 「有渲染」才算过：每个场景都要回报 ready、画布有真实像素、
+      # 画面不是纯色、截图体积达标。截图作为 artifact 上传供人工复核。
+      - name: Capture and verify every scene
+        run: bash tools/web_debug_acceptance.sh
+
+      - name: Upload Web debug screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-debug-screenshots-${{ github.sha }}
+          path: game/build/web-debug-shots
           if-no-files-found: error
           retention-days: 14
 
