@@ -8,6 +8,19 @@
 `cli run` 启动成功，日志出现 `[Dora] Godot project ready`，`agent preview` 的 2 秒抓帧显示主菜单正常。
 桌面 PCK 已随发布包导出，但没有制成 Dora PCK 专用包，也未上传或发布。
 
+### 原子派（atompie）Dora 兼容性判定
+
+原子派前端在资产详情页用 `has_dora_entry` 字段决定是否显示「Dora 打开」按钮。
+该字段由平台后端写入，前端仅消费；`game_metadata.engine` 为 `godot` 且无
+`Dora SSR` 标签时，能否显示按钮完全取决于该布尔值。前端点击后跳转到
+`dora-ssr://open?repo=<repository_url>`，由 Dora SSR 克隆仓库并执行根目录 `init.lua`。
+
+据参考资产 1127《十三砚：守望》与本项目资产 1082 的仓库对比，后端识别 Dora
+入口依赖仓库根目录可定位的启动项与元数据：根目录 `init.lua`、`.dora/repo.json`
+中的 `entry`/`author`/`license`/`version` 字段，以及可用的 Godot 工程或 PCK。
+1082 此前缺少 `entry` 等元数据，且入口只写死 ZIP 内的 `watch-yongchang/` 目录，
+源码仓库布局（Godot 工程在 `game/`）下必然失败。2026-12-02 已修复两点并实测通过。
+
 Dora 是默认保留的兼容目标，不是 GitHub Release 的发布方式。`v*.*.*` 标签由
 `.github/workflows/release.yml` 使用 Godot 原生导出并创建 GitHub Release；CI 仅对
 Dora 适配执行 `python3 dora/build.py --check`，不构建、不上传 Dora 运行时包。
@@ -50,14 +63,19 @@ Go Mode 的源码包要求根目录有可运行的 `init` 入口；本包使用�
 
 ## 2. 入口与异步启动
 
-入口文件是仓库根目录的 `init.lua`，`dora/init.lua` 与其逐字节一致，打包后位于 ZIP 根目录。核心设置为：
+入口文件是仓库根目录的 `init.lua`，`dora/init.lua` 与其逐字节一致，打包后位于 ZIP 根目录。
+入口动态解析 `PROJECT_PATH`，按优先级支持三种布局：
 
 ```lua
-local PROJECT_PATH = "watch-yongchang"
-local game = Dora.GodotNode(PROJECT_PATH, "", 1280, 720, 3)
+local PROJECT_PATH = "watch-yongchang"  -- 默认值，构建 ZIP 布局
+-- 1) WatchYongchangPackPath.txt 指向的 PCK，或包根目录 watch-yongchang.pck
+-- 2) 构建 ZIP 内的 watch-yongchang/project.godot
+-- 3) 源码仓库布局 game/project.godot（dora-ssr://open?repo= 场景）
+local game = Dora.GodotNode(PROJECT_PATH, "", width, height, 3)
 ```
 
-- `projectPath` 为 `watch-yongchang`，由 Dora `Content` 资源根解析。
+- 探测使用相对路径 `Dora.Content:exist(...)`；`Dora.Content.assetPath` 指向引擎
+  安装目录而非导入包根，不能用于拼接工程路径（实测确认）。
 - `sceneFile` 留空 `""`，使用 `project.godot` 的 `run/main_scene`。
 - 视口为 1280×720；GodotNode 宽高允许 1–8192。
 - `buffers` 为 3，允许 2–4。
@@ -256,6 +274,8 @@ EdgeOne Makers。Dora 源码 ZIP 路线不依赖该 Web 预设；若另做 Dora 
 
 - [x] 2026-12-01：Linux x86_64 本机 Dora SSR 1.10.2.7 附带的 Godot 4 运行库可加载 `GodotNode`，`cli run` 日志出现 `[Dora] Godot project ready`。
 - [x] 2026-12-01：源码 ZIP 解压后经 `cli run -p <目录> --entry init.lua` 启动；`agent preview --capture-at 2` 抓帧显示主菜单正常。
+- [x] 2026-12-02：本机 Dora SSR 1.10.2.11 实测仓库源码布局（`init.lua` + `game/`）：修复前日志 `GodotNode: project directory or .pck bundle was not found`；动态探测修复后出现 `[Dora] Godot project ready`。
+- [x] 2026-12-02：重建源码 ZIP 并解压实测，仍出现 `[Dora] Godot project ready`；`dora/build.py --check` 通过（853 源文件）。
 - [ ] Web IDE、Go Mode 导入路径与 1280×720 以外的宿主视口缩放。
 - [ ] 键盘、鼠标、触屏、升级三选一和菜单返回的实际输入链路。
 - [ ] 音频、存档、字体、翻译与 `.godot/imported` 资源在运行包中的完整表现。
@@ -264,7 +284,7 @@ EdgeOne Makers。Dora 源码 ZIP 路线不依赖该 Web 预设；若另做 Dora 
 - [ ] 如走 Web：WebGL2、COOP/COEP、资源加载和浏览器控制台无隔离错误。
 - [ ] Linux / Windows / macOS / Android / Web 实机性能与退出/切后台行为。
 
-注意：`agent preview` 不能与 `cli run` 同时驱动同一个 `GodotNode`；先 `cli stop` 再预览，否则入口第 13 行会因无法创建第二个节点而断言失败。
+注意：`agent preview` 不能与 `cli run` 同时驱动同一个 `GodotNode`；先 `cli stop` 再预览，否则入口会因无法创建第二个节点而记录 `Could not create GodotNode` 并显示错误提示。
 
 ## 官方参考
 
