@@ -603,6 +603,19 @@ jobs:
           mv ".tools/Godot_v${GODOT_VERSION}_linux.x86_64" "$GODOT_BIN"
           chmod +x "$GODOT_BIN"
 
+      - name: Install official Web debug templates
+        run: |
+          set -euo pipefail
+          TEMPLATE_VERSION="${GODOT_VERSION/-/.}"
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/$TEMPLATE_VERSION"
+          mkdir -p "$TEMPLATE_DIR"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/web-templates.tpz" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -j -q "$RUNNER_TEMP/web-templates.tpz" \
+            templates/web_nothreads_debug.zip templates/web_nothreads_release.zip -d "$TEMPLATE_DIR"
+          test -s "$TEMPLATE_DIR/web_nothreads_debug.zip"
+          test -s "$TEMPLATE_DIR/web_nothreads_release.zip"
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -623,7 +636,10 @@ jobs:
       # 「有渲染」才算过：每个场景都要回报 ready、画布有真实像素、
       # 画面不是纯色、截图体积达标。截图作为 artifact 上传供人工复核。
       - name: Capture and verify every scene
-        run: bash tools/web_debug_acceptance.sh
+        run: |
+          set -euo pipefail
+          CHROME="$(command -v google-chrome || command -v chromium)"
+          CHROMIUM_BIN="$CHROME" bash tools/web_debug_acceptance.sh
 
       - name: Upload Web debug screenshots
         uses: actions/upload-artifact@v4
