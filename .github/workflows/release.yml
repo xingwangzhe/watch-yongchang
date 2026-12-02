@@ -772,6 +772,61 @@ jobs:
           done
           exit 1
 
+  release-smoke:
+    name: Post-deploy browser smoke
+    needs: [cloudflare-pages, edgeone-pages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install smoke dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Smoke deployed Web release in a real browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          # v1.18.0 线上白屏的教训：体积断言全绿也可能是坏二进制
+          # （wasm-opt 两遍优化写出的编码只有浏览器会拒绝），
+          # 唯一判据是真实浏览器把引擎跑起来。CDN 全球分发有秒级延迟，
+          # 给 3 次重试；任一次通过即算通过。
+          WEB_URL_VALUE="$(sed -n 's/^WEB_URL=//p' .env | head -n1)"
+          test -n "$WEB_URL_VALUE"
+          CHROME=""
+          for candidate in google-chrome chromium chromium-browser; do
+            if command -v "$candidate" >/dev/null 2>&1; then CHROME="$candidate"; break; fi
+          done
+          test -n "$CHROME"
+          echo "Smoke target: $WEB_URL_VALUE (Chromium: $CHROME)"
+          for attempt in 1 2 3; do
+            if CHROMIUM_BIN="$CHROME" WEB_SMOKE_TIMEOUT_MS=120000 \
+              bun tools/web_release_smoke.ts --url "$WEB_URL_VALUE" \
+                --shot "$RUNNER_TEMP/web-release-smoke.png"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Web release smoke attempt $attempt failed; retrying in $((attempt * 20))s."
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
+
+      - name: Upload smoke screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-web-smoke
+          path: ${{ runner.temp }}/web-release-smoke.png
+          if-no-files-found: warn
+          retention-days: 14
+
   publish:
     name: Audit and publish
     needs:
@@ -783,6 +838,7 @@ jobs:
       - android
       - cloudflare-pages
       - edgeone-pages
+      - release-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
