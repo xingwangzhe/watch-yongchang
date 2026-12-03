@@ -516,7 +516,8 @@ func test_about_page_auto_scroll_and_wheel_takeover() -> void:
 			ledger_section = section
 	assert_false(ledger_section.is_empty(), "the asset ledger must exist")
 	var ledger_text := JSON.stringify(ledger_section)
-	assert_string_contains(ledger_text, "234")
+	assert_string_contains(ledger_text, "Native builds use the full official font")
+	assert_string_contains(ledger_text, "The Web build uses four font subsets")
 	assert_string_contains(ledger_text, "199")
 	assert_string_contains(ledger_text, "game-icons.net")
 	assert_string_contains(ledger_text, "56×56")
