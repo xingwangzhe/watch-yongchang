@@ -262,6 +262,14 @@ func test_battle_layout_keeps_touch_targets_and_information_separate() -> void:
 				var nearest := center.clamp(rect.position, rect.end)
 				assert_gte(nearest.distance_to(center), float(spec[1]),
 					"%s and %s at %s" % [top_controls[a].name, spec[0], screen_size])
+		if screen_size.x >= screen_size.y:
+			hud.show_banner("滩涂夜", "1559 · 均衡位 · 王陆")
+			await wait_process_frames(2)
+			var banner := (hud.get("_banner_panel") as Control).get_global_rect()
+			var joystick := touch.get("_joystick_center") as Vector2
+			var auto_center := touch.get("_auto_center") as Vector2
+			assert_gte(joystick.distance_to(joystick.clamp(banner.position, banner.end)), touch.joystick_radius)
+			assert_gte(auto_center.distance_to(auto_center.clamp(banner.position, banner.end)), touch.auto_radius)
 		GameSettings.gamepad_connected = true
 		touch.call("_on_game_settings_changed")
 		hud.call("_apply_responsive_layout_for", viewport, screen_size, safe)

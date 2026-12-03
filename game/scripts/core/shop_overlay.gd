@@ -238,6 +238,7 @@ func _build() -> void:
 			_card_style(Color(0.060, 0.070, 0.064, 1.0), Color(GOLD, 0.98))
 		)
 		card.pressed.connect(_choose.bind(i))
+		card.focus_entered.connect(_on_offer_focused.bind(card))
 		_grid.add_child(card)
 		_cards.append(card)
 		_build_card(card, i)
@@ -277,6 +278,11 @@ func _build() -> void:
 	_apply_responsive_layout()
 
 
+func _on_offer_focused(card: Button) -> void:
+	if _portrait_layout:
+		_scroll.set_deferred("scroll_vertical", roundi(card.position.y))
+
+
 func _apply_responsive_layout() -> void:
 	if not is_instance_valid(_panel) or not _panel.is_inside_tree():
 		return
@@ -301,6 +307,8 @@ func _apply_responsive_layout_for(
 	)
 	_compact_landscape_layout = not _portrait_layout and UILayout.is_compact_landscape(screen_size)
 	var scale := UILayout.display_scale(viewport_size, screen_size)
+	var short_view := _portrait_layout and screen_size.y < 380.0
+	_subtitle.visible = not short_view
 	if _portrait_layout:
 		var inset_left := UILayout.display_units(8.0 + safe_insets_screen.x, scale)
 		var inset_top := UILayout.display_units(8.0 + safe_insets_screen.y, scale)
@@ -313,18 +321,18 @@ func _apply_responsive_layout_for(
 		_panel.offset_bottom = -inset_bottom
 		_column.add_theme_constant_override("separation", int(UILayout.display_units(6.0, scale)))
 		_header.add_theme_constant_override("separation", int(UILayout.display_units(6.0, scale)))
-		if _wallet.get_parent() != _heading:
-			_wallet.get_parent().remove_child(_wallet)
-			_heading.add_child(_wallet)
+		var wallet_host: Container = _header if short_view else _heading
+		if _wallet.get_parent() != wallet_host:
+			_wallet.reparent(wallet_host, false)
 		_wallet.custom_minimum_size = Vector2.ZERO
 		_wallet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_merc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_title.add_theme_font_size_override("font_size", maxi(26, roundi(30.0 / scale)))
+		_title.add_theme_font_size_override("font_size", maxi(26, roundi((22.0 if short_view else 30.0) / scale)))
 		_subtitle.add_theme_font_size_override("font_size", maxi(15, roundi(15.0 / scale)))
 		_subtitle.custom_minimum_size.y = UILayout.display_units(24.0 if screen_size.y < 380 else 38.0, scale)
-		_coin_label.add_theme_font_size_override("font_size", maxi(18, roundi(20.0 / scale)))
-		_merc_label.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / scale)))
+		_coin_label.add_theme_font_size_override("font_size", maxi(18, roundi((16.0 if short_view else 20.0) / scale)))
+		_merc_label.add_theme_font_size_override("font_size", maxi(14, roundi((11.0 if short_view else 14.0) / scale)))
 		_grid.columns = 1
 		_grid.add_theme_constant_override("h_separation", int(UILayout.display_units(8.0, scale)))
 		_grid.add_theme_constant_override("v_separation", int(UILayout.display_units(8.0, scale)))
@@ -333,7 +341,7 @@ func _apply_responsive_layout_for(
 		var card_width := content_width
 		var compact := screen_size.y - safe_insets_screen.y - safe_insets_screen.w <= 700.0
 		_portrait_page_size = 3 if compact else 4
-		var card_height := UILayout.display_units(170.0 if compact else 190.0, scale)
+		var card_height := UILayout.display_units(148.0 if short_view else (170.0 if compact else 190.0), scale)
 		for i in range(_cards.size()):
 			var card := _cards[i]
 			card.visible = i >= _portrait_page * _portrait_page_size and i < mini(_offers.size(), (_portrait_page + 1) * _portrait_page_size)

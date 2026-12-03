@@ -212,7 +212,6 @@ func _build() -> void:
 	TouchScroll.enable(_mobile_scroll)
 	_mobile_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_mobile_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_mobile_scroll.follow_focus = true
 	_mobile_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_mobile_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mobile_scroll.clip_contents = true
@@ -224,10 +223,18 @@ func _build() -> void:
 	_mobile_scroll.add_child(_mobile_stack)
 	for slot in _card_slots:
 		_mobile_stack.add_child(slot)
+	for card in _cards:
+		card.focus_entered.connect(_on_card_focused.bind(card))
 
 	_hint = _label(Locale.t("levelup.hint", {"pool": 0}), 11, Color(MUTED, 0.58))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_hint)
+
+
+func _on_card_focused(card: Button) -> void:
+	if _portrait_layout:
+		# Scroll to the heading, not the bottom of a card taller than the viewport.
+		_mobile_scroll.set_deferred("scroll_vertical", roundi((card.get_parent() as Control).position.y))
 
 
 func _screen_size() -> Vector2:

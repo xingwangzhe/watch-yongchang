@@ -437,11 +437,11 @@ func _apply_compact_landscape_layout(
 	var notice_width := score_x - notice_x - gap
 	var notice_y := second_row
 	if notice_width < 180.0 * unit:
-		notice_x = left
+		notice_x = left + available * 0.22
 		notice_y = maxf(second_row + attack_h, score_y + score_h) + gap
-		notice_width = available * 0.62
+		notice_width = available * 0.43
 		if _minimap.visible:
-			notice_width = minf(notice_width, available - map_size.x - gap)
+			notice_width = minf(notice_width, right - notice_x - map_size.x - gap)
 	_compact_notice_layout = Vector4(notice_x, notice_y, notice_width, 58.0 * unit)
 	_compact_notice_scale = scale
 	_compact_safe_bottom = safe.w
