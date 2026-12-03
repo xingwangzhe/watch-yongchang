@@ -9,7 +9,9 @@ export function splitWebPayloads(directory: string): void {
   const htmlPath = join(directory, "index.html");
   const html = readFileSync(htmlPath, "utf8");
   const engineScript = '<script src="index.js"></script>';
+  const startupCheck = 'const missing = Engine.getMissingFeatures(';
   if (!html.includes(engineScript)) throw new Error("Godot engine script anchor is missing");
+  if (!html.includes(startupCheck)) throw new Error("Godot startup check anchor is missing");
 
   const manifest = Object.fromEntries(Object.entries(payloads).map(([name, mime]) => {
     const source = readFileSync(join(directory, name));
@@ -39,14 +41,64 @@ export function splitWebPayloads(directory: string): void {
       const payload = byUrl.get(url.href);
       const method = options?.method ?? resource?.method ?? "GET";
       if (!payload || method.toUpperCase() !== "GET") return originalFetch(resource, options);
-      const buffers = await Promise.all(payload.parts.map(async ({ file, bytes }) => {
-        const response = await originalFetch(new URL(file, document.baseURI), options);
-        if (!response.ok) throw new Error(\`Failed loading \${file}: HTTP \${response.status}\`);
-        const body = await response.arrayBuffer();
-        if (body.byteLength !== bytes) throw new Error(\`Truncated Web payload: \${file}\`);
-        return body;
-      }));
-      return new Response(new Blob(buffers), { headers: {
+      const controller = new AbortController();
+      const signal = options?.signal ?? resource?.signal;
+      const abort = () => controller.abort(signal.reason);
+      if (signal?.aborted) abort();
+      else signal?.addEventListener("abort", abort, { once: true });
+      const stop = (reason) => {
+        signal?.removeEventListener("abort", abort);
+        if (reason !== undefined) controller.abort(reason);
+      };
+      // Start every request now, but publish decoded chunks in manifest order.
+      // WASM can compile during download, without assembling all shards into a Blob first.
+      const requests = payload.parts.map(({ file }) => originalFetch(new URL(file, document.baseURI), {
+        ...options, signal: controller.signal,
+      }).then((response) => ({ response }), (error) => ({ error })));
+      const chunks = (async function* () {
+        for (const [index, { file, bytes }] of payload.parts.entries()) {
+          const { response, error } = await requests[index];
+          if (!response) throw error;
+          if (!response.ok || !response.body) throw new Error(\`Failed loading \${file}: HTTP \${response.status}\`);
+          const reader = response.body.getReader();
+          let received = 0;
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              received += value.byteLength;
+              if (received > bytes) throw new Error(\`Oversized Web payload: \${file}\`);
+              yield value;
+            }
+          } finally {
+            reader.releaseLock();
+          }
+          if (received !== bytes) throw new Error(\`Truncated Web payload: \${file}\`);
+        }
+      })();
+      const body = new ReadableStream({
+        async pull(output) {
+          try {
+            const { done, value } = await chunks.next();
+            if (done) {
+              stop();
+              output.close();
+            } else {
+              output.enqueue(value);
+            }
+          } catch (error) {
+            stop(error);
+            // Godot's progress wrapper can leave startup pending if a stream fails mid-read.
+            window.dispatchEvent(new CustomEvent("watch-payload-error", { detail: error }));
+            output.error(error);
+          }
+        },
+        cancel(reason) {
+          stop(reason ?? new DOMException("Web payload canceled", "AbortError"));
+          return chunks.return();
+        },
+      });
+      return new Response(body, { headers: {
         "Content-Type": payload.mime,
         "Content-Length": String(payload.bytes),
       } });
@@ -59,7 +111,8 @@ export function splitWebPayloads(directory: string): void {
   if (!html.includes("<head>")) throw new Error("Godot HTML head is missing");
   const output = html.replace(/^.*<link rel="preload" href="index\.(?:wasm|pck)".*\n/gm, "")
     .replace("<head>", () => `<head>\n${preloadLinks}`)
-    .replace(engineScript, () => `${loader}\n${engineScript}`);
+    .replace(engineScript, () => `${loader}\n${engineScript}`)
+    .replace(startupCheck, () => `window.addEventListener("watch-payload-error", (event) => displayFailureNotice(event.detail), { once: true });\n\t${startupCheck}`);
   writeFileSync(htmlPath, output);
   const workerPath = join(directory, "index.service.worker.js");
   const worker = readFileSync(workerPath, "utf8");
