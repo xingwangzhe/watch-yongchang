@@ -22,6 +22,7 @@ var _selected_character := "wanglu"
 var _selected_map := "tideland"
 var _char_buttons: Dictionary = {}
 var _char_labels: Dictionary = {}
+var _portraits: Dictionary = {}
 var _compact_roster_grid: GridContainer
 var _map_buttons: Dictionary = {}
 var _portrait: TextureRect
@@ -704,14 +705,16 @@ func _refresh() -> void:
 		var unlocked := _is_unlocked(entry)
 		var selected := str(character_id) == _selected_character
 		var labels := _char_labels.get(character_id, {}) as Dictionary
-		(labels["title"] as Label).text = _preset_name(entry)
+		var name_text := _preset_name(entry)
+		var alias_text := GameData.loc(entry, "alias")
+		(labels["title"] as Label).text = name_text
 		(labels["meta"] as Label).text = (
-			GameData.loc(entry, "alias")
+			alias_text
 			if unlocked
 			else Locale.t("select.lock", {"value": int(entry.get("unlock_merit", 0))})
 		)
 		button.disabled = not unlocked
-		button.tooltip_text = "%s · %s" % [_preset_name(entry), GameData.loc(entry, "alias")]
+		button.tooltip_text = "%s · %s" % [name_text, alias_text]
 		_apply_button_style(button, selected, unlocked)
 	for map_id in _map_buttons.keys():
 		var entry := _maps.get(map_id, {}) as Dictionary
@@ -725,7 +728,9 @@ func _refresh() -> void:
 		_apply_button_style(button, selected, unlocked)
 
 	var character := _characters[_selected_character] as Dictionary
-	_portrait.texture = _character_portrait(character)
+	if not _portraits.has(_selected_character):
+		_portraits[_selected_character] = _character_portrait(character)
+	_portrait.texture = _portraits[_selected_character] as Texture2D
 	_name_label.text = _preset_name(character)
 	_alias_label.text = "%s · %s" % [
 		GameData.loc(character, "name"),
@@ -800,6 +805,10 @@ func _back_to_menu() -> void:
 
 
 func _apply_button_style(button: Button, selected: bool, unlocked: bool) -> void:
+	var state := Vector2i(int(selected), int(unlocked))
+	if button.get_meta("select_style_state", Vector2i(-1, -1)) == state:
+		return
+	button.set_meta("select_style_state", state)
 	var normal := _flat_box(
 		Color(GOLD, 0.13 if selected else (0.035 if unlocked else 0.018)),
 		Color(GOLD, 0.66 if selected else (0.24 if unlocked else 0.12))
