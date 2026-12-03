@@ -14,7 +14,8 @@
  *   CHROMIUM_BIN  Chromium 可执行文件路径（默认 /home/xingwangzhe/.local/bin/chromium）
  */
 import { mkdir, writeFile } from "node:fs/promises";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
@@ -57,7 +58,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 if (!existsSync(CHROMIUM)) throw new Error(`Chromium not found: ${CHROMIUM}`);
 
 // ── 启动 Chromium（远程调试端口）────────────────────────────────────────
-const userDataDir = `/tmp/web-debug-profile-${Date.now()}`;
+const userDataDir = mkdtempSync(join(tmpdir(), "watch-web-debug-"));
 const chrome = Bun.spawn(
   [
     CHROMIUM,
@@ -89,7 +90,7 @@ for (let attempt = 0; attempt < 60; attempt += 1) {
   }
 }
 if (!target) {
-  chrome.kill();
+  await cleanBrowser();
   throw new Error("Chromium DevTools endpoint never became ready");
 }
 
@@ -479,10 +480,13 @@ try {
   }
 } finally {
   socket.close();
+  await cleanBrowser();
+}
+
+async function cleanBrowser() {
   chrome.kill();
-  // Chromium 的 profile 目录是一次性的完整用户数据（几十 MB）。
-  // /tmp 是 tmpfs（内存盘），跑 25 个场景不清会持续占用内存，
-  // 多次运行后会因配额耗尽导致 ffmpeg/导出写入失败。
+  await chrome.exited;
+  // Chromium 的临时 profile 有几十 MB，进程退出后再移除。
   try {
     rmSync(userDataDir, { recursive: true, force: true });
   } catch {
