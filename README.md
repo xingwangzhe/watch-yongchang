@@ -158,7 +158,7 @@ bun run verify:env
 python3 dora/build.py --check
 ```
 
-当前 GUT 基线：`334 tests / 334 passed / 242406 asserts`（以最新 CI 报告为准）。
+`v1.18.12` 的 Linux GUT 本地基线为 `358 tests / 358 passed / 243298 asserts`。发布包的核验结果随发行版构建报告提供。
 
 每次 `push` 与 PR 运行 Quality Guards、Godot Verify；推送 `v*.*.*` 标签触发 Release：校验标签与 `.env` 版本一致，发布桌面/Web/Android/源码资产与构建报告，部署 Web 到 Cloudflare Pages 与 EdgeOne Pages，并以不覆盖既有 Tag 的方式镜像源码与标签到 AtomGit。
 
