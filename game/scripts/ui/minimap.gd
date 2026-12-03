@@ -107,8 +107,12 @@ func _draw_panel() -> void:
 		map_title = Locale.t("hud.minimap")
 	var live_text := Locale.t("hud.live_map")
 	var live_width := UI_FONT.get_string_size(live_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	# draw_string with width=-1 ignores right alignment; reserve the actual
+	# glyphs and skip this decorative tag when the map only fits its title.
+	var show_live := size.x >= live_width + 74.0
+	var title_room := live_width + 6.0 if show_live else 0.0
 	# 英文标题（如 "Tidal Flats at Night"）较长，按真实字宽自适应，避免被固定宽度裁切。
-	var available := size.x - 18.0 - live_width - 6.0
+	var available := maxf(1.0, size.x - 18.0 - title_room)
 	var title_size := 13
 	while title_size > 9 and UI_FONT.get_string_size(map_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
 		title_size -= 1
@@ -118,15 +122,9 @@ func _draw_panel() -> void:
 			shown_title = shown_title.substr(0, shown_title.length() - 1)
 		shown_title += "…"
 	draw_string(UI_FONT, Vector2(9, 17), shown_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Color(PAPER, 0.94))
-	draw_string(
-		UI_FONT,
-		Vector2(size.x - 9, 17),
-		live_text,
-		HORIZONTAL_ALIGNMENT_RIGHT,
-		-1,
-		10,
-		Color(MUTED, 0.72)
-	)
+	if show_live:
+		draw_string(UI_FONT, Vector2(size.x - 9.0 - live_width, 17), live_text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(MUTED, 0.72))
 
 
 func _calculate_map_rect() -> Rect2:

@@ -17,6 +17,7 @@ var _category: Label
 var _voice: VoiceLinePlayer
 var _backing: ColorRect
 var _margin: MarginContainer
+var battle_edge_mode := false
 
 
 func _ready() -> void:
@@ -37,6 +38,9 @@ func _css_view_size() -> Vector2:
 
 func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 	if css_size.x <= 0.0 or css_size.y <= 0.0:
+		return
+	if battle_edge_mode:
+		_apply_battle_edge_layout(view_size, css_size)
 		return
 	if UILayout.is_compact_landscape(css_size):
 		var compact_scale_x := view_size.x / css_size.x
@@ -124,6 +128,43 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 		_margin.add_theme_constant_override("margin_right", 20)
 		_margin.add_theme_constant_override("margin_top", 12)
 		_margin.add_theme_constant_override("margin_bottom", 10)
+
+
+func _apply_battle_edge_layout(view_size: Vector2, css_size: Vector2) -> void:
+	# In-run dialogue is non-modal. Keep it out of the playfield while the
+	# player can move; cutscene cards still use their separate normal layout.
+	var ratio := view_size / css_size
+	var safe := UILayout.safe_area_insets()
+	var portrait := css_size.y > css_size.x
+	var width := css_size.x - safe.x - safe.z
+	var side := width * (0.07 if portrait else 0.28)
+	var bottom := safe.w + (6.0 if portrait else (40.0 if UILayout.is_compact_landscape(css_size) else 64.0))
+	var height := 40.0
+	_backing.visible = false
+	_panel.anchor_top = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = (side + safe.x) * ratio.x
+	_panel.offset_right = -(side + safe.z) * ratio.x
+	_panel.offset_top = -(bottom + height) * ratio.y
+	_panel.offset_bottom = -bottom * ratio.y
+	if not _panel.has_meta("edge_style"):
+		var style := _panel_style()
+		style.bg_color = Color(0.025, 0.035, 0.038, 0.54)
+		style.set_border_width_all(0)
+		_panel.add_theme_stylebox_override("panel", style)
+		_panel.set_meta("edge_style", true)
+	_category.visible = false
+	_source.visible = false
+	_speaker.custom_minimum_size = Vector2.ZERO
+	_body.custom_minimum_size = Vector2.ZERO
+	_speaker.add_theme_font_size_override("font_size", maxi(12, roundi(11.0 * ratio.x)))
+	_body.add_theme_font_size_override("font_size", maxi(12, roundi(13.0 * ratio.x)))
+	_body.max_lines_visible = 2
+	_body.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_margin.add_theme_constant_override("margin_left", roundi(6.0 * ratio.x))
+	_margin.add_theme_constant_override("margin_right", roundi(6.0 * ratio.x))
+	_margin.add_theme_constant_override("margin_top", roundi(2.0 * ratio.y))
+	_margin.add_theme_constant_override("margin_bottom", roundi(2.0 * ratio.y))
 
 
 func show_line(line: Dictionary) -> void:

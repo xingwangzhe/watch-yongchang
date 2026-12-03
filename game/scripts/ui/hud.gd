@@ -75,7 +75,7 @@ var _portrait_notice_scale := 1.0
 var _portrait_safe_bottom := 0.0
 var _compact_notice_layout := Vector4.ZERO
 var _compact_notice_scale := 1.0
-var _compact_safe_bottom := 0.0
+var _compact_narrow_notices := false
 var _last_hud_state: Dictionary = {}
 
 
@@ -108,6 +108,9 @@ func _apply_responsive_layout_for(
 	var landscape := viewport_size.x >= viewport_size.y
 	var compact := landscape and UILayout.is_compact_landscape(size)
 	_refresh_counter_labels(_last_hud_state, not landscape or compact)
+	for label in [_banner_title, _banner_subtitle]:
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF if landscape else TextServer.AUTOWRAP_WORD_SMART
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if landscape else TextServer.OVERRUN_NO_TRIMMING
 	if landscape:
 		if compact:
 			_apply_compact_landscape_layout(viewport_size, size, safe_insets)
@@ -173,9 +176,9 @@ func _apply_responsive_layout_for(
 		_move_hint.visible = true
 		UILayout.place(_move_hint, 14, 704, 420, 16, 0.0, 1.0)
 		_layout_desktop_banner()
-		UILayout.place(_boss_panel, 390, 96, 500, 62, 0.5, 0.0)
+		UILayout.place(_boss_panel, 390, 66, 500, 42, 0.5, 0.0)
 		_banner_panel.custom_minimum_size = Vector2.ZERO
-		_boss_bar.custom_minimum_size = Vector2(456.0, 10.0)
+		_boss_bar.custom_minimum_size = Vector2(456.0, 8.0)
 		return
 	# Portrait layout uses a single readable column above the playfield.
 	# Keep the lower area clear for the joystick and action controls.
@@ -257,7 +260,7 @@ func _apply_responsive_layout_for(
 	var notice_top := hud_bottom + UILayout.display_units(6.0, scale)
 	var notice_x := side_x
 	var boss_y := notice_top
-	var boss_height := UILayout.display_units(58.0, scale)
+	var boss_height := UILayout.display_units(35.0, scale)
 	_portrait_notice_layout = Vector4(notice_x, boss_y, center_width, boss_height)
 	_portrait_notice_scale = scale
 	_portrait_safe_bottom = safe.w
@@ -377,31 +380,20 @@ func _apply_compact_landscape_layout(
 	attack.visible = true
 	_attack_mode_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_attack_toggle_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var score_width := minf(300.0 * unit, available * 0.57)
+	var score_width := minf(246.0 * unit, available * 0.46)
 	var score_x := right - score_width
 	var attack_h := _place_portrait_row(attack, left, second_row, attack_width, 38.0 * unit)
 	var score_y := second_row + attack_h + gap if left + attack_width + gap > score_x else second_row
-	var score_h := _place_portrait_row(scores, score_x, score_y, score_width, 58.0 * unit)
+	var score_h := _place_portrait_row(scores, score_x, score_y, score_width, 41.0 * unit)
 	_root.get_node("OilChip").visible = false
 	_root.get_node("ScaleChip").visible = false
 	var minimap_y := score_y + score_h + gap
-	var map_limit := top + usable_height * 0.53 if GameSettings.touch_hud_enabled else top + usable_height * 0.73
-	var minimap_width := minf(clampf(available * 0.16, 76.0 * unit, 132.0 * unit),
+	# Keep the map in the outer corner. Do not move the score card inward
+	# to make room for it: that would cover the player's combat space.
+	var map_limit := top + usable_height * 0.54
+	var minimap_width := minf(clampf(available * 0.13, 50.0 * unit, 120.0 * unit),
 		(map_limit - minimap_y) / 0.72)
-	if minimap_width < 52.0 * unit and available >= 280.0 * unit:
-		# Short, dense handhelds lack room under the score card: align the map
-		# with it instead. The auto button already indicates attack mode.
-		var inline_width := minf(64.0 * unit, (map_limit - score_y) / 0.72)
-		if inline_width >= 52.0 * unit:
-			var inline_score_x := score_x - inline_width - gap
-			if inline_score_x < left + attack_width + gap and GameSettings.touch_hud_enabled:
-				attack.visible = false
-			if inline_score_x >= left and (not attack.visible or inline_score_x >= left + attack_width + gap):
-				score_x = inline_score_x
-				_place_portrait_row(scores, score_x, score_y, score_width, score_h)
-				minimap_y = score_y
-				minimap_width = inline_width
-	_minimap.visible = minimap_width >= 52.0 * unit
+	_minimap.visible = minimap_width >= 43.0 * unit
 	var map_size := Vector2.ONE * maxf(1.0, minimap_width) * Vector2(1.0, 0.72)
 	_minimap.custom_minimum_size = map_size
 	UILayout.place(_minimap, right - map_size.x, minimap_y, map_size.x, map_size.y)
@@ -435,16 +427,14 @@ func _apply_compact_landscape_layout(
 	_move_hint.visible = false
 	var notice_x := left + attack_width + gap
 	var notice_width := score_x - notice_x - gap
-	var notice_y := second_row
-	if notice_width < 180.0 * unit:
-		notice_x = left + available * 0.22
-		notice_y = maxf(second_row + attack_h, score_y + score_h) + gap
-		notice_width = available * 0.43
-		if _minimap.visible:
-			notice_width = minf(notice_width, right - notice_x - map_size.x - gap)
-	_compact_notice_layout = Vector4(notice_x, notice_y, notice_width, 58.0 * unit)
+	_compact_narrow_notices = notice_width < 152.0 * unit
+	if _compact_narrow_notices:
+		# Notices take the attack-status lane briefly instead of opening a
+		# new panel over the player. The touch toggle remains available.
+		notice_x = left
+		notice_width = minf(score_x - left - gap, available * 0.28)
+	_compact_notice_layout = Vector4(notice_x, second_row, notice_width, 35.0 * unit)
 	_compact_notice_scale = scale
-	_compact_safe_bottom = safe.w
 	_banner_panel.custom_minimum_size = Vector2.ZERO
 	_boss_bar.custom_minimum_size = Vector2(
 		minf(180.0 * unit, maxf(1.0, notice_width - 28.0 * unit)),
@@ -469,8 +459,8 @@ func _apply_compact_hud_fonts(scale: float) -> void:
 	_set_portrait_font_size(_oil_label, 13.0, scale)
 	_set_portrait_font_size(_scale_label, 13.0, scale)
 	_set_portrait_font_size(_pause_button, 14.0, scale)
-	_set_portrait_font_size(_banner_title, 18.0, scale)
-	_set_portrait_font_size(_banner_subtitle, 14.0, scale)
+	_set_portrait_font_size(_banner_title, 15.0, scale)
+	_set_portrait_font_size(_banner_subtitle, 12.0, scale)
 	_set_portrait_font_size(_boss_name, 15.0, scale)
 
 
@@ -544,60 +534,34 @@ func _layout_portrait_notices() -> void:
 	UILayout.place(_banner_panel, notice_x, banner_y, notice_width, banner_height)
 
 
+
 func _layout_desktop_banner() -> void:
 	if _banner_panel == null or _boss_panel == null:
 		return
-	var y := 166.0 if _boss_panel.visible else 112.0
-	UILayout.place(_banner_panel, 424, y, 432, 92, 0.5, 0.0)
+	var y := 112.0 if _boss_panel.visible else 63.0
+	UILayout.place(_banner_panel, 424, y, 432, 37, 0.5, 0.0)
 
 
 func _layout_compact_notices() -> void:
 	if not _compact_landscape_layout or _root == null or _boss_panel == null or _banner_panel == null:
 		return
-	var notice_x := _compact_notice_layout.x
-	var notice_y := _compact_notice_layout.y
-	var notice_width := _compact_notice_layout.z
+	var x := _compact_notice_layout.x
+	var y := _compact_notice_layout.y
+	var width := _compact_notice_layout.z
 	var boss_height := _compact_notice_layout.w
 	var scale := _compact_notice_scale
-	UILayout.place(_boss_panel, notice_x, notice_y, notice_width, boss_height)
-	if not _banner_panel.visible:
-		_banner_panel.custom_minimum_size = Vector2.ZERO
-		return
-	var banner_y := notice_y
-	if _boss_panel.visible:
-		banner_y += boss_height + UILayout.display_units(6.0, scale)
-	var viewport_height := _root.get_viewport_rect().size.y
-	var bottom_margin := UILayout.display_units(8.0, scale) + _compact_safe_bottom
-	var available_height := maxf(1.0, viewport_height - banner_y - bottom_margin)
-	UILayout.place(_banner_panel, notice_x, banner_y, notice_width, available_height)
-	var panel_style := _banner_panel.get_theme_stylebox("panel")
-	var text_width := maxf(
-		1.0,
-		notice_width
-		- panel_style.get_content_margin(SIDE_LEFT)
-		- panel_style.get_content_margin(SIDE_RIGHT)
+	_root.get_node("AttackModeChip").visible = not (
+		_compact_narrow_notices and (_boss_panel.visible or _banner_panel.visible)
 	)
-	var title_font := _banner_title.get_theme_font("font")
-	var title_size := _banner_title.get_theme_font_size("font_size")
-	var title_width := title_font.get_string_size(
-		_banner_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_size
-	).x
-	var banner_height := title_font.get_height(title_size) * maxi(1, ceili(title_width / text_width))
-	if _banner_subtitle.visible:
-		var subtitle_font := _banner_subtitle.get_theme_font("font")
-		var subtitle_size := _banner_subtitle.get_theme_font_size("font_size")
-		var subtitle_width := subtitle_font.get_string_size(
-			_banner_subtitle.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, subtitle_size
-		).x
-		banner_height += UILayout.display_units(4.0, scale)
-		banner_height += subtitle_font.get_height(subtitle_size) * maxi(1, ceili(subtitle_width / text_width))
-	banner_height += panel_style.get_content_margin(SIDE_TOP) + panel_style.get_content_margin(SIDE_BOTTOM)
-	banner_height = minf(
-		available_height,
-		maxf(banner_height, UILayout.display_units(44.0, scale))
-	)
-	_banner_panel.custom_minimum_size = Vector2(0.0, banner_height)
-	UILayout.place(_banner_panel, notice_x, banner_y, notice_width, banner_height)
+	UILayout.place(_boss_panel, x, y, width, boss_height)
+	if _banner_panel.visible:
+		var toast_y := y + boss_height + UILayout.display_units(3.0, scale) if _boss_panel.visible else y
+		_place_toast(x, toast_y, width, scale)
+
+
+func _place_toast(x: float, y: float, width: float, scale: float) -> void:
+	_banner_panel.custom_minimum_size = Vector2.ZERO
+	UILayout.place(_banner_panel, x, y, width, UILayout.display_units(38.0 if _banner_subtitle.visible else 24.0, scale))
 
 
 func _place_portrait_row(control: Control, x: float, y: float, width: float, preferred_height: float) -> float:
@@ -687,8 +651,8 @@ func _apply_portrait_hud_fonts(scale: float) -> void:
 	_set_portrait_font_size(_oil_label, 15.0, scale)
 	_set_portrait_font_size(_scale_label, 15.0, scale)
 	_set_portrait_font_size(_pause_button, 16.0, scale)
-	_set_portrait_font_size(_banner_title, 24.0, scale)
-	_set_portrait_font_size(_banner_subtitle, 16.0, scale)
+	_set_portrait_font_size(_banner_title, 17.0, scale)
+	_set_portrait_font_size(_banner_subtitle, 13.0, scale)
 	_set_portrait_font_size(_boss_name, 18.0, scale)
 	_set_portrait_icon_size("HealthIcon", 14.0, scale)
 	_set_portrait_icon_size("LevelIcon", 14.0, scale)
@@ -793,6 +757,7 @@ func bind_world(field: Battlefield, definition: Dictionary, camera: Camera2D) ->
 
 
 func show_banner(title: String, subtitle: String = "", duration: float = 3.0) -> void:
+	_banner_panel.tooltip_text = "%s\n%s" % [title, subtitle]
 	_banner_title.text = title
 	_banner_subtitle.text = subtitle
 	_banner_subtitle.visible = not subtitle.is_empty()
@@ -810,6 +775,7 @@ func hide_banner() -> void:
 	_banner_panel.visible = false
 	_banner_panel.custom_minimum_size = Vector2.ZERO
 	_banner_timer.stop()
+	_layout_portrait_notices()
 
 
 func set_boss(enemy_name: String, hp: float, max_hp: float) -> void:
@@ -1003,16 +969,16 @@ func _build() -> void:
 	_banner_panel.add_theme_stylebox_override("panel", _banner_style())
 	_root.add_child(_banner_panel)
 	var banner_box := VBoxContainer.new()
-	banner_box.add_theme_constant_override("separation", 4)
+	banner_box.add_theme_constant_override("separation", 0)
 	_banner_panel.add_child(banner_box)
-	_banner_title = _label("BannerTitle", "", 24, GOLD)
+	_banner_title = _label("BannerTitle", "", 18, GOLD)
 	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_banner_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	banner_box.add_child(_banner_title)
 	_banner_subtitle = _label("BannerSubtitle", "", 14, Color(PAPER, 0.84))
 	_banner_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_banner_subtitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	banner_box.add_child(_banner_subtitle)
 	_banner_timer = Timer.new()
@@ -1252,15 +1218,14 @@ func _slot_style(evolved: bool) -> StyleBoxFlat:
 	return box
 
 
-func _banner_style() -> StyleBoxTexture:
-	var box := StyleBoxTexture.new()
-	box.texture = PANEL_TEXTURE
-	box.texture_margin_left = 28.0
-	box.texture_margin_top = 28.0
-	box.texture_margin_right = 28.0
-	box.texture_margin_bottom = 28.0
-	box.content_margin_left = 18.0
-	box.content_margin_right = 18.0
-	box.content_margin_top = 10.0
-	box.content_margin_bottom = 10.0
+func _banner_style() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.02, 0.03, 0.035, 0.56)
+	box.border_color = Color(GOLD, 0.65)
+	box.border_width_bottom = 1
+	box.set_corner_radius_all(4)
+	box.content_margin_left = 5.0
+	box.content_margin_right = 5.0
+	box.content_margin_top = 2.0
+	box.content_margin_bottom = 2.0
 	return box

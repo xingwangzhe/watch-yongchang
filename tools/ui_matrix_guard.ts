@@ -19,7 +19,7 @@ const MATRIX_CASES = [
   "hud_critical", "hud_dark", "hud_boss", "banner_upgrade", "banner_long",
   "upgrade_choices", "upgrade_long", "tutorial_page_1", "tutorial_page_4",
   "story_subtitle", "typography", "sprite_atlases",
-  "battlefield_touch", "battlefield_gamepad",
+  "battlefield_touch", "battlefield_gamepad", "battlefield_edge_hud",
 ];
 const MATRIX_SIZES = [
   "1920x1080", "1280x720", "1280x800", "1200x800", "1024x768", "844x390",

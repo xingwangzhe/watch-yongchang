@@ -280,6 +280,36 @@ func test_battle_layout_keeps_touch_targets_and_information_separate() -> void:
 		await wait_process_frames(1)
 
 
+func test_active_notices_and_battle_dialogue_leave_center_open() -> void:
+	for display in [Vector2(390, 270), Vector2(640, 360), Vector2(1024, 768), Vector2(1280, 800),
+			Vector2(1280, 720), Vector2(320, 568), Vector2(390, 844)]:
+		var viewport := _logical_viewport(display)
+		var host := _layout_viewport(viewport)
+		var hud := RunHUD.new()
+		host.add_child(hud)
+		var narrative := NarrativePlayer.new()
+		narrative.battle_edge_mode = true
+		host.add_child(narrative)
+		await wait_process_frames(2)
+		hud.update_hud(_hud_state())
+		hud.call("_apply_responsive_layout_for", viewport, display, Vector4(6, 8, 4, 10))
+		hud.set_boss("倭寇先锋", 620.0, 1000.0)
+		hud.show_banner("潮汐来袭", "注意北侧潮水", 10.0)
+		narrative.call("_apply_responsive_layout", viewport, display)
+		narrative.show_line({"speaker_zh": "王陆", "zh": "稳住灯火，先守住城门！"})
+		await wait_process_frames(4)
+		var protected := Rect2(viewport * Vector2(0.30, 0.47), viewport * Vector2(0.40, 0.23))
+		var root := hud.get("_root") as Control
+		for node in [root.get_node("ScoreChip"), hud.get("_minimap"), hud.get("_boss_panel"),
+				hud.get("_banner_panel"), narrative.get("_panel")]:
+			var control := node as Control
+			assert_true(not control.visible or not control.get_global_rect().intersects(protected),
+				"%s at %s must not cover the central playfield: %s" %
+					[control.name, display, control.get_global_rect()])
+		host.queue_free()
+		await wait_process_frames(1)
+
+
 func test_high_density_landscape_keeps_navigation_and_long_cards_reachable() -> void:
 	var screen := Vector2(390, 270)
 	var viewport := _logical_viewport(screen)

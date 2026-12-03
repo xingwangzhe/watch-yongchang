@@ -6,7 +6,7 @@ const CASES := [
 	"hud_critical", "hud_dark", "hud_boss", "banner_upgrade", "banner_long",
 	"upgrade_choices", "upgrade_long", "tutorial_page_1", "tutorial_page_4",
 	"story_subtitle", "typography", "sprite_atlases",
-	"battlefield_touch", "battlefield_gamepad",
+	"battlefield_touch", "battlefield_gamepad", "battlefield_edge_hud",
 ]
 const SIZES := [
 	Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(1280, 800),
@@ -65,7 +65,7 @@ func _run() -> void:
 			var settings := root.get_node("GameSettings")
 			var is_gamepad: bool = case == "battlefield_gamepad"
 			var is_live: bool = is_gamepad or case == "battlefield_touch"
-			settings.set("touch_hud_enabled", is_live or size.x < size.y or size.y <= 600)
+			settings.set("touch_hud_enabled", is_live or case == "battlefield_edge_hud" or size.x < size.y or size.y <= 600)
 			settings.set("touch_hud_auto_hide_with_gamepad", true)
 			settings.set("gamepad_connected_override", 1 if is_gamepad else 0)
 			settings.set("gamepad_connected", is_gamepad)

@@ -519,6 +519,7 @@ func _build_ui() -> void:
 	touch_controls.auto_toggle_requested.connect(_on_touch_auto_toggled)
 	get_viewport().size_changed.connect(_layout_pause_overlay)
 	narrative = NarrativePlayer.new()
+	narrative.battle_edge_mode = true
 	narrative.name = "Narrative"
 	add_child(narrative)
 	overlay_layer = CanvasLayer.new()
@@ -2595,12 +2596,16 @@ func debug_preview_state(state: String) -> void:
 			_set_pause(true)
 			for node in pause_overlay.find_children("*", "Button", true, false):
 				(node as Button).disabled = true
-		"battlefield":
+		"battlefield", "battlefield_edge_hud":
 			# 只暂停模拟，不弹暂停菜单：用于核验真实战场里 HUD 的实机布局。
 			# HUD 在 _build_ui 里按真实场景锚点摆放，调试面板隐藏即可。
 			_paused = true
 			_release_attack()
 			pause_overlay.visible = false
+			if state == "battlefield_edge_hud":
+				hud.set_boss("倭寇先锋", 620.0, 1000.0)
+				hud.show_banner("潮汐来袭", "警惕北侧潮水", 3600.0)
+				narrative.show_line({"speaker_zh": "王陆", "zh": "稳住灯火，先守住城门！"})
 		"result_victory", "result_defeat":
 			elapsed = 846.0
 			kills = 682
