@@ -1731,8 +1731,16 @@ func play_player_attack_fx(
 		)
 
 
-func play_enemy_attack_fx(enemy_id: String, origin: Vector2, direction: Vector2) -> void:
-	_mark_enemy_attack(enemy_id, origin)
+func play_enemy_attack_fx(
+	enemy_id: String,
+	origin: Vector2,
+	direction: Vector2,
+	attacker: Dictionary = {}
+) -> void:
+	if attacker.is_empty():
+		_mark_enemy_attack(enemy_id, origin)
+	else:
+		attacker["attack_until"] = time + 0.42
 	var profiles: Dictionary = attack_fx_data.get("enemy_attacks", {}) as Dictionary
 	if not profiles.has(enemy_id):
 		return
@@ -2172,7 +2180,7 @@ func _update_enemies(delta: float, player: Dictionary, speed_mult: float) -> voi
 			if distance > float(enemy["attack_range"]) * 0.82:
 				movement = navigation
 			elif float(enemy["attack_timer"]) <= 0.0:
-				play_enemy_attack_fx(str(enemy["id"]), position, direction)
+				play_enemy_attack_fx(str(enemy["id"]), position, direction, enemy)
 				_fire_enemy_shot(position, direction, float(enemy["damage"]), float(enemy["projectile_speed"]))
 				enemy["attack_timer"] = float(enemy["attack_cooldown"])
 		elif behavior == "support":
@@ -2186,7 +2194,7 @@ func _update_enemies(delta: float, player: Dictionary, speed_mult: float) -> voi
 				enemy["dash_time"] = maxf(0.0, float(enemy["dash_time"]) - delta)
 				movement = (enemy["dash_dir"] as Vector2) * (3.4 if behavior == "boss" else 2.8)
 			elif float(enemy["charge_timer"]) <= 0.0 and distance < 520.0:
-				play_enemy_attack_fx(str(enemy["id"]), position, navigation)
+				play_enemy_attack_fx(str(enemy["id"]), position, navigation, enemy)
 				enemy["dash_time"] = 0.34 if behavior == "boss" else 0.26
 				enemy["dash_dir"] = navigation
 				enemy["charge_timer"] = float(enemy["charge_cooldown"])
@@ -2261,11 +2269,11 @@ func _update_enemies(delta: float, player: Dictionary, speed_mult: float) -> voi
 				var tower_pos := tower["pos"] as Vector2
 				var reach := float(tower["radius"]) * 1.45 + float(enemy["radius"]) + 30.0
 				if position.distance_to(tower_pos) <= reach and float(tower.get("hit_cd", 0.0)) <= 0.0:
-					play_enemy_attack_fx(str(enemy["id"]), tower_pos, direction)
+					play_enemy_attack_fx(str(enemy["id"]), tower_pos, direction, enemy)
 					damage_tower(siege_index, float(enemy["damage"]), index)
 					tower["hit_cd"] = 0.62
 		elif distance < player_radius + float(enemy["radius"]) and _contact_cd <= 0.0:
-			play_enemy_attack_fx(str(enemy["id"]), position, direction)
+			play_enemy_attack_fx(str(enemy["id"]), position, direction, enemy)
 			player_hit.emit(float(enemy["damage"]))
 			_contact_cd = 0.70
 		_damage_allies_near(position, float(enemy["damage"]), float(enemy["radius"]))

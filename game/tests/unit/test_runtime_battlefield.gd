@@ -9,6 +9,20 @@ func test_enemy_caps_keep_desktop_design_and_limit_mobile_web_crowds() -> void:
 	assert_eq(Battlefield.enemy_cap_for_platform(true, true), 120)
 
 
+func test_enemy_attack_animates_actual_attacker_in_a_crowd() -> void:
+	var field := Battlefield.new()
+	add_child_autofree(field)
+	var attacker := {"id": "scout", "pos": Vector2(40, 0)}
+	var neighbor := {"id": "scout", "pos": Vector2(10, 0)}
+	field.enemies.assign([attacker, neighbor])
+	field.time = 2.0
+	field.play_enemy_attack_fx("scout", Vector2.ZERO, Vector2.LEFT, attacker)
+	assert_almost_eq(float(attacker.get("attack_until", 0.0)), 2.42, 0.001)
+	assert_false(neighbor.has("attack_until"), "the nearest unit did not make this attack")
+	field.play_enemy_attack_fx("scout", Vector2.ZERO, Vector2.LEFT)
+	assert_almost_eq(float(neighbor.get("attack_until", 0.0)), 2.42, 0.001)
+
+
 func test_enemy_obstacle_steering_keeps_committed_side() -> void:
 	var field := Battlefield.new()
 	add_child_autofree(field)
