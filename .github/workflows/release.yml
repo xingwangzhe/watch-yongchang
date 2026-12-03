@@ -519,7 +519,8 @@ jobs:
   macos:
     name: macOS export
     needs: gut
-    runs-on: macos-latest
+    # Keep native smoke and universal export on a separate runner pool from arm64.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     env:
       GODOT_BIN: ${{ github.workspace }}/.tools/Godot.app/Contents/MacOS/Godot

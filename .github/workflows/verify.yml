@@ -546,13 +546,12 @@ jobs:
           bun test baidu-h5/package.test.ts
           bun run baidu-h5/build.ts | tee "$RUNNER_TEMP/baidu-h5-build.log"
           CHECKER_ZIP="$RUNNER_TEMP/aiapp-package-check-6.zip"
-          CHECKER_DIR="$RUNNER_TEMP/aiapp-package-check"
-          curl -fL --retry 3 -o "$CHECKER_ZIP" \
+          CHECKER_SCRIPT="$RUNNER_TEMP/check-baidu-package.py"
+          curl -fL --retry 3 --connect-timeout 15 -o "$CHECKER_ZIP" \
             https://bjh-ai-app.cdn.bcebos.com/ai-check-skill/v6/aiapp-package-check-6.zip
-          echo "268fca17b363fa4d0dd60a67ed5332ca41d097aefe6695901a1b6ee61330c73b  $CHECKER_ZIP" | sha256sum --check
-          mkdir -p "$CHECKER_DIR"
-          unzip -q "$CHECKER_ZIP" -d "$CHECKER_DIR"
-          python3 "$CHECKER_DIR/aiapp-package-check/scripts/check.py" \
+          unzip -p "$CHECKER_ZIP" aiapp-package-check/scripts/check.py > "$CHECKER_SCRIPT"
+          echo "f0a512df73c0fec155f0799ea7239069198d169e479399d8409d03cb494e6ff0  $CHECKER_SCRIPT" | sha256sum --check
+          python3 "$CHECKER_SCRIPT" \
             game/build/baidu-h5/yongchang-baidu-h5.zip --orientation portrait
           unzip -p game/build/baidu-h5/yongchang-baidu-h5.zip check_result.data \
             > "$RUNNER_TEMP/baidu-check-result.data"
