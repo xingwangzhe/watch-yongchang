@@ -88,6 +88,28 @@ func test_deferred_codex_materializes_visible_cards_only() -> void:
 	)
 
 
+func test_deferred_codex_sleeps_until_another_window_is_visible() -> void:
+	var codex := CODEX_SCENE.instantiate()
+	codex.defer_page_build = true
+	add_child_autofree(codex)
+	codex.select_tab("upgrades")
+	await wait_process_frames(3)
+
+	for _pass in 64:
+		if codex._materialize_visible_cards() == 0:
+			break
+	codex._process(1.0)
+	assert_false(codex.is_processing(), "the settled scroll window needs no idle polling")
+	var pending: int = codex.pending_card_count()
+	assert_gt(pending, 0, "offscreen cards must remain deferred")
+
+	var scroll: ScrollContainer = codex.get("_scroll")
+	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+	assert_true(codex.is_processing(), "scrolling must wake materialization")
+	await wait_process_frames(3)
+	assert_lt(codex.pending_card_count(), pending, "the newly visible cards must build")
+
+
 func test_deferred_about_keeps_content_lazy_until_activation() -> void:
 	var about := (load("res://scenes/about.tscn") as PackedScene).instantiate()
 	about.prewarm_mode = true

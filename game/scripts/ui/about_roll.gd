@@ -278,33 +278,36 @@ func _materialize_visible_window(force_tail: bool = false) -> int:
 	if force_tail:
 		top = maxf(0.0, float(_scroll.scroll_vertical) - page)
 		bottom = float(_scroll.scroll_vertical) + page * 2.0
-	var first := -1
-	var count := 0
-	for index in _web_slots.size():
-		if bool(_web_slots[index].get("materialized", false)):
-			continue
-		var slot: Control = _web_slots[index]["node"] as Control
-		var slot_top := slot.position.y
-		var slot_bottom := slot_top + maxf(slot.size.y, slot.custom_minimum_size.y)
-		if slot_bottom < top or slot_top > bottom:
-			continue
-		if first < 0:
-			first = index
-		count += 1
-		if count >= WEB_MATERIALIZE_PER_PASS:
-			break
-	if first < 0:
-		return 0
+	var first := _first_visible_slot(top)
 	var built := 0
-	for offset in count:
-		var index := first + offset
-		if index >= _web_slots.size():
+	for index in range(first, _web_slots.size()):
+		var record := _web_slots[index]
+		var slot: Control = record["node"]
+		if slot.position.y > bottom:
 			break
-		if bool(_web_slots[index].get("materialized", false)):
+		if bool(record["materialized"]):
 			continue
 		_materialize_slot(index)
 		built += 1
+		if built >= WEB_MATERIALIZE_PER_PASS:
+			break
 	return built
+
+
+func _first_visible_slot(top: float) -> int:
+	# CreditsContent lays slots out in order. Read each slot's current bounds
+	# so text wrapping and resize changes need no position cache to invalidate.
+	var first := 0
+	var end := _web_slots.size()
+	while first < end:
+		@warning_ignore("integer_division")
+		var middle := (first + end) / 2
+		var slot: Control = _web_slots[middle]["node"]
+		if slot.position.y + maxf(slot.size.y, slot.custom_minimum_size.y) < top:
+			first = middle + 1
+		else:
+			end = middle
+	return first
 
 
 func _materialize_slot(index: int) -> void:

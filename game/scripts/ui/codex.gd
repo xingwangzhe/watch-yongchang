@@ -100,18 +100,15 @@ func _ready() -> void:
 	Locale.language_changed.connect(_on_language_changed)
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
-	set_process(false)
 
 
 func _process(delta: float) -> void:
-	if not defer_page_build or _page_pending_count(active_tab) <= 0:
-		set_process(false)
-		return
 	_materialize_clock -= delta
 	if _materialize_clock > 0.0:
 		return
 	_materialize_clock = MATERIALIZE_INTERVAL
-	_materialize_visible_cards()
+	if _materialize_visible_cards() == 0:
+		set_process(false)
 
 
 func _load_catalog_data() -> void:
@@ -231,6 +228,8 @@ func _apply_responsive_layout_for(
 	var scale := UILayout.display_scale(viewport_size, screen_size)
 	var compact_metrics := _portrait_layout or _compact_landscape_layout
 	_apply_control_metrics(self, 1.0 / scale if compact_metrics else 1.0)
+	for page in _page_host.get_children():
+		_apply_page_grid_layout(page)
 	var title := _content.find_child("CodexTitle", true, false) as Control
 	var subtitle := _content.find_child("CodexSubtitle", true, false) as Control
 	var back := _content.find_child("CodexBack", true, false) as Button
@@ -289,13 +288,6 @@ func _apply_responsive_layout_for(
 			viewport_size.x, viewport_size.y
 		)
 		_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		for node in _page_host.find_children("*", "", true, false):
-			if node.has_method("set_columns"):
-				node.call("set_columns", 1)
-			elif node is GridContainer:
-				(node as GridContainer).columns = 1
-			if node.has_method("set_height_scale"):
-				node.call("set_height_scale", 1.0 / scale)
 		_apply_detail_layout(viewport_size, screen_size, safe_insets_screen, scale)
 	elif _compact_landscape_layout:
 		_apply_compact_landscape_layout(viewport_size, screen_size, safe_insets_screen, scale)
@@ -316,15 +308,8 @@ func _apply_responsive_layout_for(
 			maxf(0.0, viewport_size.y - 200.0), viewport_size.x, viewport_size.y
 		)
 		_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		for node in _page_host.find_children("*", "", true, false):
-			var desktop_columns := int(node.get_meta("desktop_columns", 1))
-			if node.has_method("set_columns"):
-				node.call("set_columns", desktop_columns)
-			elif node is GridContainer:
-				(node as GridContainer).columns = desktop_columns
-			if node.has_method("set_height_scale"):
-				node.call("set_height_scale", 1.0)
 		_apply_detail_layout(viewport_size, screen_size, safe_insets_screen, 1.0)
+	_wake_card_materialization()
 	if DisplayServer.get_name() != "headless" and get_viewport().gui_get_focus_owner() == null and _tabs.get_child_count() > 0:
 		_focus_control(_tabs.get_child(0) as Button)
 
@@ -420,18 +405,27 @@ func _apply_compact_landscape_layout(
 		viewport_size.y
 	)
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	for node in _page_host.find_children("*", "", true, false):
-		if node.has_method("set_columns"):
-			node.call("set_columns", 2)
-		elif node is GridContainer:
-			(node as GridContainer).columns = 2
-		if node.has_method("set_height_scale"):
-			node.call("set_height_scale", 1.0 / scale)
 	_scroll.size = Vector2(
 		UILayout.display_units(content_width, scale),
 		maxf(0.0, viewport_size.y - UILayout.display_units(scroll_top + bottom_css, scale))
 	)
 	_apply_detail_layout(viewport_size, screen_size, safe_insets_screen, scale)
+
+
+func _apply_page_grid_layout(page: Control) -> void:
+	for node in page.get_children():
+		if not (node is VirtualGrid or node is GridContainer):
+			continue
+		var columns := int(node.get_meta("desktop_columns", 1))
+		if _portrait_layout:
+			columns = 1
+		elif _compact_landscape_layout:
+			columns = 2
+		if node is VirtualGrid:
+			node.set_columns(columns)
+			node.set_height_scale(_last_control_metrics_factor)
+		else:
+			node.columns = columns
 
 
 func _apply_control_metrics(root: Control, factor: float) -> void:
@@ -468,17 +462,19 @@ func _apply_control_metrics(root: Control, factor: float) -> void:
 	for node in root.find_children("*", "Control", true, false):
 		controls.append(node as Control)
 	for control in controls:
-		var base_size: Vector2 = control.custom_minimum_size
-		if control.has_meta("codex_base_minimum_size"):
-			base_size = control.get_meta("codex_base_minimum_size")
-		control.set_meta("codex_base_minimum_size", base_size)
-		if control is Button:
-			control.custom_minimum_size = Vector2(
-				base_size.x,
-				maxf(base_size.y * factor, UILayout.display_units(44.0, 1.0 / factor) if factor > 1.0 else base_size.y)
+		# A virtual grid sizes its slots and card roots from the same row bounds.
+		if not (control is VirtualGrid or control.get_parent() is VirtualGrid):
+			var base_size: Vector2 = control.get_meta(
+				"codex_base_minimum_size", control.custom_minimum_size
 			)
-		else:
-			control.custom_minimum_size = base_size * factor
+			control.set_meta("codex_base_minimum_size", base_size)
+			if control is Button:
+				control.custom_minimum_size = Vector2(
+					base_size.x,
+					maxf(base_size.y * factor, UILayout.display_units(44.0, 1.0 / factor) if factor > 1.0 else base_size.y)
+				)
+			else:
+				control.custom_minimum_size = base_size * factor
 		if control is Label or control is Button or control is RichTextLabel:
 			var base_fonts: Dictionary = control.get_meta("codex_base_font_sizes", {}) as Dictionary
 			if not base_fonts.has("font_size"):
@@ -834,6 +830,7 @@ func _build_scroll_shell() -> void:
 	_scroll.offset_bottom = -22.0
 	_content.add_child(_scroll)
 	_scroll.get_v_scroll_bar().value_changed.connect(_on_scroll_value_changed)
+	_scroll.resized.connect(_wake_card_materialization)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_theme_constant_override("margin_left", 4)
@@ -882,10 +879,9 @@ func _build_active_page() -> void:
 	for child in _page_host.get_children():
 		child.visible = child == page
 	if rebuilt and is_inside_tree():
-		_apply_responsive_layout()
-	_materialize_clock = 0.0
-	if defer_page_build and _page_pending_count(active_tab) > 0:
-		set_process(true)
+		_apply_control_metrics(page, _last_control_metrics_factor)
+		_apply_page_grid_layout(page)
+	_wake_card_materialization()
 
 
 func _add_deferred_card(
@@ -899,8 +895,8 @@ func _add_deferred_card(
 		if immediate != null:
 			grid.add_child(immediate)
 		return immediate
-	if grid.has_method("add_entry"):
-		grid.call("add_entry", node_name, builder, minimum_size.y)
+	if grid is VirtualGrid:
+		grid.add_entry(node_name, builder, minimum_size.y)
 	return null
 
 
@@ -909,9 +905,9 @@ func materialize_all_cards() -> void:
 		var page := raw_page as Control
 		if not is_instance_valid(page):
 			continue
-		for node in page.find_children("*", "", true, false):
-			if node.has_method("materialize_all"):
-				node.call("materialize_all")
+		for node in page.get_children():
+			if node is VirtualGrid:
+				node.materialize_all()
 
 
 func pending_card_count() -> int:
@@ -926,13 +922,13 @@ func _page_pending_count(tab_id: String) -> int:
 	if not is_instance_valid(page):
 		return 0
 	var total := 0
-	for node in page.find_children("*", "", true, false):
-		if node.has_method("pending_count"):
-			total += int(node.call("pending_count"))
+	for node in page.get_children():
+		if node is VirtualGrid:
+			total += node.pending_count()
 	return total
 
 
-func _materialize_visible_cards(force_all: bool = false) -> int:
+func _materialize_visible_cards() -> int:
 	if not is_instance_valid(_scroll):
 		return 0
 	var page := _page_cache.get(active_tab) as Control
@@ -940,21 +936,22 @@ func _materialize_visible_cards(force_all: bool = false) -> int:
 		return 0
 	var scroll_rect := _scroll.get_global_rect()
 	var built := 0
-	for node in page.find_children("*", "", true, false):
-		if not node.has_method("materialize_visible"):
-			continue
-		if force_all:
-			node.call("materialize_all")
+	for node in page.get_children():
+		if not node is VirtualGrid or node.pending_count() == 0:
 			continue
 		var remaining := MATERIALIZE_PER_PASS - built
 		if remaining <= 0:
 			break
-		built += int(node.call("materialize_visible", scroll_rect, MATERIALIZE_LOOKAHEAD, remaining))
+		built += node.materialize_visible(scroll_rect, MATERIALIZE_LOOKAHEAD, remaining)
 	return built
 
 
 func _on_scroll_value_changed(_value: float) -> void:
-	if defer_page_build and _page_pending_count(active_tab) > 0:
+	_wake_card_materialization()
+
+
+func _wake_card_materialization() -> void:
+	if defer_page_build and is_visible_in_tree() and _page_pending_count(active_tab) > 0:
 		_materialize_clock = 0.0
 		set_process(true)
 
@@ -2476,10 +2473,9 @@ func _grid(columns: int, separation: int) -> Control:
 
 
 func _on_virtual_card_built(card: Control) -> void:
-	if not _portrait_layout or not is_instance_valid(card):
+	if not (_portrait_layout or _compact_landscape_layout) or not is_instance_valid(card):
 		return
-	var scale := UILayout.display_scale(get_viewport_rect().size, _display_size())
-	_apply_control_metrics(card, 1.0 / scale)
+	_apply_control_metrics(card, _last_control_metrics_factor)
 
 
 func _card_panel(accent_hex: String) -> PanelContainer:
@@ -3028,8 +3024,6 @@ func activate_overlay() -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT
 	_materialize_clock = 0.0
 	_apply_responsive_layout()
-	if _page_pending_count(active_tab) > 0:
-		set_process(true)
 	if _scroll != null:
 		_scroll.scroll_vertical = 0
 
