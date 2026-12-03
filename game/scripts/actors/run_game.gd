@@ -3,7 +3,8 @@ extends Node2D
 const FIXED_STEP := 1.0 / 60.0
 const MAX_LEVEL := 30
 const BASE_VIEW := Vector2(1280.0, 720.0)
-const PORTRAIT_CAMERA_ZOOM := 10.5
+const PORTRAIT_MIN_WORLD_WIDTH := 240.0
+const PORTRAIT_USABLE_WORLD_HEIGHT := 360.0
 const ATTACK_BUFFER_DURATION := 0.18
 const PLAYER_FACING_X_DEADZONE := 0.20
 const HUD_REFRESH_INTERVAL := 0.10
@@ -2792,17 +2793,14 @@ static func portrait_camera_zoom(viewport_size: Vector2, screen_size: Vector2) -
 	# HUD bands are 38 CSS px each; touch targets scale with viewport CSS width.
 	var css_per_viewport_y := screen_size.y / viewport_size.y
 	var css_width := screen_size.x
-	var css_height := viewport_size.y * css_per_viewport_y
 	var reserved_css_height := 3.0 * 38.0 + maxf(132.0, minf(180.0, css_width * 0.40))
-	var visible_css_height := maxf(1.0, css_height - reserved_css_height)
-	var reference_visible_height := 844.0 - (3.0 * 38.0 + 156.0)
-	var reference_viewport_height := 1280.0 * 844.0 / 390.0
-	var reference_css_per_viewport_y := 844.0 / reference_viewport_height
-	var reference_visible_viewport_height := reference_visible_height / reference_css_per_viewport_y
+	var visible_css_height := maxf(1.0, screen_size.y - reserved_css_height)
 	var visible_viewport_height := visible_css_height / maxf(0.0001, css_per_viewport_y)
-	# Camera zoom multiplies pixels per world unit; preserve the same world-space
-	# view fraction after converting browser CSS pixels into Godot viewport units.
-	return PORTRAIT_CAMERA_ZOOM * visible_viewport_height / maxf(1.0, reference_visible_viewport_height)
+	# Keep an approach lane visible on each side even on very tall phones.
+	return minf(
+		viewport_size.x / PORTRAIT_MIN_WORLD_WIDTH,
+		visible_viewport_height / PORTRAIT_USABLE_WORLD_HEIGHT
+	)
 
 
 func debug_prepare_capture(mode: String, page: int = 0) -> Dictionary:

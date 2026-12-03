@@ -304,8 +304,10 @@ func test_portrait_battle_camera_and_web_touch_targets_scale_to_mobile_view() ->
 	var reference_viewport := Vector2(1280.0, 2768.0)
 	var reference_screen := Vector2(390.0, 844.0)
 	var reference_zoom := RunGameScript.portrait_camera_zoom(reference_viewport, reference_screen)
-	assert_gt(reference_zoom, 1.0)
-	assert_gte(reference_zoom, 2.6)
+	assert_gte(reference_viewport.x / reference_zoom, 240.0, "portrait needs room to see enemies approach from either side")
+	var tall_viewport := Vector2(1280.0, 3840.0)
+	var tall_zoom := RunGameScript.portrait_camera_zoom(tall_viewport, Vector2(390.0, 1170.0))
+	assert_almost_eq(tall_viewport.x / tall_zoom, 240.0, 0.02, "extra height must not crop the horizontal battlefield")
 	var shorter_viewport := Vector2(1280.0, 2320.0)
 	var shorter_screen := Vector2(390.0, 707.0)
 	var shorter_zoom := RunGameScript.portrait_camera_zoom(shorter_viewport, shorter_screen)
@@ -320,10 +322,11 @@ func test_portrait_battle_camera_and_web_touch_targets_scale_to_mobile_view() ->
 		0.02,
 		"CSS-based zoom must preserve the unobstructed world height across portrait sizes"
 	)
-	assert_eq(
-		RunGameScript.portrait_camera_zoom(reference_viewport, reference_screen),
-		RunGameScript.portrait_camera_zoom(reference_viewport, reference_screen),
-		"identical devices must use identical camera framing"
+	assert_almost_eq(
+		reference_usable_viewport_height / reference_zoom,
+		360.0,
+		0.02,
+		"the battlefield between HUD and controls must show 360 world units vertically"
 	)
 	assert_eq(RunGameScript.portrait_camera_zoom(Vector2(1280.0, 720.0), Vector2(1280.0, 720.0)), 1.0)
 	assert_eq(
