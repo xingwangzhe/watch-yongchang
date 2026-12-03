@@ -38,6 +38,10 @@ ROOT_DOCUMENTS = (
 )
 EXCLUDED_TOP_LEVEL = {"tests", "build", "export"}
 EXCLUDED_ADDONS = {"addons/gut", "addons/gda_harness"}
+LOCAL_WORKSPACE_NAMES = {
+    ".agent", ".agents", ".claude", ".codex", ".cursor", ".opencode", ".workbuddy",
+    ".mcp.json", "AGENTS.md", "CLAUDE.md", "opencode.json", "opencode.jsonc",
+}
 CACHE_FILES = (".gdignore", "global_script_class_cache.cfg", "uid_cache.bin")
 FORBIDDEN_PREFIXES = (
     f"{PROJECT_DIR}/tests/",
@@ -161,6 +165,8 @@ def collect_game_files() -> set[str]:
             continue
         if parts[0] in EXCLUDED_TOP_LEVEL or "__pycache__" in parts:
             continue
+        if not LOCAL_WORKSPACE_NAMES.isdisjoint(parts):
+            continue
         relative_text = relative.as_posix()
         if any(relative_text == item or relative_text.startswith(item + "/") for item in EXCLUDED_ADDONS):
             continue
@@ -242,7 +248,9 @@ def validate_entry_name(name: str) -> None:
     path = PurePosixPath(name)
     if path.is_absolute() or ".." in path.parts or "\\" in name:
         raise BuildError(f"unsafe ZIP entry name: {name!r}")
-    if any(name.startswith(prefix) for prefix in FORBIDDEN_PREFIXES):
+    if not LOCAL_WORKSPACE_NAMES.isdisjoint(path.parts) or any(
+        name.startswith(prefix) for prefix in FORBIDDEN_PREFIXES
+    ):
         raise BuildError(f"development-only ZIP entry: {name}")
 
 
