@@ -1,6 +1,8 @@
 class_name RunHUD
 extends CanvasLayer
 
+const PORTRAIT_HUD_HEIGHT_CSS := 114.0
+
 signal pause_requested
 
 var _ui_font: Font = ThemeDB.fallback_font
@@ -112,6 +114,7 @@ func _apply_responsive_layout_for(
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF if landscape else TextServer.AUTOWRAP_WORD_SMART
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if landscape else TextServer.OVERRUN_NO_TRIMMING
 	if landscape:
+		_minimap.compact_panel = false
 		if compact:
 			_apply_compact_landscape_layout(viewport_size, size, safe_insets)
 			return
@@ -180,8 +183,7 @@ func _apply_responsive_layout_for(
 		_banner_panel.custom_minimum_size = Vector2.ZERO
 		_boss_bar.custom_minimum_size = Vector2(456.0, 8.0)
 		return
-	# Portrait layout uses a single readable column above the playfield.
-	# Keep the lower area clear for the joystick and action controls.
+	# The top-left status rows share their height with the map on the right.
 	_compact_landscape_layout = false
 	_portrait_layout = true
 	_set_portrait_health_layout(true)
@@ -205,51 +207,52 @@ func _apply_responsive_layout_for(
 	var side_x := UILayout.display_units(8.0, scale) + safe.x
 	var content_width := viewport_size.x - UILayout.display_units(16.0, scale) - safe.x - safe.z
 	var row_gap := UILayout.display_units(2.0, scale)
-	var pause_height := UILayout.display_units(38.0, scale)
-	var pause_width := UILayout.display_units(60.0, scale)
-	var health_height := UILayout.display_units(38.0, scale)
-	_hp_bar.custom_minimum_size.x = UILayout.display_units(30.0, scale)
-	_xp_bar.custom_minimum_size.x = UILayout.display_units(26.0, scale)
+	var pause_size := UILayout.display_units(44.0, scale)
+	var health_height := UILayout.display_units(30.0, scale)
+	_hp_bar.custom_minimum_size.x = UILayout.display_units(22.0, scale)
+	_xp_bar.custom_minimum_size.x = UILayout.display_units(18.0, scale)
 	_hp_label.custom_minimum_size = Vector2.ZERO
 	_shield_label.custom_minimum_size = Vector2.ZERO
 	_level_label.custom_minimum_size = Vector2.ZERO
 	_oil_meter.custom_minimum_size.x = UILayout.display_units(54.0, scale)
 	_scale_meter.custom_minimum_size.x = UILayout.display_units(48.0, scale)
-	_pause_button.custom_minimum_size = Vector2(pause_width, pause_height)
-	var status_height := UILayout.display_units(38.0, scale)
-	var score_height := UILayout.display_units(38.0, scale)
-	var y := UILayout.display_units(6.0, scale) + safe.y
+	_pause_button.custom_minimum_size = Vector2.ONE * pause_size
+	var status_height := UILayout.display_units(32.0, scale)
+	var top := UILayout.display_units(6.0, scale) + safe.y
 	var show_touch_pause := (
 		GameSettings.touch_hud_enabled
 		and not GameSettings.touch_hud_hidden_by_gamepad()
 	)
 	_pause_button.visible = show_touch_pause
-	var health_width := content_width
-	if show_touch_pause:
-		health_width -= pause_width + row_gap
-	UILayout.place(
-		_pause_button,
-		viewport_size.x - UILayout.display_units(8.0, scale) - safe.z - pause_width,
-		y,
-		pause_width,
-		pause_height
-	)
+	var lane_gap := UILayout.display_units(4.0, scale)
+	var map_width := clampf(content_width * 0.25, 68.0 / scale, 104.0 / scale)
+	var status_width := content_width - map_width - lane_gap
 	var health_chip := _root.get_node("TopLeftChip") as Control
-	if health_chip.get_combined_minimum_size().x > health_width:
+	if status_width * scale < 242.0 or health_chip.get_combined_minimum_size().x > status_width:
 		_set_portrait_health_layout(false)
-	var actual_health_height := _place_portrait_row(health_chip, side_x, y, health_width, health_height)
-	y += maxf(actual_health_height, pause_height) + row_gap
-	var status_gap := UILayout.display_units(4.0, scale)
-	var timer_width := (content_width - status_gap) * 0.48
-	var attack_width := content_width - timer_width - status_gap
-	var timer_actual_height := _place_portrait_row(_root.get_node("TimerChip"), side_x, y, timer_width, status_height)
-	var attack_actual_height := _place_portrait_row(_root.get_node("AttackModeChip"), side_x + timer_width + status_gap, y, attack_width, status_height)
-	y += maxf(timer_actual_height, attack_actual_height) + row_gap
-	var resource_height := _place_portrait_row(_root.get_node("ScoreChip"), side_x, y, content_width, score_height)
-	_minimap.visible = false
+	var y := top + _place_portrait_row(health_chip, side_x, top, status_width, health_height) + row_gap
+	var timer := _root.get_node("TimerChip") as Control
+	var timer_width := maxf(timer.get_combined_minimum_size().x, (status_width - lane_gap) * 0.40)
+	var attack_width := status_width - timer_width - lane_gap
+	_attack_mode_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_attack_toggle_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var timer_height := _place_portrait_row(timer, side_x, y, timer_width, status_height)
+	var attack_height := _place_portrait_row(_root.get_node("AttackModeChip"), side_x + timer_width + lane_gap, y, attack_width, status_height)
+	y += maxf(timer_height, attack_height)
+	_minimap.compact_panel = true
+	_minimap.visible = true
+	_minimap.custom_minimum_size = Vector2.ZERO
+	UILayout.place(_minimap, side_x + status_width + lane_gap, top, map_width, y - top)
+	_minimap.queue_redraw()
+	y += row_gap
+	var score_width := content_width - (pause_size + lane_gap if show_touch_pause else 0.0)
+	_oil_meter.visible = score_width * scale >= 280.0
+	_scale_meter.visible = _oil_meter.visible
+	UILayout.place(_pause_button, side_x + content_width - pause_size, y, pause_size, pause_size)
+	var score_height := _place_portrait_row(_root.get_node("ScoreChip"), side_x, y, score_width, pause_size if show_touch_pause else health_height)
 	_root.get_node("OilChip").visible = false
 	_root.get_node("ScaleChip").visible = false
-	var hud_bottom := y + resource_height
+	var hud_bottom := y + score_height
 	var weapon_row := _root.get_node("WeaponRow") as Control
 	weapon_row.visible = false
 	_passive_label.visible = false
@@ -641,10 +644,10 @@ func _apply_portrait_hud_fonts(scale: float) -> void:
 	_set_portrait_font_size(_hp_label, 15.0, scale)
 	_set_portrait_font_size(_shield_label, 14.0, scale)
 	_set_portrait_font_size(_level_label, 15.0, scale)
-	_set_portrait_font_size(_attack_mode_label, 15.0, scale)
-	_set_portrait_font_size(_attack_toggle_label, 14.0, scale)
-	_set_portrait_font_size(_timer_label, 18.0, scale)
-	_set_portrait_font_size(_clock_label, 14.0, scale)
+	_set_portrait_font_size(_attack_mode_label, 14.0, scale)
+	_set_portrait_font_size(_attack_toggle_label, 12.0, scale)
+	_set_portrait_font_size(_timer_label, 16.0, scale)
+	_set_portrait_font_size(_clock_label, 12.0, scale)
 	_set_portrait_font_size(_kill_label, 15.0, scale)
 	_set_portrait_font_size(_merit_label, 15.0, scale)
 	_set_portrait_font_size(_coin_label, 15.0, scale)

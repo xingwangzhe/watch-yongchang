@@ -20,6 +20,7 @@ var battlefield: Battlefield
 var map_def: Dictionary = {}
 var camera: Camera2D
 var layout: MapLayout
+var compact_panel := false
 
 var _base_texture: Texture2D
 var _refresh_accum := 0.0
@@ -101,6 +102,8 @@ func _draw() -> void:
 func _draw_panel() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), INK)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(GOLD, 0.34), false, 1.0)
+	if compact_panel:
+		return
 	draw_line(Vector2(8, 23), Vector2(size.x - 8, 23), Color(GOLD, 0.34), 1.0)
 	var map_title := GameData.loc(map_def, "name")
 	if map_title.is_empty():
@@ -129,6 +132,8 @@ func _draw_panel() -> void:
 
 func _calculate_map_rect() -> Rect2:
 	var frame := Rect2(9, 29, size.x - 18, size.y - 38)
+	if compact_panel:
+		frame = Rect2(Vector2.ZERO, size).grow(-8.0)
 	var world := layout.world_size
 	if world.x <= 0.0 or world.y <= 0.0:
 		return frame

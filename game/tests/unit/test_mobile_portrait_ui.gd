@@ -304,16 +304,16 @@ func test_portrait_battle_camera_and_web_touch_targets_scale_to_mobile_view() ->
 	var reference_viewport := Vector2(1280.0, 2768.0)
 	var reference_screen := Vector2(390.0, 844.0)
 	var reference_zoom := RunGameScript.portrait_camera_zoom(reference_viewport, reference_screen)
-	assert_gte(reference_viewport.x / reference_zoom, 240.0, "portrait needs room to see enemies approach from either side")
+	assert_gte(reference_viewport.x / reference_zoom, 480.0, "portrait needs room to see enemies approach from either side")
 	var tall_viewport := Vector2(1280.0, 3840.0)
 	var tall_zoom := RunGameScript.portrait_camera_zoom(tall_viewport, Vector2(390.0, 1170.0))
-	assert_almost_eq(tall_viewport.x / tall_zoom, 240.0, 0.02, "extra height must not crop the horizontal battlefield")
+	assert_almost_eq(tall_viewport.x / tall_zoom, 480.0, 0.02, "extra height must not crop the horizontal battlefield")
 	var shorter_viewport := Vector2(1280.0, 2320.0)
 	var shorter_screen := Vector2(390.0, 707.0)
 	var shorter_zoom := RunGameScript.portrait_camera_zoom(shorter_viewport, shorter_screen)
 	assert_lt(shorter_zoom, reference_zoom, "shorter phones need a wider vertical world view")
-	var reference_usable_css_height := reference_screen.y - (3.0 * 38.0 + 156.0)
-	var shorter_usable_css_height := shorter_screen.y - (3.0 * 38.0 + 156.0)
+	var reference_usable_css_height := reference_screen.y - (HudScript.PORTRAIT_HUD_HEIGHT_CSS + 156.0)
+	var shorter_usable_css_height := shorter_screen.y - (HudScript.PORTRAIT_HUD_HEIGHT_CSS + 156.0)
 	var reference_usable_viewport_height := reference_usable_css_height * reference_viewport.y / reference_screen.y
 	var shorter_usable_viewport_height := shorter_usable_css_height * shorter_viewport.y / shorter_screen.y
 	assert_almost_eq(
@@ -324,9 +324,9 @@ func test_portrait_battle_camera_and_web_touch_targets_scale_to_mobile_view() ->
 	)
 	assert_almost_eq(
 		reference_usable_viewport_height / reference_zoom,
-		360.0,
+		760.0,
 		0.02,
-		"the battlefield between HUD and controls must show 360 world units vertically"
+		"the battlefield between HUD and controls must show 760 world units vertically"
 	)
 	assert_eq(RunGameScript.portrait_camera_zoom(Vector2(1280.0, 720.0), Vector2(1280.0, 720.0)), 1.0)
 	assert_eq(
@@ -342,7 +342,7 @@ func test_portrait_battle_camera_and_web_touch_targets_scale_to_mobile_view() ->
 	)
 	var css_resized_zoom := RunGameScript.portrait_camera_zoom(Vector2(1411.282, 3051.938), Vector2(430.0, 932.0))
 	assert_almost_eq(
-		((932.0 - (3.0 * 38.0 + 172.0)) * 3051.938 / 932.0) / css_resized_zoom,
+		((932.0 - (HudScript.PORTRAIT_HUD_HEIGHT_CSS + 172.0)) * 3051.938 / 932.0) / css_resized_zoom,
 		reference_usable_viewport_height / reference_zoom,
 		0.5,
 		"resizing CSS dimensions at the same aspect ratio must preserve usable world height"
@@ -406,7 +406,8 @@ func test_portrait_hud_stacks_readable_status_and_exposes_pause_button() -> void
 	var timer_chip := root.get_node("TimerChip") as Control
 	var attack_chip := root.get_node("AttackModeChip") as Control
 	var score_chip := root.get_node("ScoreChip") as Control
-	for control in [health_chip, timer_chip, attack_chip, score_chip]:
+	var minimap := hud.get("_minimap") as RunMinimap
+	for control in [health_chip, timer_chip, attack_chip, score_chip, minimap]:
 		var rect: Rect2 = control.get_global_rect()
 		assert_gte(rect.position.x, 0.0, "%s must stay inside the portrait viewport" % control.name)
 		assert_gte(rect.position.y, 0.0, "%s must stay inside the portrait viewport" % control.name)
@@ -428,8 +429,15 @@ func test_portrait_hud_stacks_readable_status_and_exposes_pause_button() -> void
 	assert_false((root.get_node("ScaleChip") as Control).visible)
 	assert_true(score_chip.find_child("OilMeter", true, false) != null)
 	assert_true(score_chip.find_child("ScaleMeter", true, false) != null)
+	assert_true(minimap.visible)
+	assert_true(minimap.compact_panel)
+	assert_gte(minimap.size.x / scale, 68.0)
+	for control in [health_chip, timer_chip, attack_chip, score_chip]:
+		assert_false(minimap.get_global_rect().intersects(control.get_global_rect()), "minimap has its own lane")
 	var pause_button := root.get_node("MobilePauseButton") as Button
 	assert_true(pause_button.visible, "portrait battle must expose a touch pause entry")
+	assert_gte(pause_button.size.y / scale, 44.0)
+	assert_false(pause_button.get_global_rect().intersects(score_chip.get_global_rect()))
 	assert_lte(pause_button.get_global_rect().end.x / scale, css_size.x - 6.0)
 	var pause_events: Array[bool] = []
 	hud.pause_requested.connect(func() -> void: pause_events.append(true))
@@ -438,6 +446,21 @@ func test_portrait_hud_stacks_readable_status_and_exposes_pause_button() -> void
 	GameSettings.gamepad_connected = true
 	hud.call("_apply_responsive_layout_for", view_size, css_size, Vector4(6.0, 24.0, 6.0, 20.0))
 	assert_false(pause_button.visible, "portrait touch pause must hide when a gamepad is connected")
+	GameSettings.gamepad_connected = false
+	Locale.set_language("en", false)
+	hud.update_hud({"hp": 140, "max_hp": 140, "shield": 250, "level": 30, "kills": 1200, "merit": 386, "coin": 999, "oil": 6})
+	for width: float in [320.0, 480.0]:
+		var display := Vector2(width, width * 2.0)
+		var viewport := display * (1280.0 / width)
+		hud.call("_apply_responsive_layout_for", viewport, display, Vector4(6, 24, 6, 20))
+		await wait_process_frames(2)
+		var hud_pieces := [health_chip, timer_chip, attack_chip, score_chip, minimap, pause_button]
+		for first_index in hud_pieces.size():
+			var piece := hud_pieces[first_index] as Control
+			assert_lte(piece.get_rect().end.x, viewport.x - 6.0 * 1280.0 / width)
+			for second_index in range(first_index + 1, hud_pieces.size()):
+				var other := hud_pieces[second_index] as Control
+				assert_false(piece.get_rect().intersects(other.get_rect()), "%s and %s overlap at %d CSS px" % [piece.name, other.name, width])
 	hud.free()
 
 

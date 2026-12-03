@@ -3,8 +3,8 @@ extends Node2D
 const FIXED_STEP := 1.0 / 60.0
 const MAX_LEVEL := 30
 const BASE_VIEW := Vector2(1280.0, 720.0)
-const PORTRAIT_MIN_WORLD_WIDTH := 240.0
-const PORTRAIT_USABLE_WORLD_HEIGHT := 360.0
+const PORTRAIT_MIN_WORLD_WIDTH := 480.0
+const PORTRAIT_USABLE_WORLD_HEIGHT := 760.0
 const ATTACK_BUFFER_DURATION := 0.18
 const PLAYER_FACING_X_DEADZONE := 0.20
 const HUD_REFRESH_INTERVAL := 0.10
@@ -2789,11 +2789,10 @@ static func _clamp_camera_axis(center: float, half_view: float, world_extent: fl
 static func portrait_camera_zoom(viewport_size: Vector2, screen_size: Vector2) -> float:
 	if screen_size.y <= screen_size.x or viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return 1.0
-	# Keep the battlefield between the three HUD bands and bottom touch controls.
-	# HUD bands are 38 CSS px each; touch targets scale with viewport CSS width.
+	# Reserve the compact HUD and the width-scaled touch controls.
 	var css_per_viewport_y := screen_size.y / viewport_size.y
 	var css_width := screen_size.x
-	var reserved_css_height := 3.0 * 38.0 + maxf(132.0, minf(180.0, css_width * 0.40))
+	var reserved_css_height := RunHUD.PORTRAIT_HUD_HEIGHT_CSS + clampf(css_width * 0.40, 132.0, 180.0)
 	var visible_css_height := maxf(1.0, screen_size.y - reserved_css_height)
 	var visible_viewport_height := visible_css_height / maxf(0.0001, css_per_viewport_y)
 	# Keep an approach lane visible on each side even on very tall phones.
