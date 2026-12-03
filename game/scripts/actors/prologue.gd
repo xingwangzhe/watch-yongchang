@@ -17,6 +17,8 @@ const PATROL_POINTS := [Vector2(926.0, 278.0), Vector2(988.0, 335.0)]
 const INTERACTION_RADIUS := 70.0
 const PATROL_RADIUS := 34.0
 const TOUCH_CONTROLS_SCENE := preload("res://scenes/components/prologue_touch_controls.tscn")
+const WATER_WAVE_COUNT := 16
+const WATER_REFLECTION_COUNT := 24
 
 var story: StoryOverlay
 var narrative: NarrativePlayer
@@ -39,6 +41,9 @@ var _target_in_range := false
 var _gamepad_hint := false
 var _time := 0.0
 var _ground: Texture2D
+var _stage_background: Node2D
+var _wave_segments := PackedVector2Array()
+var _reflection_segments := PackedVector2Array()
 var _tanghe_idle: Texture2D
 var _militia_walk: Texture2D
 var _tanghe_frames := 1
@@ -67,6 +72,12 @@ func _ready() -> void:
 	_player_pos = Vector2(_stage_offset_cache + STAGE_WIDTH * 0.5, 480.0)
 	_previous_player_pos = _player_pos
 	_ground = GROUND_TEXTURE.make(1386)
+	_stage_background = Node2D.new()
+	_stage_background.show_behind_parent = true
+	_stage_background.draw.connect(_draw_stage_background)
+	add_child(_stage_background)
+	_wave_segments.resize(WATER_WAVE_COUNT * 2)
+	_reflection_segments.resize(WATER_REFLECTION_COUNT * 2)
 	_load_forge_actors()
 	InputSetup.ensure_defaults()
 	_narrative_data = GameData.load_json("res://data/narrative.json")
@@ -422,6 +433,7 @@ func _build_ui() -> void:
 
 
 func _on_viewport_resized() -> void:
+	_stage_background.queue_redraw()
 	_apply_ui_layout(get_viewport().get_visible_rect().size, _css_view_size())
 
 
@@ -576,9 +588,7 @@ func _apply_ui_layout(view_size: Vector2, css_size: Vector2) -> void:
 
 func _draw() -> void:
 	var view_size := get_viewport().get_visible_rect().size
-	draw_rect(Rect2(Vector2.ZERO, view_size), Color("#0b1517"))
-	_draw_ground()
-	_draw_water()
+	_draw_water(view_size.x)
 	draw_set_transform(Vector2(0.0, stage_draw_offset_y(view_size)))
 	_draw_fort_outline()
 	_draw_patrol()
@@ -629,15 +639,14 @@ func _draw_target_direction() -> void:
 	draw_polyline(PackedVector2Array([tail + wing, tip, tail - wing]), GOLD, 3.0, true)
 
 
-func _draw_ground() -> void:
-	if _ground == null:
-		return
-	draw_texture_rect(
-		_ground,
-		ground_rect(get_viewport().get_visible_rect().size),
-		true,
-		Color(0.82, 0.86, 0.72, 1.0)
-	)
+func _draw_stage_background() -> void:
+	var view_size := get_viewport().get_visible_rect().size
+	_stage_background.draw_rect(Rect2(Vector2.ZERO, view_size), Color("#0b1517"))
+	if _ground != null:
+		_stage_background.draw_texture_rect(
+			_ground, ground_rect(view_size), true, Color(0.82, 0.86, 0.72, 1.0)
+		)
+	_stage_background.draw_rect(water_rect(view_size), Color("#15313a"))
 
 
 func ground_rect(view_size: Vector2) -> Rect2:
@@ -647,16 +656,18 @@ func ground_rect(view_size: Vector2) -> Rect2:
 	)
 
 
-func _draw_water() -> void:
-	var view_size := get_viewport().get_visible_rect().size
-	draw_rect(water_rect(view_size), Color("#15313a"))
-	for i in range(16):
+func _draw_water(width: float) -> void:
+	for i in range(WATER_WAVE_COUNT):
 		var y := float(i) * 9.0 + sin(_time * 1.2 + i) * 2.5
-		draw_line(Vector2(0, y + 10), Vector2(view_size.x, y + 4), Color(0.30, 0.50, 0.50, 0.11), 1.0)
-	draw_line(Vector2(0, 133), Vector2(view_size.x, 128), Color("#7e8068"), 5.0)
-	for i in range(24):
-		var x := float(i) * 56.0 + fmod(_time * 9.0 + i * 13.0, view_size.x)
-		draw_line(Vector2(x, 31), Vector2(view_size.x - 100.0, 31), Color(0.72, 0.65, 0.45, 0.16), 1.0)
+		_wave_segments[i * 2] = Vector2(0, y + 10)
+		_wave_segments[i * 2 + 1] = Vector2(width, y + 4)
+	draw_multiline(_wave_segments, Color(0.30, 0.50, 0.50, 0.11), 1.0)
+	draw_line(Vector2(0, 133), Vector2(width, 128), Color("#7e8068"), 5.0)
+	for i in range(WATER_REFLECTION_COUNT):
+		var x := float(i) * 56.0 + fmod(_time * 9.0 + i * 13.0, width)
+		_reflection_segments[i * 2] = Vector2(x, 31)
+		_reflection_segments[i * 2 + 1] = Vector2(width - 100.0, 31)
+	draw_multiline(_reflection_segments, Color(0.72, 0.65, 0.45, 0.16), 1.0)
 
 
 func water_rect(view_size: Vector2) -> Rect2:
