@@ -13,7 +13,7 @@
 
 1386 年汤和序章与 1559 年王陆正篇分开叙事；选择页六张卡是王陆的守夜阵位，不是六名独立人物。七种兵器、十二种被动、双堡图鉴、龙灯清屏、局内军市与 RTS 式流场寻路构成本作核心玩法。
 
-- 当前版本：`1.18.6`（唯一版本源：根 `.env` 的 `APP_VERSION`）
+- 当前版本：`1.18.7`（唯一版本源：根 `.env` 的 `APP_VERSION`）
 - 引擎：Godot `4.7.2-stable`；Dora SSR 兼容入口：`init.lua`
 - 主场景：`res://scenes/main_menu.tscn`
 - GitHub 主仓库：<https://github.com/xingwangzhe/watch-yongchang>
