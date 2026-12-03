@@ -289,7 +289,7 @@ func _apply_compact_landscape_layout(
 	UILayout.scale_theme_fonts(_root, 1.0 / scale)
 	_apply_compact_hud_fonts(scale)
 	_hp_bar.custom_minimum_size = Vector2(
-		UILayout.display_units(92.0, scale),
+		UILayout.display_units(clampf(screen_size.x * 0.16, 50.0, 92.0), scale),
 		UILayout.display_units(7.0, scale)
 	)
 	_xp_bar.custom_minimum_size = Vector2(
@@ -321,7 +321,7 @@ func _apply_compact_landscape_layout(
 	_set_compact_icon_size("OilIcon", 13.0, scale)
 	_set_compact_icon_size("ScaleIcon", 13.0, scale)
 	_hp_label.custom_minimum_size = Vector2(
-		UILayout.display_units(48.0, scale), UILayout.display_units(16.0, scale)
+		UILayout.display_units(76.0, scale), UILayout.display_units(16.0, scale)
 	)
 	_level_label.custom_minimum_size = Vector2(
 		UILayout.display_units(42.0, scale), UILayout.display_units(15.0, scale)

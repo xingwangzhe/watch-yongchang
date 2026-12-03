@@ -103,6 +103,7 @@ func refresh(
 
 
 func show_message(message: String, error: bool = false) -> void:
+	_hint.visible = true
 	_hint.text = message
 	_hint.add_theme_color_override(
 		"font_color",
@@ -309,6 +310,7 @@ func _apply_responsive_layout_for(
 	var scale := UILayout.display_scale(viewport_size, screen_size)
 	var short_view := _portrait_layout and screen_size.y < 380.0
 	_subtitle.visible = not short_view
+	_hint.visible = not short_view or _hint.text != Locale.t("shop.hint")
 	if _portrait_layout:
 		var inset_left := UILayout.display_units(8.0 + safe_insets_screen.x, scale)
 		var inset_top := UILayout.display_units(8.0 + safe_insets_screen.y, scale)
@@ -340,7 +342,9 @@ func _apply_responsive_layout_for(
 		var content_width := maxf(1.0, viewport_size.x - inset_left - inset_right - 16.0 - UILayout.display_units(12.0, scale))
 		var card_width := content_width
 		var compact := screen_size.y - safe_insets_screen.y - safe_insets_screen.w <= 700.0
-		_portrait_page_size = 3 if compact else 4
+		_portrait_page_size = _cards.size() if short_view else (3 if compact else 4)
+		if short_view:
+			_portrait_page = 0
 		var card_height := UILayout.display_units(148.0 if short_view else (170.0 if compact else 190.0), scale)
 		for i in range(_cards.size()):
 			var card := _cards[i]
