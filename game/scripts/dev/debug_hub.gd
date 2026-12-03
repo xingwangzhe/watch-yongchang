@@ -1,6 +1,6 @@
 extends Control
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const COMPONENT_LAB := preload("res://scripts/dev/debug_component_lab.gd")
 const COMPONENT_SCENE := "res://scenes/debug/component_state_lab.tscn"
@@ -49,7 +49,7 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.text = "DEBUG · 独立场景与状态"
-	title.add_theme_font_override("font", UI_FONT)
+	title.add_theme_font_override("font", _ui_font)
 	title.set_meta("debug_base_font_size", 28)
 	title.add_theme_color_override("font_color", PAPER)
 	title.add_theme_color_override("font_outline_color", Color("#05090a"))
@@ -59,7 +59,7 @@ func _build_ui() -> void:
 	var subtitle := Label.new()
 	subtitle.text = "每项直接载入固定状态；不等待升级、军市或战斗进程。Esc 返回主菜单。"
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	subtitle.add_theme_font_override("font", UI_FONT)
+	subtitle.add_theme_font_override("font", _ui_font)
 	subtitle.set_meta("debug_base_font_size", 15)
 	subtitle.add_theme_color_override("font_color", MUTED)
 	column.add_child(subtitle)
@@ -88,7 +88,7 @@ func _build_ui() -> void:
 
 		var heading := Label.new()
 		heading.text = group_name
-		heading.add_theme_font_override("font", UI_FONT)
+		heading.add_theme_font_override("font", _ui_font)
 		heading.set_meta("debug_base_font_size", 18)
 		heading.add_theme_color_override("font_color", GOLD)
 		section.add_child(heading)
@@ -107,7 +107,7 @@ func _build_ui() -> void:
 
 	var footer := Label.new()
 	footer.text = "F3 战斗诊断 · F6 隐藏/显示独立预览工具条"
-	footer.add_theme_font_override("font", UI_FONT)
+	footer.add_theme_font_override("font", _ui_font)
 	footer.set_meta("debug_base_font_size", 13)
 	footer.add_theme_color_override("font_color", Color(MUTED, 0.78))
 	column.add_child(footer)
@@ -134,7 +134,7 @@ func _scenario_button(scenario: Dictionary) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.set_meta("debug_base_font_size", 15)
 	button.add_theme_color_override("font_color", PAPER)
 	button.add_theme_color_override("font_hover_color", Color.WHITE)

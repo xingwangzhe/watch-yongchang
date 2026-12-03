@@ -5,7 +5,7 @@ extends Control
 signal interact_pressed
 signal reveal_requested
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const GOLD := Color("#e1b35a")
 const PAPER := Color("#efe1c2")
 const JOYSTICK_RADIUS := 68.0
@@ -161,5 +161,5 @@ func _draw() -> void:
 	draw_rect(button, Color(0.04, 0.05, 0.05, 0.76), true)
 	draw_rect(button, Color(GOLD, 0.9), false, 2.0)
 	var text_scale := minf(_scale_x, _scale_y)
-	draw_string(UI_FONT, button.position + Vector2(0.0, button.size.y * 0.60), Locale.t("prologue.touch_interact"), HORIZONTAL_ALIGNMENT_CENTER, button.size.x, maxi(20, roundi(26.0 * text_scale)), PAPER)
-	draw_string(UI_FONT, rest + Vector2(-_joystick_radius, _joystick_radius + 25.0 * text_scale), Locale.t("prologue.touch_move"), HORIZONTAL_ALIGNMENT_CENTER, _joystick_radius * 2.0, maxi(18, roundi(20.0 * text_scale)), PAPER)
+	draw_string(_ui_font, button.position + Vector2(0.0, button.size.y * 0.60), Locale.t("prologue.touch_interact"), HORIZONTAL_ALIGNMENT_CENTER, button.size.x, maxi(20, roundi(26.0 * text_scale)), PAPER)
+	draw_string(_ui_font, rest + Vector2(-_joystick_radius, _joystick_radius + 25.0 * text_scale), Locale.t("prologue.touch_move"), HORIZONTAL_ALIGNMENT_CENTER, _joystick_radius * 2.0, maxi(18, roundi(20.0 * text_scale)), PAPER)

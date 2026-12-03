@@ -11,9 +11,10 @@
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { create as createFont } from "fontkit";
-import { FALLBACK_CHUNK_KEEP, collectRuntimeChars } from "./font_charset";
+import { FALLBACK_CHUNK_KEEP, NATIVE_FONT_NAME, NATIVE_FONT_SHA256, collectRuntimeChars } from "./font_charset";
 
 const ROOT = join(import.meta.dir, "..");
 const GAME = join(ROOT, "game");
@@ -24,6 +25,12 @@ const WRAPPER = join(FONT_DIR, "LXGWWenKai-Regular.tres");
 const FONT_BUDGET_BYTES = 6 * 1024 * 1024;
 
 const failures: string[] = [];
+const nativePath = join(FONT_DIR, NATIVE_FONT_NAME);
+if (!existsSync(nativePath)) {
+  failures.push(`missing upstream font: ${NATIVE_FONT_NAME}`);
+} else if (createHash("sha256").update(readFileSync(nativePath)).digest("hex") !== NATIVE_FONT_SHA256) {
+  failures.push(`native font differs from the upstream v1.530 file: ${NATIVE_FONT_NAME}`);
+}
 
 // 1. 源码字符集 → 已发布字体是否覆盖
 const chars = collectRuntimeChars(GAME);
@@ -65,6 +72,7 @@ if (missing.length) {
 const expected = new Set(shipped);
 const stale = readdirSync(FONT_DIR).filter((entry) => {
   const base = entry.replace(/\.import$/, "");
+  if (base === NATIVE_FONT_NAME) return false;
   if (!/^LXGWWenKai-Regular(?:-\d+)?\.(?:woff2|woff|ttf)$/.test(base)) return false;
   return !expected.has(base);
 });

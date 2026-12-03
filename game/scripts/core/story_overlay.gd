@@ -3,7 +3,7 @@ extends Control
 
 signal finished
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
@@ -362,7 +362,7 @@ func _skip_all() -> void:
 func _label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -373,7 +373,7 @@ func _button(text: String, primary: bool) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(88.0, 28.0)
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.add_theme_font_size_override("font_size", 12)
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(GOLD, 0.13 if primary else 0.05)

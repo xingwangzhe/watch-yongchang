@@ -1,6 +1,6 @@
 extends Control
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
 const GOLD := Color("#e1b35a")
@@ -331,14 +331,14 @@ func _text_sample(heading: String, value: String, size: int, color: Color, outli
 	margin.add_child(column)
 	var title := Label.new()
 	title.text = heading
-	title.add_theme_font_override("font", UI_FONT)
+	title.add_theme_font_override("font", _ui_font)
 	title.add_theme_font_size_override("font_size", 14)
 	title.add_theme_color_override("font_color", MUTED)
 	column.add_child(title)
 	var label := Label.new()
 	label.text = value
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", outline)
@@ -386,7 +386,7 @@ func _preview_sprites() -> void:
 		margin.add_child(content)
 		var caption := Label.new()
 		caption.text = "%s · %d × %d px" % [entry[0], int(texture.get_width()), int(texture.get_height())]
-		caption.add_theme_font_override("font", UI_FONT)
+		caption.add_theme_font_override("font", _ui_font)
 		caption.add_theme_font_size_override("font_size", 14)
 		caption.add_theme_color_override("font_color", PAPER)
 		content.add_child(caption)

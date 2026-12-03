@@ -1,6 +1,6 @@
 extends Node2D
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const GROUND_TEXTURE := preload("res://scripts/core/ground_texture.gd")
 const PAPER := Color("#efe1c2")
 const MUTED := Color("#baa98a")
@@ -771,7 +771,7 @@ func _draw_tanghe() -> void:
 	)
 	draw_circle(pos + Vector2(0, -45 * character_scale), 5.0 * character_scale, Color(1.0, 0.81, 0.42, 0.55))
 	var label_size := 20 if portrait else 14
-	draw_string(UI_FONT, pos + Vector2(-character_size * 0.5, character_size * 0.75), Locale.t("prologue.character_tanghe"), HORIZONTAL_ALIGNMENT_CENTER, character_size, label_size, Color(GOLD, 0.95))
+	draw_string(_ui_font, pos + Vector2(-character_size * 0.5, character_size * 0.75), Locale.t("prologue.character_tanghe"), HORIZONTAL_ALIGNMENT_CENTER, character_size, label_size, Color(GOLD, 0.95))
 
 
 func _is_portrait_view() -> bool:
@@ -890,7 +890,7 @@ func _play_sfx(path: String) -> void:
 func _label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -900,7 +900,7 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 func _button(text: String, primary: bool) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.add_theme_font_size_override("font_size", 16)
 	button.add_theme_color_override("font_color", PAPER)
 	var box := StyleBoxFlat.new()

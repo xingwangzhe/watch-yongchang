@@ -18,7 +18,7 @@ const AUTO_ATTACK_QUERY_PADDING := 160.0
 const AUTO_ATTACK_HIT_PADDING := 2.0
 const AUTO_ATTACK_PROJECTILE_PADDING := 18.0
 const AUTO_ATTACK_MAX_LEAD := 56.0
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const ICON_KATANA := "res://assets/icons/game_icons/wpn_saber.svg"
 const ICON_BOW := "res://assets/icons/game_icons/card_pocket_bow.svg"
@@ -3483,7 +3483,7 @@ func _clock_text(seconds: float) -> String:
 func _label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	return label
@@ -3493,7 +3493,7 @@ func _small_button(text: String, primary: bool) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(0, 44)
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.add_theme_font_size_override("font_size", 17)
 	button.add_theme_color_override("font_color", PAPER)
 	var box := StyleBoxFlat.new()

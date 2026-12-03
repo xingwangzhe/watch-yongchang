@@ -5,7 +5,7 @@ signal buy_requested(index: int)
 signal reroll_requested
 signal closed
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const PAPER := Color("#efe1c2")
@@ -369,8 +369,8 @@ func _apply_responsive_layout_for(
 		_continue_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_reroll_button.custom_minimum_size = Vector2(0.0, UILayout.display_units(48.0, scale))
 		_continue_button.custom_minimum_size = Vector2(0.0, UILayout.display_units(48.0, scale))
-		_reroll_button.add_theme_font_override("font", UI_FONT)
-		_continue_button.add_theme_font_override("font", UI_FONT)
+		_reroll_button.add_theme_font_override("font", _ui_font)
+		_continue_button.add_theme_font_override("font", _ui_font)
 		var action_font := maxi(18, roundi(17.0 / scale))
 		_reroll_button.add_theme_font_size_override("font_size", action_font)
 		_continue_button.add_theme_font_size_override("font_size", action_font)
@@ -753,7 +753,7 @@ func _animate_card(card: Button, index: int) -> void:
 func _label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_constant_override("outline_size", 2)
@@ -766,7 +766,7 @@ func _button(text: String, primary: bool) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(168, 42)
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.add_theme_font_size_override("font_size", 15)
 	button.add_theme_color_override("font_color", PAPER)
 	button.add_theme_constant_override("outline_size", 1)

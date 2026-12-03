@@ -127,7 +127,7 @@ func _draw_button(kind: String, radius: float, label: String, color: Color, icon
 	draw_circle(center, scaled_radius, Color(0.09, 0.06, 0.03, 0.88))
 	draw_arc(center, scaled_radius, 0.0, TAU, 40, Color(color, 0.94), 3.0 * ui_scale, true)
 	_draw_atlas_icon(icon, center, minf(42.0, scaled_radius * 1.3), PAPER)
-	draw_string(UI_FONT, center + Vector2(-scaled_radius, scaled_radius + 23.0 * ui_scale), label, HORIZONTAL_ALIGNMENT_CENTER, scaled_radius * 2.0, maxi(16, roundi(13.0 * ui_scale)), PAPER)
+	draw_string(_ui_font, center + Vector2(-scaled_radius, scaled_radius + 23.0 * ui_scale), label, HORIZONTAL_ALIGNMENT_CENTER, scaled_radius * 2.0, maxi(16, roundi(13.0 * ui_scale)), PAPER)
 
 
 func _draw_atlas_icon(icon: Texture2D, center: Vector2, size_css: float, tint: Color) -> void:

@@ -7,7 +7,7 @@ const WebExitBridge := preload("res://scripts/ui/web_exit.gd")
 const ABOUT_SCENE := preload("res://scenes/about.tscn")
 const CODEX_SCENE := preload("res://scenes/codex.tscn")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const ICON_LANTERN := preload("res://assets/icons/game_icons/ui_lantern.svg")
 const ICON_WATCHTOWER := preload("res://assets/icons/game_icons/ui_watchtower.svg")
 const ICON_SCROLL := preload("res://assets/icons/game_icons/ui_scroll.svg")
@@ -692,7 +692,7 @@ func _exit_tree() -> void:
 
 func _build_theme() -> void:
 	var menu_theme := Theme.new()
-	menu_theme.default_font = UI_FONT
+	menu_theme.default_font = _ui_font
 	menu_theme.default_font_size = 20
 	UIControls.install(menu_theme)
 	theme = menu_theme
@@ -1943,7 +1943,7 @@ func _make_label(node_name: String, text: String, font_size: int, color: Color) 
 	var label := Label.new()
 	label.name = node_name
 	label.text = text
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1956,7 +1956,7 @@ func _make_button(node_name: String, key: String, primary: bool = false) -> Butt
 	button.text = Locale.t(key)
 	button.custom_minimum_size = Vector2(320.0, 48.0)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.add_theme_font_size_override("font_size", 20)
 	button.add_theme_color_override("font_color", PAPER)
 	button.add_theme_color_override("font_hover_color", Color("#fff0cf"))
@@ -1973,7 +1973,7 @@ func _make_text_button(node_name: String, text: String, font_size: int, minimum:
 	button.name = node_name
 	button.text = text
 	button.custom_minimum_size = minimum
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.add_theme_font_size_override("font_size", font_size)
 	button.add_theme_color_override("font_color", Color(MUTED, 0.9))
 	button.add_theme_color_override("font_hover_color", GOLD)

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { create as createFont } from "fontkit";
-import { CHUNK_SIZE, FALLBACK_CHUNK_KEEP, collectRuntimeChars } from "./font_charset";
+import { CHUNK_SIZE, FALLBACK_CHUNK_KEEP, NATIVE_FONT_NAME, NATIVE_FONT_SHA256, collectRuntimeChars } from "./font_charset";
 
 const root = join(import.meta.dir, "..");
 const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -63,9 +63,9 @@ describe("LXGW runtime WOFF font chain", () => {
     const wrapper = readFileSync(wrapperPath, "utf8");
     expect(wrapper).toContain('base_font = ExtResource("font_0")');
     expect((wrapper.match(/ExtResource\("font_\d+"\)/g) ?? []).length).toBe(afterFiles.length);
-    expect(readFileSync(join(root, "game/project.godot"), "utf8")).toContain(
-      'theme/custom_font="res://assets/fonts/LXGWWenKai-Regular.tres"',
-    );
+    const settings = readFileSync(join(root, "game/project.godot"), "utf8");
+    expect(settings).toContain(`theme/custom_font="res://assets/fonts/${NATIVE_FONT_NAME}"`);
+    expect(settings).toContain('theme/custom_font.web="res://assets/fonts/LXGWWenKai-Regular.tres"');
   }, 180_000);
 
   test("runtime text and dynamic code points are covered", () => {
@@ -87,5 +87,17 @@ describe("LXGW runtime WOFF font chain", () => {
     expect(source).not.toContain('join(ROOT, ".env")');
     expect(source).toContain("targetFormat: \"woff\"");
     expect(CHUNK_SIZE).toBe(3500);
+  });
+
+  test("native presets ship the upstream TTF and Web presets ship only WOFF", () => {
+    expect(createHash("sha256").update(readFileSync(join(fontsDir, NATIVE_FONT_NAME))).digest("hex")).toBe(NATIVE_FONT_SHA256);
+    const presets = readFileSync(join(root, "game/export_presets.cfg"), "utf8").split(/(?=^\[preset\.\d+\]$)/m);
+    for (const preset of presets.filter((section) => section.startsWith("[preset."))) {
+      const exclusions = preset.match(/^exclude_filter="([^"]*)"$/m)?.[1].split(",") ?? [];
+      const isWeb = preset.includes('platform="Web"');
+      expect(exclusions.includes(`assets/fonts/${NATIVE_FONT_NAME}`)).toBe(isWeb);
+      expect(exclusions.includes("assets/fonts/LXGWWenKai-Regular*.woff")).toBe(!isWeb);
+      expect(exclusions.includes("assets/fonts/LXGWWenKai-Regular.tres")).toBe(!isWeb);
+    }
   });
 });

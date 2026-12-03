@@ -8,6 +8,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { extname, join } from "node:path";
 
+export const NATIVE_FONT_NAME = "LXGWWenKai-Regular.ttf";
+export const NATIVE_FONT_SHA256 = "2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b";
+
 /** 全字库切分粒度：每个 WOFF 分片包含的码位数。 */
 export const CHUNK_SIZE = 3500;
 
@@ -16,7 +19,7 @@ export const CHUNK_SIZE = 3500;
  *
  * 分片 0（primary）只含源码里真实出现过的字符；分片 1..N 是按码位升序排列的
  * 常用汉字区间，作为运行时拼接文本的兜底。全字库共 46926 个字形，若全部打包
- * 会让 PCK 多出 ~11.8 MiB（其中 45000+ 个字形从未被任何脚本引用）。
+ * 会让 Web PCK 多出 ~11.8 MiB（其中 45000+ 个字形从未被任何脚本引用）。
  * 社区通行做法是「只做子集化，不把全字库塞进包」，因此这里只保留前几个分片。
  * 可用环境变量 FONT_FALLBACK_CHUNKS 覆盖。
  */

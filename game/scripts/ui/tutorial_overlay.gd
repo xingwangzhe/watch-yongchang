@@ -7,7 +7,7 @@ extends Control
 signal closed(skipped: bool)
 signal replay_prologue_requested
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
 const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
@@ -52,7 +52,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var theme := Theme.new()
-	theme.default_font = UI_FONT
+	theme.default_font = _ui_font
 	theme.default_font_size = 18
 	UIControls.install(theme)
 
@@ -427,7 +427,7 @@ func _button(node_name: String, text: String, primary: bool) -> Button:
 	button.name = node_name
 	button.text = text
 	button.custom_minimum_size = Vector2(0, 42)
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.add_theme_font_size_override("font_size", 16)
 	button.add_theme_color_override("font_color", PAPER)
 	button.add_theme_color_override("font_hover_color", Color("#fff0cf"))
@@ -453,7 +453,7 @@ func _tab_style(selected: bool) -> StyleBoxFlat:
 func _label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

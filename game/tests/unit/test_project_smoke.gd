@@ -121,7 +121,15 @@ func test_export_presets_cover_linux_windows_macos_and_web() -> void:
 	assert_string_contains(text, 'scenes/dev/*')
 	assert_string_contains(
 		project,
-		'theme/custom_font="res://assets/fonts/LXGWWenKai-Regular.tres"'
+		'theme/custom_font="res://assets/fonts/LXGWWenKai-Regular.ttf"'
+	)
+	assert_string_contains(
+		project,
+		'theme/custom_font.web="res://assets/fonts/LXGWWenKai-Regular.tres"'
+	)
+	assert_eq(
+		ThemeDB.fallback_font.resource_path,
+		"res://assets/fonts/LXGWWenKai-Regular.ttf"
 	)
 	assert_string_contains(text, 'application/copyright="Code AGPL-3.0-or-later;')
 	assert_string_contains(

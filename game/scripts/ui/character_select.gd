@@ -3,7 +3,7 @@ extends Control
 const BackdropScript := preload("res://scripts/ui/menu_backdrop.gd")
 const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 
 const CHARACTER_ORDER := ["wanglu", "amei", "ashi", "achong", "agong", "aqi"]
@@ -97,7 +97,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_theme() -> void:
 	var select_theme := Theme.new()
-	select_theme.default_font = UI_FONT
+	select_theme.default_font = _ui_font
 	select_theme.default_font_size = 18
 	UIControls.install(select_theme)
 	theme = select_theme
@@ -825,7 +825,7 @@ func _apply_button_style(button: Button, selected: bool, unlocked: bool) -> void
 func _label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	return label
@@ -834,7 +834,7 @@ func _label(text: String, font_size: int, color: Color) -> Label:
 func _card_button(text: String, primary: bool) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.add_theme_font_size_override("font_size", 17)
 	button.add_theme_color_override("font_color", PAPER)
 	button.add_theme_stylebox_override("normal", _flat_box(

@@ -6,6 +6,7 @@ import { create as createFont } from "fontkit";
 import {
   CHUNK_SIZE,
   FALLBACK_CHUNK_KEEP,
+  NATIVE_FONT_NAME,
   buildWrapper,
   chunkFilename,
   collectRuntimeChars,
@@ -16,7 +17,6 @@ const ROOT = join(import.meta.dir, "..");
 const GAME = join(ROOT, "game");
 const SOURCE_FONT = join(import.meta.dir, "fonts/LXGWWenKai-Regular-full.woff2");
 const FONT_DIR = join(GAME, "assets/fonts");
-const MAIN_FONT = join(FONT_DIR, "LXGWWenKai-Regular.woff");
 const FONT_WRAPPER = join(FONT_DIR, "LXGWWenKai-Regular.tres");
 const SOURCE_SHA256 = "e82cd9cfab909e55fcc72adfa7e21eda3b3ebc0a48fe50a57adbf054fb3a0d80";
 const CHECK = process.argv.includes("--check");
@@ -74,6 +74,7 @@ function staleFontFiles(): string[] {
   return readdirSync(FONT_DIR).filter((entry) => {
     if (entry === "OFL.txt" || entry === "LXGWWenKai-Regular.tres") return false;
     const base = entry.replace(/\.import$/, "");
+    if (base === NATIVE_FONT_NAME) return false;
     if (!/^LXGWWenKai-Regular(?:-\d+)?\.(?:woff2|woff|ttf)$/.test(base)) return false;
     return !expected.has(base);
   });

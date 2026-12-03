@@ -1,7 +1,7 @@
 class_name RunMinimap
 extends Control
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const INK := Color(0.018, 0.028, 0.031, 0.94)
 const PAPER := Color("#efe1c2")
 const GOLD := Color("#e1b35a")
@@ -106,7 +106,7 @@ func _draw_panel() -> void:
 	if map_title.is_empty():
 		map_title = Locale.t("hud.minimap")
 	var live_text := Locale.t("hud.live_map")
-	var live_width := UI_FONT.get_string_size(live_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	var live_width := _ui_font.get_string_size(live_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 	# draw_string with width=-1 ignores right alignment; reserve the actual
 	# glyphs and skip this decorative tag when the map only fits its title.
 	var show_live := size.x >= live_width + 74.0
@@ -114,16 +114,16 @@ func _draw_panel() -> void:
 	# 英文标题（如 "Tidal Flats at Night"）较长，按真实字宽自适应，避免被固定宽度裁切。
 	var available := maxf(1.0, size.x - 18.0 - title_room)
 	var title_size := 13
-	while title_size > 9 and UI_FONT.get_string_size(map_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
+	while title_size > 9 and _ui_font.get_string_size(map_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
 		title_size -= 1
 	var shown_title := map_title
-	if UI_FONT.get_string_size(shown_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
-		while not shown_title.is_empty() and UI_FONT.get_string_size(shown_title + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
+	if _ui_font.get_string_size(shown_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
+		while not shown_title.is_empty() and _ui_font.get_string_size(shown_title + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > available:
 			shown_title = shown_title.substr(0, shown_title.length() - 1)
 		shown_title += "…"
-	draw_string(UI_FONT, Vector2(9, 17), shown_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Color(PAPER, 0.94))
+	draw_string(_ui_font, Vector2(9, 17), shown_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, Color(PAPER, 0.94))
 	if show_live:
-		draw_string(UI_FONT, Vector2(size.x - 9.0 - live_width, 17), live_text,
+		draw_string(_ui_font, Vector2(size.x - 9.0 - live_width, 17), live_text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(MUTED, 0.72))
 
 
@@ -353,7 +353,7 @@ func _draw_compass() -> void:
 	draw_circle(center, 6.5, Color(0.03, 0.05, 0.05, 0.64))
 	draw_line(center, center + Vector2(0, -4.5), Color(GOLD, 0.88), 1.2, true)
 	draw_string(
-		UI_FONT,
+		_ui_font,
 		center + Vector2(-3.5, 5.0),
 		Locale.t("hud.north"),
 		HORIZONTAL_ALIGNMENT_LEFT,

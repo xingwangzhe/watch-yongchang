@@ -205,12 +205,21 @@ export function verifyWebExport(
     failures.push(`stale split PCK artifacts must not be published: ${splitResidue.join(", ")}`);
   }
 
+  const contents = pckBytes > 0 ? readPckContents(pckPath) : null;
+  if (contents) {
+    const fontPaths = contents.files.map(({ path }) => path);
+    const nativeFont = fontPaths.find((path) => path.includes("LXGWWenKai-Regular.ttf"));
+    if (nativeFont) failures.push(`index.pck contains the native-only font: ${nativeFont}`);
+    if (!fontPaths.some((path) => path.includes("LXGWWenKai-Regular.woff"))) {
+      failures.push("index.pck is missing the Web font");
+    }
+  }
+
   // release 包不得携带调试内容。debug 产物（--debug）故意保留调试场景，
   // 因此这条断言只对 release 生效。
-  if (options.assertNoDebugContent) {
+  if (options.assertNoDebugContent && contents) {
     // 用 PCK 目录表精确读取，不靠 grep 扫二进制内容：
     // grep 会在「漏」（字符串被切在缓冲区边界）与「误」（a.gd 命中 a.gd.uid）两个方向出错。
-    const contents = readPckContents(pckPath);
     const violations = findPrefixViolations(contents, FORBIDDEN_PCK_PREFIXES);
     for (const entry of violations) {
       failures.push(`index.pck must not contain debug content: ${entry.path} (${entry.size} bytes)`);

@@ -2,7 +2,7 @@ extends Control
 
 const BackdropScript := preload("res://scripts/ui/menu_backdrop.gd")
 const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const ABOUT_BACKDROP := preload("res://assets/ui/menu_backdrop.webp")
 const CREDITS_PATH := "res://data/credits.json"
@@ -422,7 +422,7 @@ func _notification(what: int) -> void:
 
 func _build_theme() -> void:
 	var page_theme := Theme.new()
-	page_theme.default_font = UI_FONT
+	page_theme.default_font = _ui_font
 	page_theme.default_font_size = 18
 	theme = page_theme
 
@@ -915,7 +915,7 @@ func _build_chrome() -> void:
 	var header := Label.new()
 	header.name = "AboutHeader"
 	header.text = Locale.t("about.header")
-	header.add_theme_font_override("font", UI_FONT)
+	header.add_theme_font_override("font", _ui_font)
 	header.add_theme_font_size_override("font_size", 20)
 	header.add_theme_color_override("font_color", GOLD)
 	UILayout.place(header, 42.0, 12.0, 500.0, 24.0)
@@ -924,7 +924,7 @@ func _build_chrome() -> void:
 	var brand := Label.new()
 	brand.name = "AboutBrand"
 	brand.text = ProjectMeta.game_name_en
-	brand.add_theme_font_override("font", UI_FONT)
+	brand.add_theme_font_override("font", _ui_font)
 	brand.add_theme_font_size_override("font_size", 14)
 	brand.add_theme_color_override("font_color", Color(MUTED, 0.62))
 	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -963,7 +963,7 @@ func _build_chrome() -> void:
 	_status = Label.new()
 	_status.name = "ScrollStatus"
 	_status.text = Locale.t("about.auto")
-	_status.add_theme_font_override("font", UI_FONT)
+	_status.add_theme_font_override("font", _ui_font)
 	_status.add_theme_font_size_override("font_size", 14)
 	_status.add_theme_color_override("font_color", Color(GOLD, 0.80))
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -976,7 +976,7 @@ func _build_chrome() -> void:
 	var hint := Label.new()
 	hint.name = "AboutHint"
 	hint.text = Locale.t("about.hint")
-	hint.add_theme_font_override("font", UI_FONT)
+	hint.add_theme_font_override("font", _ui_font)
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color(MUTED, 0.62))
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -987,7 +987,7 @@ func _build_chrome() -> void:
 	_back_button = back
 	back.text = Locale.t("about.return")
 	back.custom_minimum_size = Vector2(166.0, 36.0)
-	back.add_theme_font_override("font", UI_FONT)
+	back.add_theme_font_override("font", _ui_font)
 	back.add_theme_font_size_override("font_size", 15)
 	back.add_theme_color_override("font_color", PAPER)
 	back.add_theme_color_override("font_hover_color", Color("#fff0cf"))
@@ -1215,7 +1215,7 @@ func _create_spec_node(spec: Dictionary) -> Control:
 			label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			label.add_theme_font_override("font", UI_FONT)
+			label.add_theme_font_override("font", _ui_font)
 			label.set_meta("about_font_key", "font_size")
 			label.set_meta("about_base_font_size", int(spec.get("font_size", 18)))
 			label.add_theme_color_override("font_color", spec.get("color", PAPER) as Color)
@@ -1232,7 +1232,7 @@ func _create_spec_node(spec: Dictionary) -> Control:
 				rich_link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				rich_link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				rich_link.mouse_filter = Control.MOUSE_FILTER_PASS
-				rich_link.add_theme_font_override("normal_font", UI_FONT)
+				rich_link.add_theme_font_override("normal_font", _ui_font)
 				rich_link.set_meta("about_font_key", "normal_font_size")
 				rich_link.set_meta("about_base_font_size", maxi(int(spec.get("font_size", 14)), 18))
 				rich_link.tooltip_text = str(spec.get("url", ""))
@@ -1247,7 +1247,7 @@ func _create_spec_node(spec: Dictionary) -> Control:
 			var url := str(spec.get("url", ""))
 			link.tooltip_text = url
 			link.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			link.add_theme_font_override("font", UI_FONT)
+			link.add_theme_font_override("font", _ui_font)
 			link.set_meta("about_font_key", "font_size")
 			link.set_meta("about_base_font_size", int(spec.get("font_size", 14)))
 			link.add_theme_color_override("font_color", Color(GOLD, 0.76))
@@ -1276,7 +1276,7 @@ func _create_spec_node(spec: Dictionary) -> Control:
 			rich.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			rich.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			rich.mouse_filter = Control.MOUSE_FILTER_PASS
-			rich.add_theme_font_override("normal_font", UI_FONT)
+			rich.add_theme_font_override("normal_font", _ui_font)
 			rich.set_meta("about_font_key", "normal_font_size")
 			rich.set_meta("about_base_font_size", 16)
 			rich.set_meta("about_base_bbcode", str(spec.get("bbcode", "")))

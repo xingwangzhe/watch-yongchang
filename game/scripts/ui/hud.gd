@@ -3,7 +3,7 @@ extends CanvasLayer
 
 signal pause_requested
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 const OIL_METER := preload("res://scripts/ui/oil_meter.gd")
 const SCALE_METER := preload("res://scripts/ui/scale_meter.gd")
@@ -799,7 +799,7 @@ func _build() -> void:
 	_pause_button.visible = false
 	_pause_button.focus_mode = Control.FOCUS_NONE
 	_pause_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	_pause_button.add_theme_font_override("font", UI_FONT)
+	_pause_button.add_theme_font_override("font", _ui_font)
 	_pause_button.add_theme_font_size_override("font_size", 16)
 	_pause_button.add_theme_color_override("font_color", PAPER)
 	_pause_button.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -1163,7 +1163,7 @@ func _label(node_name: String, text: String, font_size: int, color: Color) -> La
 	var label := Label.new()
 	label.name = node_name
 	label.text = text
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

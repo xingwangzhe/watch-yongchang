@@ -4,7 +4,7 @@ const BackdropScript := preload("res://scripts/ui/menu_backdrop.gd")
 const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
 const IconChips := preload("res://scripts/ui/icon_chip.gd")
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const ICON_KATANA := preload("res://assets/icons/game_icons/wpn_saber.svg")
 const ICON_SPEAR := preload("res://assets/icons/game_icons/card_spears.svg")
 const ICON_BOW := preload("res://assets/icons/game_icons/card_pocket_bow.svg")
@@ -28,7 +28,7 @@ var _arsenal_labels: Array[Dictionary] = []
 
 func _ready() -> void:
 	var run_theme := Theme.new()
-	run_theme.default_font = UI_FONT
+	run_theme.default_font = _ui_font
 	run_theme.default_font_size = 20
 	UIControls.install(run_theme)
 	theme = run_theme
@@ -61,7 +61,7 @@ func _ready() -> void:
 
 	_title = Label.new()
 	_title.name = "RunTitle"
-	_title.add_theme_font_override("font", UI_FONT)
+	_title.add_theme_font_override("font", _ui_font)
 	_title.add_theme_font_size_override("font_size", 36)
 	_title.add_theme_color_override("font_color", GOLD)
 	column.add_child(_title)
@@ -74,7 +74,7 @@ func _ready() -> void:
 
 	_body = Label.new()
 	_body.name = "RunBody"
-	_body.add_theme_font_override("font", UI_FONT)
+	_body.add_theme_font_override("font", _ui_font)
 	_body.add_theme_font_size_override("font_size", 21)
 	_body.add_theme_color_override("font_color", Color(PAPER, 0.9))
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -83,7 +83,7 @@ func _ready() -> void:
 
 	_arsenal_heading = Label.new()
 	_arsenal_heading.name = "ArsenalHeading"
-	_arsenal_heading.add_theme_font_override("font", UI_FONT)
+	_arsenal_heading.add_theme_font_override("font", _ui_font)
 	_arsenal_heading.add_theme_font_size_override("font_size", 17)
 	_arsenal_heading.add_theme_color_override("font_color", Color(GOLD, 0.92))
 	column.add_child(_arsenal_heading)
@@ -91,7 +91,7 @@ func _ready() -> void:
 
 	_saved = Label.new()
 	_saved.name = "RunSaved"
-	_saved.add_theme_font_override("font", UI_FONT)
+	_saved.add_theme_font_override("font", _ui_font)
 	_saved.add_theme_font_size_override("font_size", 15)
 	_saved.add_theme_color_override("font_color", Color(GOLD, 0.78))
 	column.add_child(_saved)
@@ -104,7 +104,7 @@ func _ready() -> void:
 	column.add_child(footer)
 	_hint = Label.new()
 	_hint.name = "RunHint"
-	_hint.add_theme_font_override("font", UI_FONT)
+	_hint.add_theme_font_override("font", _ui_font)
 	_hint.add_theme_font_size_override("font_size", 14)
 	_hint.add_theme_color_override("font_color", Color(MUTED, 0.7))
 	footer.add_child(_hint)
@@ -114,7 +114,7 @@ func _ready() -> void:
 	_back = Button.new()
 	_back.name = "RunBackButton"
 	_back.custom_minimum_size = Vector2(190.0, 44.0)
-	_back.add_theme_font_override("font", UI_FONT)
+	_back.add_theme_font_override("font", _ui_font)
 	_back.add_theme_font_size_override("font_size", 17)
 	_back.add_theme_color_override("font_color", PAPER)
 	UIControls.apply_compact(_back)

@@ -2,7 +2,7 @@ extends Control
 
 signal closed
 
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const TouchScroll := preload("res://scripts/ui/touch_scroll.gd")
 const VirtualGrid := preload("res://scripts/ui/codex_virtual_grid.gd")
 const PAPER := Color("#efe1c2")
@@ -87,7 +87,7 @@ func _ready() -> void:
 	InputSetup.ensure_defaults()
 	_load_catalog_data()
 	var theme_res := Theme.new()
-	theme_res.default_font = UI_FONT
+	theme_res.default_font = _ui_font
 	theme_res.default_font_size = 18
 	theme = theme_res
 	_build_backdrop()
@@ -756,7 +756,7 @@ func _build_tabs() -> void:
 		button.text = label
 		button.focus_mode = Control.FOCUS_ALL
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_override("font", UI_FONT)
+		button.add_theme_font_override("font", _ui_font)
 		button.add_theme_font_size_override("font_size", 14)
 		button.add_theme_constant_override("outline_size", 1)
 		button.add_theme_color_override("font_outline_color", INK)
@@ -3051,7 +3051,7 @@ func _return_to_menu() -> void:
 func _label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UI_FONT)
+	label.add_theme_font_override("font", _ui_font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_constant_override("outline_size", 2)
@@ -3065,7 +3065,7 @@ func _button(text: String, primary: bool) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_ALL
-	button.add_theme_font_override("font", UI_FONT)
+	button.add_theme_font_override("font", _ui_font)
 	button.add_theme_font_size_override("font_size", 15)
 	button.add_theme_constant_override("outline_size", 1)
 	button.add_theme_color_override("font_outline_color", INK)

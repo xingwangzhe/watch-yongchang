@@ -44,7 +44,8 @@ enabled=PackedStringArray("res://addons/gut/plugin.cfg", "res://addons/godot_mcp
 
 [gui]
 
-theme/custom_font="res://assets/fonts/LXGWWenKai-Regular.tres"
+theme/custom_font="res://assets/fonts/LXGWWenKai-Regular.ttf"
+theme/custom_font.web="res://assets/fonts/LXGWWenKai-Regular.tres"
 
 [input_devices]
 

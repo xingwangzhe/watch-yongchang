@@ -4,7 +4,7 @@ extends Node
 ## 性能约定：全部视觉层用预分配 Dictionary 池，由 Battlefield._draw() 委托绘制；
 ## 命中时零节点创建、零材质创建、零资源加载。HitData 也走池。
 
-const UI_FONT = preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const MAX_CACHED_HIT_DATA := 256
 
 signal hit_processed(position: Vector2, damage: float, critical: bool, weight: int)
@@ -392,7 +392,7 @@ func _draw_numbers(canvas: Node2D) -> void:
 		var size := config.number_crit_font_size if bool(entry["critical"]) else config.number_font_size
 		var color := entry["color"] as Color
 		canvas.draw_string(
-			UI_FONT,
+			_ui_font,
 			entry["pos"] as Vector2,
 			str(entry["text"]),
 			HORIZONTAL_ALIGNMENT_CENTER,

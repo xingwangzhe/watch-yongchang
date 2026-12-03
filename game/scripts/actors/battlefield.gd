@@ -38,7 +38,7 @@ const TOWER_FOOT_OFFSET := 0.18
 const ENEMY_DEPTH_BAND_COUNT := 7
 const ENEMY_DEPTH_BAND_HEIGHT := 160.0
 const TOWER_PROJECTILE_KIND := "crossbow_bolt"
-const UI_FONT := preload("res://assets/fonts/LXGWWenKai-Regular.tres")
+var _ui_font: Font = ThemeDB.fallback_font
 const PAPER := Color("#efe1c2")
 const GOLD := Color("#e1b35a")
 const TOWER_REBUILD_DELAY := 26.0
@@ -3595,7 +3595,7 @@ func _draw_floaters() -> void:
 		var size := 20 if bool(floater.get("critical", false)) else 15
 		var color := floater["color"] as Color
 		draw_string(
-			UI_FONT,
+			_ui_font,
 			floater["pos"] as Vector2,
 			str(floater["text"]),
 			HORIZONTAL_ALIGNMENT_CENTER,
