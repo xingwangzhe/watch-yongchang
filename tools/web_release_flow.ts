@@ -118,9 +118,32 @@ export async function exerciseWebFlow(page: Page, output: (label: string, detail
   await visible("下一句");
   await key("Escape");
   await until("story closed", (flow) => !flow.buttons.some((button) => matches(button, "下一句")));
-  const beforeMove = await until("battle player", (flow) => !!flow.position);
-  await key("d", 850);
-  await until("battle player moved", (flow) => !!flow.position && Math.abs(flow.position[0] - beforeMove.position![0]) > 12);
+  const frameProbe = await page.evaluateHandle(() => {
+    const intervals: number[] = [];
+    let previous: number | undefined;
+    let request = requestAnimationFrame(function sample(now) {
+      if (previous !== undefined) intervals.push(now - previous);
+      previous = now;
+      request = requestAnimationFrame(sample);
+    });
+    return { stop: () => { cancelAnimationFrame(request); return intervals; } };
+  });
+  let intervals: number[];
+  try {
+    for (const [direction, axis, sign] of [["d", 0, 1], ["a", 0, -1], ["s", 1, 1], ["w", 1, -1]] as const) {
+      const before = (await until("battle player", (flow) => !!flow.position)).position!;
+      await key(direction, 650);
+      await until(`battle player moved ${direction.toUpperCase()}`, (flow) =>
+        !!flow.position && sign * (flow.position[axis] - before[axis]) > 12);
+    }
+  } finally {
+    intervals = await frameProbe.evaluate((probe) => probe.stop());
+    await frameProbe.dispose();
+  }
+  intervals.sort((a, b) => a - b);
+  if (intervals.length === 0) throw new Error("No browser frame samples during WASD movement");
+  const percentile = (p: number) => intervals[Math.floor((intervals.length - 1) * p)].toFixed(2);
+  output("web-movement", `WASD verified, ${intervals.length} rAF intervals, p50 ${percentile(0.50)} ms, p95 ${percentile(0.95)} ms, p99 ${percentile(0.99)} ms, >50 ms ${intervals.filter((ms) => ms > 50).length}`);
   await key("Escape");
   await visible("继续守夜");
   await clickTo("重播守夜教程", "跳过教程");
