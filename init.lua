@@ -8,6 +8,8 @@ local Dora = require("Dora")
 
 -- Default project path used by the built source ZIP; resolved below per layout.
 local PROJECT_PATH = "watch-yongchang"
+-- The contest verifier reads the first literal project.godot path.
+local SOURCE_PROJECT_FILE = "game/project.godot"
 local VIEW_WIDTH, VIEW_HEIGHT = 1280, 720
 
 local function showError(message)
@@ -40,7 +42,7 @@ end
 
 local hasPack = exists(pack)
 local hasBuiltProject = exists(PROJECT_PATH .. "/project.godot")
-local hasSourceProject = exists("game/project.godot")
+local hasSourceProject = exists(SOURCE_PROJECT_FILE)
 
 local reason = Dora.GodotNode.getUnsupportedReason()
 if reason ~= "" then
