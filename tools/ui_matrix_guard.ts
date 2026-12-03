@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -7,13 +7,12 @@ import { join } from "node:path";
  * ui_matrix_probe.gd 会在多种分辨率下渲染 HUD、菜单、图鉴、序章、
  * 升级、暂停、结算等界面并截图。本守卫检查：
  *   1. 每个「分辨率 × 用例」都产出了截图；
- *   2. 截图为非空 PNG（避免截到纯黑/空白图）；
+ *   2. 截图为有效 PNG，且实际尺寸与矩阵一致；
  *   3. 关键用例（关于页、主菜单、HUD）确实被覆盖。
  *
  * 用法：bun tools/ui_matrix_guard.ts <截图输出目录>
  */
 
-const ROOT = join(import.meta.dir, "..");
 const MATRIX_CASES = [
   "main_menu", "menu_settings", "menu_controls", "character_select", "codex", "about",
   "prologue", "shop", "pause", "result_victory", "result_defeat", "hud_standard",
@@ -27,14 +26,16 @@ const REQUIRED_CASES = ["main_menu", "about", "hud_standard", "hud_boss", "codex
 /** PNG 小于该字节数视为空白/无效渲染。 */
 const MIN_PNG_BYTES = 1024;
 
-function isPng(path: string): boolean {
-  const fd = require("node:fs").openSync(path, "r");
+function pngSize(path: string): string | null {
+  const fd = openSync(path, "r");
   try {
-    const header = Buffer.alloc(8);
-    require("node:fs").readSync(fd, header, 0, 8, 0);
-    return header.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const header = Buffer.alloc(24);
+    if (readSync(fd, header, 0, header.length, 0) !== header.length ||
+        !header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ||
+        header.toString("ascii", 12, 16) !== "IHDR") return null;
+    return `${header.readUInt32BE(16)}x${header.readUInt32BE(20)}`;
   } finally {
-    require("node:fs").closeSync(fd);
+    closeSync(fd);
   }
 }
 
@@ -60,9 +61,9 @@ function main(): void {
         failures.push(`suspiciously small screenshot (${bytes} bytes): ${file}`);
         continue;
       }
-      if (!isPng(path)) {
-        failures.push(`not a valid PNG: ${file}`);
-      }
+      const actual = pngSize(path);
+      if (actual === null) failures.push(`not a valid PNG: ${file}`);
+      else if (actual !== size) failures.push(`wrong dimensions: ${file} is ${actual}; expected ${size}`);
     }
   }
 

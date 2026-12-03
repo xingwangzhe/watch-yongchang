@@ -321,15 +321,7 @@ func _build_mobile_footer() -> void:
 
 
 func _responsive_screen_size(viewport_size: Vector2) -> Vector2:
-	if OS.has_feature("web"):
-		var raw := str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true))
-		var parsed: Variant = GameSettings.parse_web_json(raw)
-		if parsed is Array and (parsed as Array).size() >= 2:
-			var values: Array = parsed
-			if float(values[0]) > 0.0 and float(values[1]) > 0.0:
-				return Vector2(float(values[0]), float(values[1]))
-	var window_size := DisplayServer.window_get_size()
-	return window_size if window_size.x > 0.0 and window_size.y > 0.0 else viewport_size
+	return UILayout.screen_size(viewport_size)
 
 
 func _apply_responsive_layout() -> void:
@@ -562,9 +554,10 @@ func _apply_compact_landscape_layout(
 	_panels.offset_top = top + UILayout.display_units(42.0, scale)
 	_panels.offset_bottom = -bottom
 	_panels.add_theme_constant_override("separation", roundi(UILayout.display_units(10.0, scale)))
-	_character_panel.custom_minimum_size.x = UILayout.display_units(
-		clampf(screen_size.x * 0.36, 280.0, 340.0),
-		scale
+	var panel_width := maxf(1.0, viewport_size.x - left - right)
+	_character_panel.size_flags_horizontal = Control.SIZE_FILL
+	_character_panel.custom_minimum_size.x = minf(
+		UILayout.display_units(340.0, scale), panel_width * 0.38
 	)
 	_set_compact_roster(true, scale)
 	var character_style := _character_panel.get_theme_stylebox("panel") as StyleBoxTexture

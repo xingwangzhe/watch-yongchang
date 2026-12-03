@@ -3130,13 +3130,7 @@ func _layout_pause_overlay() -> void:
 	if not is_instance_valid(_pause_panel):
 		return
 	var viewport_size := get_viewport_rect().size
-	var screen_size := Vector2(DisplayServer.window_get_size())
-	if OS.has_feature("web"):
-		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
-		if parsed is Array and (parsed as Array).size() >= 2:
-			screen_size = Vector2(float(parsed[0]), float(parsed[1]))
-	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
-		screen_size = viewport_size
+	var screen_size := UILayout.screen_size(viewport_size)
 	_layout_pause_overlay_for(viewport_size, screen_size, UILayout.safe_area_insets())
 
 
@@ -3321,15 +3315,7 @@ func _layout_result_overlay() -> void:
 	if not is_instance_valid(_result_panel):
 		return
 	var viewport_size := get_viewport_rect().size
-	var screen_size := Vector2(DisplayServer.window_get_size())
-	if OS.has_feature("web"):
-		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval(
-			"JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true
-		)))
-		if parsed is Array and (parsed as Array).size() >= 2:
-			screen_size = Vector2(float(parsed[0]), float(parsed[1]))
-	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
-		screen_size = viewport_size
+	var screen_size := UILayout.screen_size(viewport_size)
 	_layout_result_overlay_for(viewport_size, screen_size, UILayout.safe_area_insets())
 
 

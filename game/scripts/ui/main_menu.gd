@@ -127,16 +127,7 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 	if not is_instance_valid(_start_button) or not _start_button.is_inside_tree():
 		return
 	var viewport_size := viewport_override if viewport_override.x > 0.0 and viewport_override.y > 0.0 else get_viewport_rect().size
-	var size := size_override
-	if size.x <= 0.0 or size.y <= 0.0:
-		if OS.has_feature("web"):
-			var screen_value: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
-			if screen_value is Array and (screen_value as Array).size() >= 2:
-				size = Vector2(float(screen_value[0]), float(screen_value[1]))
-		if size.x <= 0.0 or size.y <= 0.0:
-			size = Vector2(DisplayServer.window_get_size())
-	if size.x <= 0.0 or size.y <= 0.0:
-		size = viewport_size
+	var size := size_override if size_override.x > 0.0 and size_override.y > 0.0 else UILayout.screen_size(viewport_size)
 	if UILayout.is_compact_landscape(size):
 		_apply_compact_landscape_layout(viewport_size, size)
 		return

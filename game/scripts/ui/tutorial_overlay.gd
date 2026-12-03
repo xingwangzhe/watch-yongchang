@@ -155,13 +155,7 @@ func _refresh(_code: String = "") -> void:
 
 func _apply_responsive_layout() -> void:
 	var viewport_size := get_viewport_rect().size
-	var screen_size := viewport_size if DisplayServer.get_name() == "headless" else Vector2(get_window().size)
-	if OS.has_feature("web"):
-		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true)))
-		if parsed is Array and (parsed as Array).size() >= 2:
-			screen_size = Vector2(float(parsed[0]), float(parsed[1]))
-	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
-		screen_size = viewport_size
+	var screen_size := UILayout.screen_size(viewport_size)
 	_apply_responsive_layout_for(viewport_size, screen_size, UILayout.safe_area_insets())
 
 

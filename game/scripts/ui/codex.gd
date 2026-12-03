@@ -629,48 +629,11 @@ func _apply_detail_layout(
 
 
 func _display_size() -> Vector2:
-	if GameSettings.is_web_platform():
-		var raw := str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true))
-		var parsed: Variant = GameSettings.parse_web_json(raw)
-		if parsed is Array and (parsed as Array).size() >= 2:
-			return Vector2(float(parsed[0]), float(parsed[1]))
-	var window_size := Vector2(DisplayServer.window_get_size())
-	if window_size.x > 0.0 and window_size.y > 0.0:
-		return window_size
-	return get_viewport_rect().size
+	return UILayout.screen_size(get_viewport_rect().size)
 
 
 func _read_safe_area_insets() -> Vector4:
-	if GameSettings.is_web_platform():
-		var raw := str(JavaScriptBridge.eval(
-			"""(() => {
-				const e = document.createElement('div');
-				e.style.cssText = 'position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);visibility:hidden;pointer-events:none';
-				document.body.appendChild(e);
-				const s = getComputedStyle(e);
-				const v = [s.paddingLeft, s.paddingTop, s.paddingRight, s.paddingBottom].map(x => parseFloat(x) || 0);
-				e.remove();
-				return JSON.stringify(v);
-			})()""",
-			true
-		))
-		var parsed: Variant = GameSettings.parse_web_json(raw)
-		if parsed is Array and (parsed as Array).size() >= 4:
-			return Vector4(float(parsed[0]), float(parsed[1]), float(parsed[2]), float(parsed[3]))
-		return Vector4.ZERO
-	var window_size := DisplayServer.window_get_size()
-	if window_size.x <= 0 or window_size.y <= 0:
-		return Vector4.ZERO
-	var window_rect := Rect2i(DisplayServer.window_get_position(), window_size)
-	var inner := Rect2(DisplayServer.get_display_safe_area()).intersection(Rect2(window_rect))
-	if inner.size.x <= 0.0 or inner.size.y <= 0.0:
-		return Vector4.ZERO
-	return Vector4(
-		maxf(0.0, inner.position.x - window_rect.position.x),
-		maxf(0.0, inner.position.y - window_rect.position.y),
-		maxf(0.0, window_rect.end.x - inner.end.x),
-		maxf(0.0, window_rect.end.y - inner.end.y)
-	)
+	return UILayout.safe_area_insets()
 
 
 func _valid_tab(tab_id: String) -> bool:

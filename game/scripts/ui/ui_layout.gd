@@ -74,6 +74,58 @@ static func anchor(node: Control, ax: float, ay: float) -> void:
 	)
 
 
+## CSS pixels on Web, density-independent units on phones, window units on desktop.
+static func screen_size(fallback: Vector2) -> Vector2:
+	if OS.has_feature("web"):
+		var raw := str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true))
+		var parsed: Variant = GameSettings.parse_web_json(raw)
+		if parsed is Array and parsed.size() >= 2:
+			var size := Vector2(float(parsed[0]), float(parsed[1]))
+			if size.x > 0.0 and size.y > 0.0:
+				return size
+	if DisplayServer.get_name() == "headless":
+		return fallback
+	return logical_window_size(Vector2(DisplayServer.window_get_size()), _native_density(), fallback)
+
+
+static func logical_window_size(window_size: Vector2, density: float, fallback: Vector2) -> Vector2:
+	if window_size.x <= 0.0 or window_size.y <= 0.0:
+		return fallback
+	return window_size / maxf(1.0, density)
+
+
+static func _native_density() -> float:
+	if OS.has_feature("android"):
+		# Android's screen_get_scale() is capped for the editor viewport; densityDpi is not.
+		return maxf(1.0, DisplayServer.screen_get_dpi(DisplayServer.SCREEN_OF_MAIN_WINDOW) / 160.0)
+	if OS.has_feature("ios"):
+		return maxf(1.0, DisplayServer.screen_get_scale(DisplayServer.SCREEN_OF_MAIN_WINDOW))
+	return 1.0
+
+
+## Position relative to the parent instead of a fixed design canvas.
+static func place_anchored(node: Control, point: Vector2, alignment: Vector2, size: Vector2, inset: Vector2) -> void:
+	node.anchor_left = point.x
+	node.anchor_right = point.x
+	node.anchor_top = point.y
+	node.anchor_bottom = point.y
+	node.grow_horizontal = _grow_direction(alignment.x)
+	node.grow_vertical = _grow_direction(alignment.y)
+	var origin := inset - size * alignment
+	node.offset_left = origin.x
+	node.offset_top = origin.y
+	node.offset_right = origin.x + size.x
+	node.offset_bottom = origin.y + size.y
+
+
+static func _grow_direction(alignment: float) -> Control.GrowDirection:
+	if alignment >= 1.0:
+		return Control.GROW_DIRECTION_BEGIN
+	if alignment <= 0.0:
+		return Control.GROW_DIRECTION_END
+	return Control.GROW_DIRECTION_BOTH
+
+
 ## Convert CSS/display pixel measurements to the project's logical 1280x720 design units.
 ## Godot canvas stretch scales the logical viewport down on narrow portrait screens.
 static func display_scale(viewport_size: Vector2, screen_size: Vector2) -> float:
@@ -102,7 +154,7 @@ static func is_compact_landscape(screen_size: Vector2) -> bool:
 	)
 
 
-## Read CSS safe-area values on Web and the display safe rectangle on native platforms.
+## Insets in the same logical units as screen_size().
 static func safe_area_insets() -> Vector4:
 	if OS.has_feature("web"):
 		var raw := str(JavaScriptBridge.eval(
@@ -133,7 +185,7 @@ static func safe_area_insets() -> Vector4:
 		maxf(0.0, inner.position.y - window_rect.position.y),
 		maxf(0.0, window_rect.end.x - inner.end.x),
 		maxf(0.0, window_rect.end.y - inner.end.y)
-	)
+	) / _native_density()
 
 
 ## Apply a device-pixel font scale while retaining the unscaled theme values.

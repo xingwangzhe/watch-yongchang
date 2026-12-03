@@ -96,17 +96,7 @@ func _apply_responsive_layout() -> void:
 
 
 func _display_size() -> Vector2:
-	if GameSettings.is_web_platform():
-		var raw := str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true))
-		var parsed: Variant = GameSettings.parse_web_json(raw)
-		if parsed is Array and (parsed as Array).size() >= 2:
-			var values: Array = parsed
-			if float(values[0]) > 0.0 and float(values[1]) > 0.0:
-				return Vector2(float(values[0]), float(values[1]))
-	var window_size := Vector2(DisplayServer.window_get_size())
-	if window_size.x > 0.0 and window_size.y > 0.0:
-		return window_size
-	return _root.get_viewport_rect().size
+	return UILayout.screen_size(_root.get_viewport_rect().size)
 
 
 func _apply_responsive_layout_for(
@@ -149,7 +139,7 @@ func _apply_responsive_layout_for(
 		UILayout.place(_root.get_node("TopLeftChip"), 14, 10, 292, 54)
 		UILayout.place(_root.get_node("AttackModeChip"), 14, 72, 292, 42)
 		UILayout.place(_root.get_node("TimerChip"), 520, 10, 240, 50, 0.5, 0.0)
-		UILayout.place(_root.get_node("ScoreChip"), 846, 10, 198, 52)
+		UILayout.place_anchored(_root.get_node("ScoreChip"), Vector2.RIGHT, Vector2.RIGHT, Vector2(198, 52), Vector2(-236, 10))
 		_minimap.visible = true
 		_minimap.custom_minimum_size = Vector2(212, 144)
 		UILayout.place(_minimap, 1054, 10, 212, 144, 1.0, 0.0)
@@ -319,13 +309,14 @@ func _apply_compact_landscape_layout(
 	var margin := 8.0
 	var gap := 6.0
 	var top := margin + safe_insets.y
-	var health_width := clampf(screen_size.x * 0.34, 236.0, 330.0)
+	var available_width := maxf(1.0, screen_size.x - safe_insets.x - safe_insets.z - margin * 2.0)
+	var health_width := minf(clampf(available_width * 0.34, 184.0, 330.0), available_width * 0.38)
 	var health_height := 50.0
-	var timer_width := clampf(screen_size.x * 0.18, 130.0, 180.0)
+	var timer_width := minf(clampf(available_width * 0.18, 106.0, 180.0), available_width * 0.23)
 	var timer_height := 48.0
-	var attack_width := clampf(screen_size.x * 0.24, 190.0, 250.0)
+	var attack_width := minf(clampf(available_width * 0.24, 152.0, 250.0), available_width * 0.33)
 	var attack_height := 38.0
-	var score_width := clampf(screen_size.x * 0.27, 214.0, 280.0)
+	var score_width := minf(clampf(available_width * 0.30, 236.0, 300.0), available_width * 0.43)
 	var score_height := 64.0
 	var pause_size := 44.0
 	UILayout.place(
@@ -335,12 +326,10 @@ func _apply_compact_landscape_layout(
 		UILayout.display_units(health_width, scale),
 		UILayout.display_units(health_height, scale)
 	)
-	UILayout.place(
-		_root.get_node("TimerChip"),
-		UILayout.display_units((screen_size.x - timer_width) * 0.5 + safe_insets.x * 0.5 - safe_insets.z * 0.5, scale),
-		UILayout.display_units(top, scale),
-		UILayout.display_units(timer_width, scale),
-		UILayout.display_units(timer_height, scale)
+	UILayout.place_anchored(
+		_root.get_node("TimerChip"), Vector2(0.5, 0.0), Vector2(0.5, 0.0),
+		Vector2(timer_width, timer_height) / scale,
+		Vector2((safe_insets.x - safe_insets.z) * 0.5, top) / scale
 	)
 	var show_touch_pause := (
 		GameSettings.touch_hud_enabled
@@ -348,12 +337,9 @@ func _apply_compact_landscape_layout(
 	)
 	_pause_button.visible = show_touch_pause
 	_pause_button.custom_minimum_size = Vector2.ONE * UILayout.display_units(pause_size, scale)
-	UILayout.place(
-		_pause_button,
-		UILayout.display_units(screen_size.x - margin - safe_insets.z - pause_size, scale),
-		UILayout.display_units(top, scale),
-		UILayout.display_units(pause_size, scale),
-		UILayout.display_units(pause_size, scale)
+	UILayout.place_anchored(
+		_pause_button, Vector2.RIGHT, Vector2.RIGHT,
+		Vector2.ONE * pause_size / scale, Vector2(-margin - safe_insets.z, top) / scale
 	)
 	var second_row := top + maxf(health_height, timer_height) + gap
 	var attack_x := margin + safe_insets.x
@@ -365,12 +351,10 @@ func _apply_compact_landscape_layout(
 		UILayout.display_units(attack_width, scale),
 		UILayout.display_units(attack_height, scale)
 	)
-	UILayout.place(
-		_root.get_node("ScoreChip"),
-		UILayout.display_units(score_x, scale),
-		UILayout.display_units(second_row, scale),
-		UILayout.display_units(score_width, scale),
-		UILayout.display_units(score_height, scale)
+	UILayout.place_anchored(
+		_root.get_node("ScoreChip"), Vector2.RIGHT, Vector2.RIGHT,
+		Vector2(score_width, score_height) / scale,
+		Vector2(-margin - safe_insets.z, second_row) / scale
 	)
 	_root.get_node("OilChip").visible = false
 	_root.get_node("ScaleChip").visible = false
@@ -381,24 +365,19 @@ func _apply_compact_landscape_layout(
 		UILayout.display_units(minimap_width, scale),
 		UILayout.display_units(minimap_height, scale)
 	)
-	UILayout.place(
-		_minimap,
-		UILayout.display_units(screen_size.x - margin - safe_insets.z - minimap_width, scale),
-		UILayout.display_units(second_row + score_height + gap, scale),
-		UILayout.display_units(minimap_width, scale),
-		UILayout.display_units(minimap_height, scale)
+	UILayout.place_anchored(
+		_minimap, Vector2.RIGHT, Vector2.RIGHT, Vector2(minimap_width, minimap_height) / scale,
+		Vector2(-margin - safe_insets.z, second_row + score_height + gap) / scale
 	)
-	var weapon_width := minf(screen_size.x - (margin + safe_insets.x) * 2.0, 620.0)
+	var weapon_width := minf(available_width, 620.0)
 	var weapon_height := 46.0
 	var weapon_row := _root.get_node("WeaponRow") as Control
 	weapon_row.visible = true
 	weapon_row.scale = Vector2.ONE
-	UILayout.place(
-		weapon_row,
-		UILayout.display_units((screen_size.x - weapon_width) * 0.5, scale),
-		viewport_size.y - UILayout.display_units(margin + safe_insets.w + weapon_height, scale),
-		UILayout.display_units(weapon_width, scale),
-		UILayout.display_units(weapon_height, scale)
+	UILayout.place_anchored(
+		weapon_row, Vector2(0.5, 1.0), Vector2(0.5, 1.0),
+		Vector2(weapon_width, weapon_height) / scale,
+		Vector2((safe_insets.x - safe_insets.z) * 0.5, -margin - safe_insets.w) / scale
 	)
 	weapon_row.add_theme_constant_override("separation", roundi(UILayout.display_units(4.0, scale)))
 	for slot in _weapon_slots:

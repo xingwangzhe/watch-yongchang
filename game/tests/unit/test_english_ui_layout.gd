@@ -157,6 +157,57 @@ func test_english_character_select_copy_fits_for_every_choice() -> void:
 		await wait_process_frames(1)
 
 
+func test_high_density_mobile_uses_logical_breakpoints() -> void:
+	var phone := UILayout.logical_window_size(Vector2(2400, 1080), 2.625, Vector2.ZERO)
+	assert_true(UILayout.is_compact_landscape(phone))
+	assert_false(UILayout.is_compact_landscape(Vector2(2400, 1080)))
+	assert_false(UILayout.is_compact_landscape(
+		UILayout.logical_window_size(Vector2(2732, 2048), 2.0, Vector2.ZERO)
+	))
+	var portrait := UILayout.logical_window_size(Vector2(1080, 2400), 2.625, Vector2.ZERO)
+	assert_gt(portrait.y, portrait.x)
+	assert_false(UILayout.is_compact_landscape(portrait))
+	assert_eq(UILayout.logical_window_size(Vector2.ZERO, 0.0, Vector2(800, 600)), Vector2(800, 600))
+
+
+func test_hud_timer_and_score_do_not_collide_on_phone_or_ultrawide() -> void:
+	var viewport := get_viewport()
+	var original: Vector2i = viewport.size
+	var phone := UILayout.logical_window_size(Vector2(2400, 1080), 2.625, Vector2.ZERO)
+	var hud := RunHUD.new()
+	add_child_autofree(hud)
+	await wait_process_frames(2)
+	for display_size in [Vector2(640, 360), phone, Vector2(1920, 1080), Vector2(2560, 1080)]:
+		var logical := _logical_viewport(display_size)
+		viewport.size = Vector2i(logical)
+		await wait_process_frames(2)
+		hud._apply_responsive_layout_for(logical, display_size, Vector4(12, 0, 6, 0))
+		await wait_process_frames(2)
+		var timer := hud.find_child("TimerChip", true, false) as Control
+		var score := hud.find_child("ScoreChip", true, false) as Control
+		assert_false(timer.get_global_rect().intersects(score.get_global_rect()), "timer and score at %s" % display_size)
+		assert_eq(hud._move_hint.visible, not UILayout.is_compact_landscape(display_size))
+	viewport.size = original
+
+
+func test_touch_targets_stay_separate_on_short_landscape_phone() -> void:
+	var touch := TouchControls.new()
+	add_child_autofree(touch)
+	await wait_process_frames(1)
+	for display in [Vector2(640, 360), Vector2(866, 363), Vector2(932, 430)]:
+		var logical := _logical_viewport(display)
+		touch._layout_for(logical, display)
+		assert_gte(
+			touch._attack_center.distance_to(touch._dash_center),
+			touch.attack_radius + touch.dash_radius
+		)
+		assert_gte(
+			touch._attack_center.distance_to(touch._auto_center),
+			touch.attack_radius + touch.auto_radius
+		)
+		assert_lte(touch._attack_center.x + touch.attack_radius, logical.x)
+
+
 func test_english_hud_fits_with_long_weapon_and_retinue_names() -> void:
 	var original_viewport_size: Vector2i = get_viewport().size
 	get_viewport().size = Vector2i(DESIGN_W, DESIGN_H)

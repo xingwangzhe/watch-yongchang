@@ -138,3 +138,23 @@ func test_interacting_outside_marker_range_gives_recoverable_bilingual_feedback(
 	Locale.set_language("en", false)
 	assert_false(Locale.t("prologue.too_far").is_empty())
 	Locale.set_language(original_language, false)
+
+
+func test_compact_prologue_skip_stays_at_right_and_is_tappable() -> void:
+	var viewport := get_viewport()
+	var original: Vector2i = viewport.size
+	viewport.size = Vector2i(1600, 720)
+	var scene := load("res://scenes/prologue.tscn") as PackedScene
+	var prologue := scene.instantiate()
+	add_child_autofree(prologue)
+	await wait_process_frames(2)
+	var logical := Vector2(1600, 720)
+	var display := Vector2(844, 390)
+	prologue.call("_apply_ui_layout", logical, display)
+	await wait_process_frames(2)
+	var skip := prologue.get("_skip") as Button
+	var title := prologue.get("_title_label") as Label
+	assert_gt(skip.get_global_rect().position.x, logical.x * 0.7)
+	assert_gte(skip.size.y * display.y / logical.y, 43.0)
+	assert_false(skip.get_global_rect().intersects(title.get_global_rect()))
+	viewport.size = original

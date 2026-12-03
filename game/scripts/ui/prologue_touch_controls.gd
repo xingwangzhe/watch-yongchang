@@ -54,11 +54,7 @@ func _apply_layout(view_size: Vector2, css_size: Vector2) -> void:
 
 
 func _css_view_size() -> Vector2:
-	if OS.has_feature("web"):
-		var parsed: Variant = GameSettings.parse_web_json(str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth, window.innerHeight])", true)))
-		if parsed is Array and (parsed as Array).size() >= 2:
-			return Vector2(float(parsed[0]), float(parsed[1]))
-	return Vector2(get_window().size)
+	return UILayout.screen_size(get_viewport().get_visible_rect().size)
 
 
 func _input(event: InputEvent) -> void:

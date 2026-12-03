@@ -42,6 +42,7 @@ func _run() -> void:
 
 	var packed := load(LAB_SCENE) as PackedScene
 	for size in sizes:
+		root.size = size
 		await process_frame
 		await create_timer(0.25).timeout
 		print(
@@ -51,6 +52,10 @@ func _run() -> void:
 				DisplayServer.window_get_size().x, DisplayServer.window_get_size().y
 			]
 		)
+		if DisplayServer.window_get_size() != size:
+			push_error("UI matrix window did not reach the requested size: %s" % size)
+			quit(1)
+			return
 		var lab := packed.instantiate() as Control
 		root.add_child(lab)
 		await process_frame

@@ -122,17 +122,7 @@ func _default_visible() -> bool:
 
 
 func _display_size() -> Vector2:
-	if OS.has_feature("web"):
-		var raw := str(JavaScriptBridge.eval("JSON.stringify([window.innerWidth || 0, window.innerHeight || 0])", true))
-		var parsed: Variant = GameSettings.parse_web_json(raw) if not raw.is_empty() else null
-		if parsed is Array and (parsed as Array).size() >= 2:
-			var values: Array = parsed
-			if float(values[0]) > 0.0 and float(values[1]) > 0.0:
-				return Vector2(float(values[0]), float(values[1]))
-	var window_size := Vector2(DisplayServer.window_get_size())
-	if window_size.x > 0.0 and window_size.y > 0.0:
-		return window_size
-	return get_viewport_rect().size
+	return UILayout.screen_size(get_viewport_rect().size)
 
 
 func _apply_visibility() -> void:
@@ -165,54 +155,14 @@ func _on_resized() -> void:
 
 
 func _update_safe_area() -> void:
-	if not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")):
-		_safe_left = 0.0
-		_safe_top = 0.0
-		_safe_right = 0.0
-		_safe_bottom = 0.0
-		return
-	# Browser CSS env() insets are needed for phones with a notch or home indicator.
-	if OS.has_feature("web"):
-		var raw_insets: Variant = JavaScriptBridge.eval(
-			"""(() => {
-				const probe = document.createElement('div');
-				probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box';
-				document.body.appendChild(probe);
-				const style = getComputedStyle(probe);
-				const values = [style.paddingLeft, style.paddingTop, style.paddingRight, style.paddingBottom, window.innerWidth, window.innerHeight].map(value => parseFloat(value));
-				probe.remove();
-				return JSON.stringify(values);
-			})()""",
-			true
-		)
-		var parsed: Variant = GameSettings.parse_web_json(str(raw_insets))
-		if parsed is Array and parsed.size() >= 6:
-			var values: Array = parsed
-			var viewport_size := get_viewport_rect().size
-			var scale_x := viewport_size.x / maxf(1.0, float(values[4]))
-			var scale_y := viewport_size.y / maxf(1.0, float(values[5]))
-			_safe_left = float(values[0]) * scale_x
-			_safe_top = float(values[1]) * scale_y
-			_safe_right = float(values[2]) * scale_x
-			_safe_bottom = float(values[3]) * scale_y
-		else:
-			_safe_left = 0.0
-			_safe_top = 0.0
-			_safe_right = 0.0
-			_safe_bottom = 0.0
-		return
-	var safe_area := DisplayServer.get_display_safe_area()
 	var viewport_size := get_viewport_rect().size
-	var win_size := Vector2(DisplayServer.window_get_size().x, DisplayServer.window_get_size().y)
-
-	# Convert screen pixels to UI units
-	var scale_x := viewport_size.x / win_size.x if win_size.x > 0 else 1.0
-	var scale_y := viewport_size.y / win_size.y if win_size.y > 0 else 1.0
-
-	_safe_left = safe_area.position.x * scale_x
-	_safe_top = safe_area.position.y * scale_y
-	_safe_right = (win_size.x - safe_area.end.x) * scale_x
-	_safe_bottom = (win_size.y - safe_area.end.y) * scale_y
+	var display := _display_size()
+	var insets := UILayout.safe_area_insets() if OS.has_feature("mobile") or OS.has_feature("web") else Vector4.ZERO
+	var scale := viewport_size / display.max(Vector2.ONE)
+	_safe_left = insets.x * scale.x
+	_safe_top = insets.y * scale.y
+	_safe_right = insets.z * scale.x
+	_safe_bottom = insets.w * scale.y
 
 
 func _on_orientation_changed(orientation: int) -> void:
@@ -255,15 +205,17 @@ func _layout() -> void:
 func _layout_for(viewport_size: Vector2, display_size: Vector2) -> void:
 	var scale_x := viewport_size.x / maxf(1.0, display_size.x)
 	var scale_y := viewport_size.y / maxf(1.0, display_size.y)
+	var safe_w := maxf(1.0, viewport_size.x - _safe_left - _safe_right)
+	var safe_h := maxf(1.0, viewport_size.y - _safe_top - _safe_bottom)
+	var portrait := viewport_size.y > viewport_size.x
 	ui_scale = clampf(minf(scale_x, scale_y), MIN_UI_SCALE, 6.0)
+	if not portrait:
+		# Density can make the nominal touch circles too large on a short screen.
+		# Size from the usable height so the attack and dash hit targets stay separate.
+		ui_scale = minf(ui_scale, safe_h * 0.115 / JOYSTICK_RADIUS)
 	joystick_radius = JOYSTICK_RADIUS * ui_scale
 	attack_radius = ATTACK_RADIUS * ui_scale
 
-	# Layout with safe area insets
-	var safe_w := viewport_size.x - _safe_left - _safe_right
-	var safe_h := viewport_size.y - _safe_top - _safe_bottom
-
-	var portrait := viewport_size.y > viewport_size.x
 	var auxiliary_scale := 0.80 if portrait else 1.0
 	dash_radius = DASH_RADIUS * ui_scale * auxiliary_scale
 	auto_radius = AUTO_RADIUS * ui_scale * auxiliary_scale
@@ -275,9 +227,9 @@ func _layout_for(viewport_size: Vector2, display_size: Vector2) -> void:
 		_dash_center = Vector2(auxiliary_x, _safe_top + safe_h * 0.67)
 	else:
 		_joystick_center = Vector2(_safe_left + safe_w * 0.12, _safe_top + safe_h * 0.72)
-		_attack_center = Vector2(_safe_left + safe_w * 0.85, _safe_top + safe_h * 0.70)
-		_dash_center = Vector2(_safe_left + safe_w * 0.92, _safe_top + safe_h * 0.80)
-		_auto_center = Vector2(_safe_left + safe_w * 0.73, _safe_top + safe_h * 0.60)
+		_attack_center = Vector2(_safe_left + safe_w * 0.82, _safe_top + safe_h * 0.74)
+		_dash_center = Vector2(_safe_left + safe_w * 0.94, _safe_top + safe_h * 0.82)
+		_auto_center = Vector2(_safe_left + safe_w * 0.71, _safe_top + safe_h * 0.62)
 	_orientation_center = Vector2(_safe_left + safe_w - 34.0 * ui_scale, _safe_top + 34.0 * ui_scale)
 
 	# Ensure minimum distance from edges
@@ -312,11 +264,12 @@ func _layout_labels(viewport_size: Vector2) -> void:
 			x = _attack_center.x - max_width * 0.5
 			y = _attack_center.y + attack_radius + 10.0 * ui_scale
 		elif label == _dash_label:
-			x = _safe_left + viewport_size.x - _safe_right - 84.0 * ui_scale
+			x = _dash_center.x - max_width * 0.5
 			y = _dash_center.y - dash_radius - 12.0 * ui_scale - height - 4.0 * ui_scale
 		else:
-			x = _safe_left + viewport_size.x - _safe_right - 84.0 * ui_scale
+			x = _auto_center.x - max_width * 0.5
 			y = _auto_center.y - auto_radius - 10.0 * ui_scale - height - 4.0 * ui_scale
+		x = clampf(x, _safe_left, maxf(_safe_left, viewport_size.x - _safe_right - max_width))
 		UILayout.place(label, x, y, max_width, height)
 
 
