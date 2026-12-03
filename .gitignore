@@ -26,6 +26,7 @@
 .cursor/
 .continue/
 .aider*
+.agent/
 .agents/
 AGENTS.md
 AGENTS.*.md
@@ -345,5 +346,3 @@ tools/append_icon_credits.ts
 
 # ----- 根目录字体副本；运行时唯一字体位于 game/assets/fonts/ -----
 assets/fonts/
-game/assets/fonts/LXGWWenKai-Regular.ttf
-game/assets/fonts/LXGWWenKai-Regular.ttf.import

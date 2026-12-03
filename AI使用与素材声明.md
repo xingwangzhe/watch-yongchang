@@ -5,8 +5,8 @@
 | 作品 | 《守望 · 永昌》 / Watch of Yongchang |
 | 作者 | xingwangzhe |
 | 联系方式 | xingwangzhe@outlook.com |
-| 版本 | 1.17.2（唯一版本源：根 `.env` 的 `APP_VERSION`） |
-| 声明更新 | 2026-12-01 |
+| 版本 | 根 `.env` 的 `APP_VERSION` 与对应发行标签 |
+| 声明更新 | 2026-12-03 |
 | 赛事 | 2026 OSGJ 开源游戏开发大赛 |
 | 主仓库 | [GitHub · xingwangzhe/watch-yongchang](https://github.com/xingwangzhe/watch-yongchang) |
 | 镜像仓库 | [AtomGit · xingwangzhe/watch-yongchang](https://atomgit.com/xingwangzhe/watch-yongchang) |
@@ -26,7 +26,7 @@
 |---|---|---|
 | 项目仓库 | 公开；GitHub 主仓库 + AtomGit 镜像仓库 | 第 1 节；仓库首页均无锁形图标 |
 | 源码评审 / 运行包 | 完整 Godot 工程 + 四平台与 Web 发行版 | `game/`、Release 资产 |
-| 锁定版本标识 | 以 1.17.2 提交与对应 Tag 为准 | `.env`、`game/data/project_meta.json` |
+| 锁定版本标识 | 以赛事提交页核验后锁定的提交与发行标签为准 | `.env`、`game/data/project_meta.json` |
 | README 运行说明 | 启动、操作、构建、Dora 导入说明齐备 | `README.md`、`DORA.md` |
 | 代码许可 | AGPL-3.0-or-later，英文原版全文 | `LICENSE`、`NOTICE` |
 | 资产许可 | CC BY 4.0；第三方保留原许可 | `LICENSE-CC-BY-4.0.txt`、下文第 7、8 节 |
@@ -200,7 +200,7 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
 | Pixel Art Studio | Gamezxz | MIT | 开发期像素工具；不进入发行包 |
 | CodeGraph | 开源社区 | 依上游许可 | 开发期代码索引工具；索引库不进仓库或发行包 |
 | game-icons.net SVG 98 个 | Delapouite、Lorc、Skoll、Willdabeast、Faithtoken、Caro Asercion | CC BY 3.0 | 武器、UI 与卡牌图标统一使用该图标集；逐项来源见 `素材授权清单.csv` 和 `credits.json` |
-| LXGW WenKai / 霞鹜文楷 | LXGW / Klee Project | SIL OFL 1.1 | 全局字体；校验完整 cmap 后无损转换为 WOFF 分片内嵌；依据 OFL 附加许可仅作游戏内嵌，不提供可安装字体 |
+| LXGW WenKai / 霞鹜文楷 | LXGW / Klee Project | SIL OFL 1.1 | 原生包分发官方 v1.530 完整 TTF。Godot Web 分发 WOFF 子集，保留原作者署名与 OFL 文本。 |
 | Samurai Nights | Maik Hoffmann (Majadroid) | CC BY 4.0 | 主菜单/选择页 BGM；MP3 转 OGG |
 | Views From Atop the Jade Kings Throne | Hitctrl | CC BY 3.0 | 关于页 BGM；原始 OGG |
 | Hard Battle 1 | MintoDog | CC0 1.0 | 正篇战斗 BGM；原始 OGG |

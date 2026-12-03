@@ -13,7 +13,7 @@
 
 1386 年汤和序章与 1559 年王陆正篇分开叙事；选择页六张卡是王陆的守夜阵位，不是六名独立人物。七种兵器、十二种被动、双堡图鉴、龙灯清屏、局内军市与 RTS 式流场寻路构成本作核心玩法。
 
-- 当前版本：`1.18.11`（唯一版本源：根 `.env` 的 `APP_VERSION`）
+- 版本以根 [`.env`](.env) 的 `APP_VERSION` 和对应发行标签为准。
 - 引擎：Godot `4.7.2-stable`；Dora SSR 兼容入口：`init.lua`
 - 主场景：`res://scenes/main_menu.tscn`
 - GitHub 主仓库：<https://github.com/xingwangzhe/watch-yongchang>
@@ -51,7 +51,7 @@
 
 ## 第三方素材与组件
 
-**第三方素材使用比例**：按随包文件数口径，第三方来源约 `149 / 234 ≈ 63.7%`（game-icons.net 图标 98 枚、第三方音频 21 条、jeff_fx 特效 16 张、霞鹜文楷字体分片 14 个）；核心人物、地图、玩法与代码为项目原创或 AI 生成后人工整理。按此口径不参评最佳视听奖。
+**第三方素材使用比例**：按已登记的随包文件数估算，原生包约 `136 / 221`，Godot Web 包约 `139 / 224`，均约 62%。第三方来源含 game-icons.net 图标 98 枚、音频 21 条、jeff_fx 特效 16 张和霞鹜文楷。核心人物、地图、玩法与代码为项目原创或 AI 生成后人工整理。本作未申报最佳视听奖。
 
 | 素材或组件 | 作者与来源 | 许可与授权依据 | 使用位置及修改 |
 |---|---|---|---|
@@ -61,7 +61,7 @@
 | Pixel Art Studio | [Gamezxz](https://github.com/Gamezxz/pixel-art-studio) | MIT | 开发期像素工具，不进入发行包 |
 | CodeGraph | 开源社区 | 依上游许可 | 开发期代码索引，索引库不进仓库 |
 | game-icons.net SVG | [game-icons.net](https://game-icons.net/) | CC BY 3.0 | 武器、卡牌与 UI 图标；逐项来源见 `素材授权清单.csv` |
-| LXGW WenKai / 霞鹜文楷 | [LXGW](https://github.com/lxgw/LxgwWenKai) | [SIL OFL 1.1](LICENSES/OFL-1.1-LXGW-WenKai.txt) | 全局字体；完整 cmap 校验后无损转 WOFF 分片内嵌 |
+| LXGW WenKai / 霞鹜文楷 | [LXGW v1.530](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530) | [SIL OFL 1.1](LICENSES/OFL-1.1-LXGW-WenKai.txt) | 全局字体。Linux、Windows、macOS、Android 使用上游原版完整 TTF。Godot Web 使用 4 个按界面字符切分的 WOFF。 |
 | Samurai Nights | Maik Hoffmann (Majadroid) | CC BY 4.0 | 主菜单 / 选择页 BGM，MP3 转 OGG |
 | Views From Atop the Jade Kings Throne | Hitctrl | CC BY 3.0 | 关于页 BGM，原始 OGG |
 | Hard Battle 1 | MintoDog | CC0 1.0 | 正篇战斗 BGM，原始 OGG |
@@ -114,7 +114,7 @@ bun run verify:env
 
 在线版：<https://2026shouwang.needhelp.icu>
 
-Web 构建为单线程导出，不要求 COOP/COEP 响应头。PCK 超过单文件 24 MB 上限时拆分为多个分片；页面以 `GODOT_CONFIG.executable` 为 base path 初始化引擎，随后按清单重组分片并校验 SHA-256，预载 `index.pck` 后启动。
+Web 构建采用单线程导出，无需 COOP/COEP 响应头。发行流程将 WASM 和 PCK 拆成带内容哈希的分片。页面并发下载分片，按清单顺序流式读取并校验每片长度。浏览器可在下载期间编译 WASM。
 
 ## Dora SSR 导入
 

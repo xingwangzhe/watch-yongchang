@@ -51,7 +51,7 @@
           "已完成：序章 1386 宁村所、正篇 1559 永昌堡割草生存、双堡图鉴、灯火风险收益、龙鳞清屏、剧情字幕（输出授权未核实的 MOSS 语音已下架）、铺满屏幕的局内军市、CharacterForge 佣兵与骑兵、RTS 式流场寻路、外围奇遇点与运行时随机配装",
           "玩法：16 分钟单局（默认非常简单）、鼠标瞄准、长按左键攻击、六兵器进化、升级三选一、每 120 秒军市、佣兵每种最多 2 名且无总数上限、五色龙鳞与 Boss；操作 W/A/S/D 移动，Space 冲刺，Esc 暂停",
           "历史边界：汤和只做 1386 序章主角；1559 正篇主角为虚构守灯乡勇王陆/阿六",
-          "当前版本 1.17.2：修复 Web 端关于页滚幕与专属音乐；默认难度非常简单，灯火为径向渐变圆盘并修复地图边界错位；GitHub 主仓库与 AtomGit 镜像仓库同步。",
+          "1.17.2 更新：修复 Web 端关于页滚幕与专属音乐；默认难度非常简单，灯火为径向渐变圆盘并修复地图边界错位；GitHub 主仓库与 AtomGit 镜像仓库同步。",
           "策划、程序、像素美术与整合：xingwangzhe"
         ],
         "lines_en": [
@@ -64,7 +64,7 @@
           "Done: the 1386 Ningcun prologue, the 1559 Yongchang survival run, the two-forts codex, lantern risk/reward, dragon-scale clears, narrative subtitles (MOSS voice removed because output rights were unverified), a full-screen in-run market, CharacterForge retinue and cavalry, RTS-style flow-field navigation, outer-ring encounters, and runtime-random loadouts",
           "Gameplay: a 16-minute run defaulting to Very Easy, with mouse aiming and hold-to-attack, six evolving weapons, one-of-three upgrades, a market every 120 seconds, up to two retinue units per type with no total cap, five-colour dragon scales, and a boss; W/A/S/D moves, Space dashes, and Esc pauses",
           "Historical boundary: Tang He is the prologue protagonist only in 1386; the 1559 protagonist is the fictional lamp-watch militia Wang Lu / A-Liu",
-          "Current build 1.17.2: Fixed the Web About roll and its dedicated music; Very Easy default difficulty, a radial-gradient lantern glow, and a map-border fix; the GitHub main repository and AtomGit mirror stay in sync.",
+          "1.17.2 update: Fixed the Web About roll and its dedicated music; Very Easy default difficulty, a radial-gradient lantern glow, and a map-border fix; the GitHub main repository and AtomGit mirror stay in sync.",
           "Design, code, pixel art, and integration: xingwangzhe"
         ]
       },
@@ -73,7 +73,7 @@
         "title_en": "Asset Ledger (full inventory)",
         "lines_zh": [
           "本版对仓库内每个音频与美术文件逐项盘点，并按 export_presets.cfg 的 exclude_filter 区分「随包分发」与「仅开发源」。",
-					"随包分发 234 个文件：音频 21（3 支 BGM + 18 条音效）、字体分片 14、图像 199。合计约 24MB。",
+					"随包分发音频 21 条（3 支 BGM、18 条音效）与图像 199 张。原生包使用官方完整字体，Web 包使用 4 个字体子集。",
 					"图像构成：游戏图标 105（98 枚 game-icons.net CC BY 3.0 + 7 枚项目原创 HUD 图标）、UI 控件皮肤 21、UI 功能图标与应用图标 23、主菜单分层 7、战斗特效 16、俯视建筑单体 6、地图分类图集 4、角色动作图集 13、箭塔三档 3 + 俯视连弩 1。",
           "仅作开发源、不随包分发的 50 个文件：UI 控件源 PNG 21、特效源 PNG 16、主菜单与面板源 PNG 7、箭塔源 PNG 4、未启用的 2 条音效（sfx_merge / sfx_spawn）。",
           "许可构成：项目原创非代码资产 CC BY 4.0；game-icons.net 图标 CC BY 3.0；音频与第三方特效 CC0 1.0（详见 game/assets/audio/LICENSES.md 与下方条目）；字体 OFL 1.1。",
@@ -82,7 +82,7 @@
         ],
         "lines_en": [
           "This build inventories every audio and art file in the repository and separates shipped assets from dev-only sources using the exclude_filter in export_presets.cfg.",
-					"234 files ship: 21 audio (3 BGM cues and 18 sound effects), 14 font slices, and 199 images, about 24 MB in total.",
+					"The game ships with 21 audio files (3 music tracks and 18 sound effects) and 199 images. Native builds use the full official font. The Web build uses four font subsets.",
 					"Image breakdown: 105 game icons (98 from game-icons.net under CC BY 3.0 plus 7 original HUD icons), 21 UI control skins, 23 UI function and app icons, 7 main-menu layers, 16 combat VFX, 6 top-down buildings, 4 map atlases, 13 character action atlases, and 3 arrow-tower tiers plus 1 top-down crossbow.",
           "50 files stay dev-only and never ship: 21 UI control source PNGs, 16 VFX source PNGs, 7 menu and panel source PNGs, 4 tower source PNGs, and 2 unused sound effects (sfx_merge, sfx_spawn).",
           "Licences: original non-code art under CC BY 4.0; game-icons.net icons under CC BY 3.0; audio and third-party effects under CC0 1.0 (see game/assets/audio/LICENSES.md and the entries below); fonts under OFL 1.1.",
@@ -2023,8 +2023,8 @@
       "license_url": "https://openfontlicense.org/open-font-license-official-text/",
       "url": "https://github.com/lxgw/LxgwWenKai",
       "file": "res://assets/fonts/LXGWWenKai-Regular.tres",
-      "notice_zh": "Copyright 2021-2026 LXGW；Copyright 2020 The Klee Project Authors。保留字体名称：霞鹜、霞鶩、落霞孤鹜、落霞孤鶩、LXGW。运行时字体按实际界面文案子集化并以 WOFF2 内嵌；依据 OFL 附加许可仅用于游戏内嵌，不提供可安装桌面字体。许可全文：game/assets/fonts/OFL.txt。",
-      "notice_en": "Copyright 2021-2026 LXGW; Copyright 2020 The Klee Project Authors. Reserved font names: 霞鹜, 霞鶩, 落霞孤鹜, 落霞孤鶩, LXGW. The runtime font is subsetted to shipped interface text and embedded as WOFF2 under the OFL additional permission for web-font delivery; it is not distributed as an installable desktop font. Full license: game/assets/fonts/OFL.txt."
+      "notice_zh": "Copyright 2021-2026 LXGW；Copyright 2020 The Klee Project Authors。保留字体名称：霞鹜、霞鶩、落霞孤鹜、落霞孤鶩、LXGW。原生包使用官方 v1.530 完整 TTF。Web 包使用 WOFF 子集。许可全文：game/assets/fonts/OFL.txt。",
+      "notice_en": "Copyright 2021-2026 LXGW; Copyright 2020 The Klee Project Authors. Reserved font names: 霞鹜, 霞鶩, 落霞孤鹜, 落霞孤鶩, LXGW. Native builds use the full official v1.530 TTF. The Web build uses WOFF subsets. Full license: game/assets/fonts/OFL.txt."
     }
   ],
   "tools": [

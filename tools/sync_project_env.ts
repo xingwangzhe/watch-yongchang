@@ -10,6 +10,7 @@ const GODOT_VERSION_PATH = join(GAME, ".godot-version");
 const PROJECT_PATH = join(GAME, "project.godot");
 const EXPORT_PRESETS_PATH = join(GAME, "export_presets.cfg");
 const PROJECT_META_PATH = join(GAME, "data", "project_meta.json");
+const DORA_REPO_PATH = join(ROOT, ".dora", "repo.json");
 
 const REQUIRED_KEYS = [
   "APP_VERSION",
@@ -302,11 +303,15 @@ function expectedFiles(env: ProjectEnv): Map<string, string> {
     quoteGodot(env.APP_ICON),
   );
 
+  const doraRepo = JSON.parse(readFileSync(DORA_REPO_PATH, "utf8"));
+  doraRepo.version = env.APP_VERSION;
+
   return new Map([
     [GODOT_VERSION_PATH, `${env.GODOT_VERSION}\n`],
     [PROJECT_PATH, nextProject],
     [EXPORT_PRESETS_PATH, nextPresets],
     [PROJECT_META_PATH, renderProjectMeta(env)],
+    [DORA_REPO_PATH, `${JSON.stringify(doraRepo, null, 2)}\n`],
   ]);
 }
 
