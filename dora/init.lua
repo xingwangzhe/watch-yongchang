@@ -60,12 +60,9 @@ elseif not hasBuiltProject and hasSourceProject then
 	PROJECT_PATH = "game"
 end
 
-local initial = Dora.View.size
-local width = math.max(1, math.floor(initial.width > 0 and initial.width or VIEW_WIDTH))
-local height = math.max(1, math.floor(initial.height > 0 and initial.height or VIEW_HEIGHT))
-
+-- Keep Godot's output fixed; only the Dora sprite follows the host view.
 local ok, game = pcall(function()
-	return Dora.GodotNode(PROJECT_PATH, "", width, height, 3)
+	return Dora.GodotNode(PROJECT_PATH, "", VIEW_WIDTH, VIEW_HEIGHT, 3)
 end)
 if not ok or not game then
 	showError(ok and "Could not create GodotNode." or game)
