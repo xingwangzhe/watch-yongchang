@@ -1,4 +1,4 @@
-import { closeSync, existsSync, openSync, readSync, readdirSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -19,8 +19,12 @@ const MATRIX_CASES = [
   "hud_critical", "hud_dark", "hud_boss", "banner_upgrade", "banner_long",
   "upgrade_choices", "upgrade_long", "tutorial_page_1", "tutorial_page_4",
   "story_subtitle", "typography", "sprite_atlases",
+  "battlefield_touch", "battlefield_gamepad",
 ];
-const MATRIX_SIZES = ["1920x1080", "844x390", "390x844", "768x1024"];
+const MATRIX_SIZES = [
+  "1920x1080", "1280x720", "1280x800", "1200x800", "1024x768", "844x390",
+  "640x360", "480x320", "390x270", "390x844", "320x568", "768x1024",
+];
 /** 必须存在且内容非平凡的用例（覆盖核心界面）。 */
 const REQUIRED_CASES = ["main_menu", "about", "hud_standard", "hud_boss", "codex", "prologue"];
 /** PNG 小于该字节数视为空白/无效渲染。 */
@@ -64,6 +68,19 @@ function main(): void {
       const actual = pngSize(path);
       if (actual === null) failures.push(`not a valid PNG: ${file}`);
       else if (actual !== size) failures.push(`wrong dimensions: ${file} is ${actual}; expected ${size}`);
+    }
+  }
+
+  // A capture can have valid PNG metadata yet still show an old frame.
+  for (const size of MATRIX_SIZES) {
+    const groups = [["main_menu", "character_select", "about"], ["battlefield_touch", "battlefield_gamepad"]];
+    for (const group of groups) {
+      const files = group.map((name) => `${size}-${name}.png`);
+      if (!files.every((file) => present.has(file))) continue;
+      const frames = files.map((file) => readFileSync(join(dir, file)));
+      if (frames.some((frame, index) => frames.slice(0, index).some((other) => frame.equals(other)))) {
+        failures.push(`duplicate screenshots in ${files.join(", ")}`);
+      }
     }
   }
 

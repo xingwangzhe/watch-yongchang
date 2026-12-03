@@ -145,6 +145,7 @@ func _build_ui() -> void:
 	_mobile_scroll.name = "MobileSelectionScroll"
 	_mobile_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_mobile_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_mobile_scroll.follow_focus = true
 	TouchScroll.enable(_mobile_scroll)
 	_mobile_scroll.visible = false
 	add_child(_mobile_scroll)
@@ -338,8 +339,11 @@ func _apply_responsive_layout_for(
 	if not is_instance_valid(_panels):
 		return
 	var scale := UILayout.display_scale(viewport_size, screen_size)
-	var portrait := screen_size.y > screen_size.x
-	var compact_landscape := UILayout.is_compact_landscape(screen_size)
+	var portrait := screen_size.y > screen_size.x or (
+		UILayout.is_compact_landscape(screen_size)
+		and (screen_size.x - safe_insets.x - safe_insets.z < 600.0 or screen_size.y < 355.0)
+	)
+	var compact_landscape := not portrait and UILayout.is_compact_landscape(screen_size)
 	UILayout.scale_theme_fonts(self, 1.0 / scale)
 	if portrait != _mobile_layout_active:
 		_mobile_layout_active = portrait
@@ -358,6 +362,7 @@ func _apply_responsive_layout_for(
 	# Apply CSS-pixel font sizes after theme scaling, which otherwise overwrites
 	# per-label sizes set by the portrait layout.
 	if portrait:
+		_compact_layout_active = false
 		_set_compact_roster(false)
 		var css_scale := 1.0 / scale
 		var safe_left := UILayout.display_units(safe_insets.x, scale)

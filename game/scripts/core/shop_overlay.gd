@@ -295,8 +295,11 @@ func _apply_responsive_layout_for(
 	if screen_size.x <= 0.0 or screen_size.y <= 0.0:
 		screen_size = viewport_size
 	_safe_insets_screen = safe_insets_screen
-	_portrait_layout = screen_size.y > screen_size.x
-	_compact_landscape_layout = UILayout.is_compact_landscape(screen_size)
+	_portrait_layout = screen_size.y > screen_size.x or (
+		screen_size.x - safe_insets_screen.x - safe_insets_screen.z < 570.0
+		and UILayout.is_compact_landscape(screen_size)
+	)
+	_compact_landscape_layout = not _portrait_layout and UILayout.is_compact_landscape(screen_size)
 	var scale := UILayout.display_scale(viewport_size, screen_size)
 	if _portrait_layout:
 		var inset_left := UILayout.display_units(8.0 + safe_insets_screen.x, scale)
@@ -319,7 +322,7 @@ func _apply_responsive_layout_for(
 		_merc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_title.add_theme_font_size_override("font_size", maxi(26, roundi(30.0 / scale)))
 		_subtitle.add_theme_font_size_override("font_size", maxi(15, roundi(15.0 / scale)))
-		_subtitle.custom_minimum_size.y = UILayout.display_units(38.0, scale)
+		_subtitle.custom_minimum_size.y = UILayout.display_units(24.0 if screen_size.y < 380 else 38.0, scale)
 		_coin_label.add_theme_font_size_override("font_size", maxi(18, roundi(20.0 / scale)))
 		_merc_label.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / scale)))
 		_grid.columns = 1
@@ -348,7 +351,7 @@ func _apply_responsive_layout_for(
 		_page_label.add_theme_font_size_override("font_size", maxi(14, roundi(13.0 / scale)))
 		_scroll.scroll_vertical = 0
 		_hint.add_theme_font_size_override("font_size", maxi(14, roundi(14.0 / scale)))
-		_hint.custom_minimum_size.y = UILayout.display_units(48.0, scale)
+		_hint.custom_minimum_size.y = UILayout.display_units(28.0 if screen_size.y < 380 else 48.0, scale)
 		_action_row.add_theme_constant_override("separation", int(UILayout.display_units(8.0, scale)))
 		_reroll_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_continue_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

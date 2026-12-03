@@ -42,9 +42,10 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 		var compact_scale_x := view_size.x / css_size.x
 		var compact_scale_y := view_size.y / css_size.y
 		var compact_safe := UILayout.safe_area_insets()
-		var side_css := clampf(css_size.x * 0.23, 170.0, 240.0)
-		var panel_height_css := clampf(css_size.y * 0.28, 96.0, 122.0)
-		var bottom_css := compact_safe.w + 8.0
+		var safe_width := css_size.x - compact_safe.x - compact_safe.z
+		var side_css := safe_width * (0.17 if safe_width < 560.0 else 0.28)
+		var panel_height_css := clampf(css_size.y * 0.18, 62.0, 96.0)
+		var bottom_css := compact_safe.w + (css_size.y * 0.47 if safe_width < 560.0 else 49.0)
 		for panel in [_backing, _panel]:
 			panel.anchor_top = 1.0
 			panel.anchor_bottom = 1.0
@@ -52,13 +53,14 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 			panel.offset_right = -(side_css + compact_safe.z) * compact_scale_x
 			panel.offset_top = -(panel_height_css + bottom_css) * compact_scale_y
 			panel.offset_bottom = -bottom_css * compact_scale_y
-		_speaker.add_theme_font_size_override("font_size", maxi(14, roundi(15.0 / compact_scale_x)))
-		_category.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / compact_scale_x)))
-		_source.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 / compact_scale_x)))
-		_body.add_theme_font_size_override("font_size", maxi(14, roundi(15.0 / compact_scale_x)))
-		_body.custom_minimum_size.y = 38.0 * compact_scale_y
-		_speaker.custom_minimum_size.x = 104.0 * compact_scale_x
-		_source.custom_minimum_size.x = 190.0 * compact_scale_x
+		_speaker.add_theme_font_size_override("font_size", maxi(14, roundi(15.0 * compact_scale_x)))
+		_category.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 * compact_scale_x)))
+		_source.add_theme_font_size_override("font_size", maxi(11, roundi(12.0 * compact_scale_x)))
+		_body.add_theme_font_size_override("font_size", maxi(14, roundi(15.0 * compact_scale_x)))
+		_body.custom_minimum_size.y = 28.0 * compact_scale_y
+		_speaker.custom_minimum_size.x = 46.0 * compact_scale_x
+		_source.custom_minimum_size.x = 0.0
+		_source.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_margin.add_theme_constant_override("margin_left", roundi(12.0 * compact_scale_x))
 		_margin.add_theme_constant_override("margin_right", roundi(12.0 * compact_scale_x))
 		_margin.add_theme_constant_override("margin_top", roundi(7.0 * compact_scale_y))
@@ -70,8 +72,8 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 			panel.anchor_bottom = 1.0
 			panel.offset_left = 210.0
 			panel.offset_right = -210.0
-			panel.offset_top = -114.0
-			panel.offset_bottom = -20.0
+			panel.offset_top = -162.0
+			panel.offset_bottom = -68.0
 		_speaker.add_theme_font_size_override("font_size", 18)
 		_category.add_theme_font_size_override("font_size", 12)
 		_source.add_theme_font_size_override("font_size", 12)
@@ -95,7 +97,7 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 		if portrait:
 			panel.anchor_top = 0.0
 			panel.anchor_bottom = 0.0
-			var top := maxf(_safe_top_in_css() + 8.0, css_size.y * 0.28)
+			var top := maxf(UILayout.safe_area_insets().y + 130.0, css_size.y * 0.28)
 			panel.offset_top = top * scale_y
 			panel.offset_bottom = panel.offset_top + panel_height
 		else:
@@ -122,16 +124,6 @@ func _apply_responsive_layout(view_size: Vector2, css_size: Vector2) -> void:
 		_margin.add_theme_constant_override("margin_right", 20)
 		_margin.add_theme_constant_override("margin_top", 12)
 		_margin.add_theme_constant_override("margin_bottom", 10)
-
-
-func _safe_top_in_css() -> float:
-	if not OS.has_feature("web"):
-		return 0.0
-	var raw: Variant = JavaScriptBridge.eval(
-		"""(() => { const e=document.createElement('div'); e.style.cssText='position:fixed;inset:0;visibility:hidden;padding-top:env(safe-area-inset-top)'; document.body.appendChild(e); const n=parseFloat(getComputedStyle(e).paddingTop)||0; e.remove(); return n; })()""",
-		true
-	)
-	return maxf(0.0, float(raw))
 
 
 func show_line(line: Dictionary) -> void:

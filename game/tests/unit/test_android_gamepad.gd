@@ -97,6 +97,27 @@ func test_connected_gamepad_hides_touch_hud_until_touch_reveals_it() -> void:
 	assert_eq(controls.move_vector, Vector2.ZERO, "hiding touch controls must release movement")
 
 
+func test_modal_blocks_touch_without_forgetting_controller_preference() -> void:
+	GameSettings.touch_hud_enabled = true
+	GameSettings.touch_hud_auto_hide_with_gamepad = true
+	GameSettings.gamepad_connected = false
+	var controls := TouchControls.new()
+	add_child_autofree(controls)
+	await wait_process_frames(1)
+	assert_true(controls.visible)
+	controls.move_vector = Vector2.RIGHT
+	controls.set_modal_blocked(true)
+	assert_false(controls.visible)
+	assert_false(controls.is_processing_input())
+	assert_eq(controls.move_vector, Vector2.ZERO)
+	GameSettings.gamepad_connected = true
+	controls.set_modal_blocked(false)
+	assert_false(controls.visible)
+	GameSettings.gamepad_connected = false
+	controls.call("_on_game_settings_changed")
+	assert_true(controls.visible)
+
+
 func test_touch_hud_gamepad_auto_hide_can_be_disabled() -> void:
 	assert_false(
 		TouchControls.should_show_by_default(

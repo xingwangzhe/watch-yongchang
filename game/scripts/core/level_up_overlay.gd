@@ -212,6 +212,7 @@ func _build() -> void:
 	TouchScroll.enable(_mobile_scroll)
 	_mobile_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_mobile_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_mobile_scroll.follow_focus = true
 	_mobile_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_mobile_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mobile_scroll.clip_contents = true
@@ -247,8 +248,12 @@ func _apply_responsive_layout_for(
 	if not is_instance_valid(_column):
 		return
 	_display_scale = UILayout.display_scale(viewport_size, screen_size)
-	_portrait_layout = screen_size.y > screen_size.x
-	_compact_landscape_layout = UILayout.is_compact_landscape(screen_size)
+	# Three side-by-side cards need room for the longest localized descriptions.
+	# Use the scrollable list for both portrait and narrow landscape.
+	_portrait_layout = screen_size.y > screen_size.x or (
+		screen_size.x - safe_insets.x - safe_insets.z < 740.0 and UILayout.is_compact_landscape(screen_size)
+	)
+	_compact_landscape_layout = not _portrait_layout and UILayout.is_compact_landscape(screen_size)
 	if _portrait_layout:
 		var margin_left := UILayout.display_units(12.0 + safe_insets.x, _display_scale)
 		var margin_right := UILayout.display_units(12.0 + safe_insets.z, _display_scale)
@@ -271,6 +276,7 @@ func _apply_responsive_layout_for(
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_card_row.visible = false
 		_mobile_scroll.visible = true
+		_pool_label.visible = screen_size.y >= 380.0
 		_hint.visible = false
 		# Resize the actual Controls, rather than scaling their draw transform.
 		# ScrollContainer measures Control sizes and otherwise leaves a narrow hit
@@ -300,6 +306,14 @@ func _apply_responsive_layout_for(
 			slot.custom_minimum_size = card_size
 			slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			slot.size = card_size
+		for index in range(_cards.size()):
+			var card := _cards[index]
+			card.focus_neighbor_left = NodePath()
+			card.focus_neighbor_right = NodePath()
+			card.focus_neighbor_top = card.get_path_to(_cards[maxi(0, index - 1)])
+			card.focus_neighbor_bottom = card.get_path_to(_cards[mini(_cards.size() - 1, index + 1)])
+			if visible:
+				call_deferred("_fit_mobile_card_copy", card)
 		_card_row.visible = false
 	elif _compact_landscape_layout:
 		_apply_compact_landscape_layout(viewport_size, screen_size, safe_insets, _display_scale)
@@ -326,6 +340,9 @@ func _apply_responsive_layout_for(
 					card.get_parent().remove_child(card)
 				_card_row.add_child(card)
 			card.custom_minimum_size = Vector2(348.0, 490.0)
+			_set_copy_clipping(card, false)
+			card.focus_neighbor_top = NodePath()
+			card.focus_neighbor_bottom = NodePath()
 			card.scale = Vector2.ONE
 			card.pivot_offset = Vector2.ZERO
 			for node in card.find_children("*", "Control", true, false):
@@ -389,7 +406,7 @@ func _apply_compact_landscape_layout(
 	_mobile_scroll.visible = false
 	var card_gap := 8.0
 	var card_width := (screen_size.x - 24.0 - safe_insets.x - safe_insets.z - card_gap * 2.0) / 3.0
-	var card_height := clampf(screen_size.y - 110.0, 215.0, 300.0)
+	var card_height := clampf(screen_size.y - 83.0 - safe_insets.y - safe_insets.w, 220.0, 330.0)
 	for index in range(_cards.size()):
 		var card := _cards[index]
 		var slot := _card_slots[index]
@@ -407,6 +424,8 @@ func _apply_compact_landscape_layout(
 		card.scale = Vector2.ONE
 		card.pivot_offset = Vector2.ZERO
 		_apply_compact_card_layout(card, card_width, card_height, scale)
+		card.focus_neighbor_top = NodePath()
+		card.focus_neighbor_bottom = NodePath()
 		if index < 3:
 			card.focus_neighbor_left = card.get_path_to(_cards[(index + 2) % 3])
 			card.focus_neighbor_right = card.get_path_to(_cards[(index + 1) % 3])
@@ -418,6 +437,7 @@ func _apply_compact_card_layout(
 	card_height_css: float,
 	scale: float
 ) -> void:
+	_set_copy_clipping(card, true)
 	var base_w := UILayout.display_units(card_width_css, scale)
 	var base_h := UILayout.display_units(card_height_css, scale)
 	var footer_x := 12.0
@@ -436,8 +456,8 @@ func _apply_compact_card_layout(
 		"CardKind": Vector4(78, 28, maxf(1.0, card_width_css - 90.0), 16),
 		"CardTitle": Vector4(78, 44, maxf(1.0, card_width_css - 90.0), 50),
 		"CardTitleRule": Vector4(0, 0, 1, 1),
-		"CardDescription": Vector4(12, 100, maxf(1.0, card_width_css - 24.0), 68),
-		"CardEffect": Vector4(12, 172, maxf(1.0, card_width_css - 24.0), 36),
+		"CardDescription": Vector4(12, 100, maxf(1.0, card_width_css - 24.0), card_height_css - 174.0),
+		"CardEffect": Vector4(12, card_height_css - 70.0, maxf(1.0, card_width_css - 24.0), 25),
 		"CardMetaRule": Vector4(12, card_height_css - 44, maxf(1.0, card_width_css - 24.0), 1),
 		"CardLevel": Vector4(footer_x, card_height_css - 39, level_width, 16),
 		"CardRarity": Vector4(rarity_x, card_height_css - 39, rarity_width, 16),
@@ -612,7 +632,14 @@ func _cache_mobile_card_layout(card: Button) -> void:
 			control.set_meta("mobile_base_font_size", control.get_theme_font_size("font_size"))
 
 
+func _set_copy_clipping(card: Button, enabled: bool) -> void:
+	for node_name in ["CardTitle", "CardDescription", "CardEffect"]:
+		var label := card.find_child(node_name, true, false) as Label
+		label.clip_contents = enabled
+
+
 func _apply_mobile_card_layout(card: Button, width_scale: float, height_scale: float) -> void:
+	_set_copy_clipping(card, false)
 	var font_scale := width_scale * 0.88
 	var compact_rects := {
 		"CardAccent": Vector4(0, 0, 348, 4),

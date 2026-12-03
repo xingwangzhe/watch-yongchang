@@ -52,7 +52,8 @@ func _ready() -> void:
 		JavaScriptBridge.get_interface("window").set("__watchSetDebugCase", _debug_case_callback)
 	get_viewport().size_changed.connect(_apply_responsive_layout)
 	_apply_responsive_layout()
-	_load_case.call_deferred(initial_case)
+	if not initial_case.is_empty():
+		_load_case.call_deferred(initial_case)
 
 
 func scenario_ids() -> Array[String]:

@@ -76,6 +76,7 @@ var _portrait_safe_bottom := 0.0
 var _compact_notice_layout := Vector4.ZERO
 var _compact_notice_scale := 1.0
 var _compact_safe_bottom := 0.0
+var _last_hud_state: Dictionary = {}
 
 
 func _ready() -> void:
@@ -104,14 +105,20 @@ func _apply_responsive_layout_for(
 	size: Vector2,
 	safe_insets: Vector4 = Vector4.ZERO
 ) -> void:
-	if viewport_size.x >= viewport_size.y:
-		if UILayout.is_compact_landscape(size):
+	var landscape := viewport_size.x >= viewport_size.y
+	var compact := landscape and UILayout.is_compact_landscape(size)
+	_refresh_counter_labels(_last_hud_state, not landscape or compact)
+	if landscape:
+		if compact:
 			_apply_compact_landscape_layout(viewport_size, size, safe_insets)
 			return
 		_compact_landscape_layout = false
 		_portrait_layout = false
 		_set_portrait_health_layout(false)
 		_set_portrait_resource_layout(false)
+		_root.get_node("AttackModeChip").visible = true
+		_oil_meter.visible = true
+		_scale_meter.visible = true
 		UILayout.scale_theme_fonts(_root, 1.0)
 		var show_touch_pause := (
 			GameSettings.touch_hud_enabled
@@ -155,15 +162,17 @@ func _apply_responsive_layout_for(
 			panel.custom_minimum_size = Vector2(100, 48)
 			(slot["icon"] as TextureRect).custom_minimum_size = Vector2(20, 20)
 			var name_label := slot["name"] as Label
+			name_label.visible = true
 			name_label.add_theme_font_size_override("font_size", 9)
 			name_label.custom_minimum_size = Vector2(0, 24)
+			(slot["level"] as Label).visible = true
 			(slot["level"] as Label).add_theme_font_size_override("font_size", 9)
 		UILayout.place(_passive_label, 190, 624, 900, 20, 0.5, 1.0)
 		_root.get_node("BuildChip").visible = true
 		UILayout.place(_root.get_node("BuildChip"), 1036, 660, 230, 38, 1.0, 1.0)
 		_move_hint.visible = true
 		UILayout.place(_move_hint, 14, 704, 420, 16, 0.0, 1.0)
-		UILayout.place(_banner_panel, 424, 112, 432, 92, 0.5, 0.0)
+		_layout_desktop_banner()
 		UILayout.place(_boss_panel, 390, 96, 500, 62, 0.5, 0.0)
 		_banner_panel.custom_minimum_size = Vector2.ZERO
 		_boss_bar.custom_minimum_size = Vector2(456.0, 10.0)
@@ -174,6 +183,9 @@ func _apply_responsive_layout_for(
 	_portrait_layout = true
 	_set_portrait_health_layout(true)
 	_set_portrait_resource_layout(true)
+	_root.get_node("AttackModeChip").visible = true
+	_oil_meter.visible = true
+	_scale_meter.visible = true
 	var scale := UILayout.display_scale(viewport_size, size)
 	var safe := Vector4(
 		UILayout.display_units(safe_insets.x, scale),
@@ -191,8 +203,16 @@ func _apply_responsive_layout_for(
 	var content_width := viewport_size.x - UILayout.display_units(16.0, scale) - safe.x - safe.z
 	var row_gap := UILayout.display_units(2.0, scale)
 	var pause_height := UILayout.display_units(38.0, scale)
-	var pause_width := UILayout.display_units(88.0, scale)
+	var pause_width := UILayout.display_units(60.0, scale)
 	var health_height := UILayout.display_units(38.0, scale)
+	_hp_bar.custom_minimum_size.x = UILayout.display_units(30.0, scale)
+	_xp_bar.custom_minimum_size.x = UILayout.display_units(26.0, scale)
+	_hp_label.custom_minimum_size = Vector2.ZERO
+	_shield_label.custom_minimum_size = Vector2.ZERO
+	_level_label.custom_minimum_size = Vector2.ZERO
+	_oil_meter.custom_minimum_size.x = UILayout.display_units(54.0, scale)
+	_scale_meter.custom_minimum_size.x = UILayout.display_units(48.0, scale)
+	_pause_button.custom_minimum_size = Vector2(pause_width, pause_height)
 	var status_height := UILayout.display_units(38.0, scale)
 	var score_height := UILayout.display_units(38.0, scale)
 	var y := UILayout.display_units(6.0, scale) + safe.y
@@ -206,12 +226,15 @@ func _apply_responsive_layout_for(
 		health_width -= pause_width + row_gap
 	UILayout.place(
 		_pause_button,
-		viewport_size.x - UILayout.display_units(12.0, scale) - safe.z - pause_width,
+		viewport_size.x - UILayout.display_units(8.0, scale) - safe.z - pause_width,
 		y,
 		pause_width,
 		pause_height
 	)
-	var actual_health_height := _place_portrait_row(_root.get_node("TopLeftChip"), side_x, y, health_width, health_height)
+	var health_chip := _root.get_node("TopLeftChip") as Control
+	if health_chip.get_combined_minimum_size().x > health_width:
+		_set_portrait_health_layout(false)
+	var actual_health_height := _place_portrait_row(health_chip, side_x, y, health_width, health_height)
 	y += maxf(actual_health_height, pause_height) + row_gap
 	var status_gap := UILayout.display_units(4.0, scale)
 	var timer_width := (content_width - status_gap) * 0.48
@@ -233,7 +256,7 @@ func _apply_responsive_layout_for(
 	# Notices stay below the compact HUD and stack when the boss panel is visible.
 	var notice_top := hud_bottom + UILayout.display_units(6.0, scale)
 	var notice_x := side_x
-	var boss_y := UILayout.display_units(notice_top, scale)
+	var boss_y := notice_top
 	var boss_height := UILayout.display_units(58.0, scale)
 	_portrait_notice_layout = Vector4(notice_x, boss_y, center_width, boss_height)
 	_portrait_notice_scale = scale
@@ -306,78 +329,91 @@ func _apply_compact_landscape_layout(
 	_shield_label.custom_minimum_size = Vector2(
 		UILayout.display_units(42.0, scale), UILayout.display_units(14.0, scale)
 	)
-	var margin := 8.0
-	var gap := 6.0
-	var top := margin + safe_insets.y
-	var available_width := maxf(1.0, screen_size.x - safe_insets.x - safe_insets.z - margin * 2.0)
-	var health_width := minf(clampf(available_width * 0.34, 184.0, 330.0), available_width * 0.38)
-	var health_height := 50.0
-	var timer_width := minf(clampf(available_width * 0.18, 106.0, 180.0), available_width * 0.23)
-	var timer_height := 48.0
-	var attack_width := minf(clampf(available_width * 0.24, 152.0, 250.0), available_width * 0.33)
-	var attack_height := 38.0
-	var score_width := minf(clampf(available_width * 0.30, 236.0, 300.0), available_width * 0.43)
-	var score_height := 64.0
-	var pause_size := 44.0
-	UILayout.place(
-		_root.get_node("TopLeftChip"),
-		UILayout.display_units(margin + safe_insets.x, scale),
-		UILayout.display_units(top, scale),
-		UILayout.display_units(health_width, scale),
-		UILayout.display_units(health_height, scale)
-	)
-	UILayout.place_anchored(
-		_root.get_node("TimerChip"), Vector2(0.5, 0.0), Vector2(0.5, 0.0),
-		Vector2(timer_width, timer_height) / scale,
-		Vector2((safe_insets.x - safe_insets.z) * 0.5, top) / scale
-	)
+	# Allocate separate lanes. Measure Godot's container minimums so changing
+	# locale, density or HP digits cannot push one panel into another.
+	var unit := 1.0 / scale
+	var margin := 8.0 * unit
+	var gap := 6.0 * unit
+	var left := safe.x + margin
+	var right := viewport_size.x - safe.z - margin
+	var top := safe.y + margin
+	var available := maxf(1.0, right - left)
+	# Keep compact resource counts visible. Decorative meters are redundant at
+	# the narrowest widths and otherwise force the score container past its lane.
+	_oil_meter.visible = available * scale >= 490.0
+	_scale_meter.visible = _oil_meter.visible
+	var usable_height := viewport_size.y - safe.y - safe.w - margin * 2.0
+	var health := _root.get_node("TopLeftChip") as Control
+	var timer := _root.get_node("TimerChip") as Control
+	var attack := _root.get_node("AttackModeChip") as Control
+	var scores := _root.get_node("ScoreChip") as Control
 	var show_touch_pause := (
-		GameSettings.touch_hud_enabled
-		and not GameSettings.touch_hud_hidden_by_gamepad()
+		GameSettings.touch_hud_enabled and not GameSettings.touch_hud_hidden_by_gamepad()
 	)
+	var pause_size := 44.0 * unit
 	_pause_button.visible = show_touch_pause
-	_pause_button.custom_minimum_size = Vector2.ONE * UILayout.display_units(pause_size, scale)
-	UILayout.place_anchored(
-		_pause_button, Vector2.RIGHT, Vector2.RIGHT,
-		Vector2.ONE * pause_size / scale, Vector2(-margin - safe_insets.z, top) / scale
+	_pause_button.custom_minimum_size = Vector2.ONE * pause_size
+	UILayout.place(_pause_button, right - pause_size, top, pause_size, pause_size)
+	var timer_width := minf(180.0 * unit, maxf(106.0 * unit, available * 0.18))
+	timer_width = maxf(timer_width, timer.get_combined_minimum_size().x)
+	var free_right := right - (pause_size + gap if show_touch_pause else 0.0)
+	var health_width := minf(330.0 * unit, maxf(available * 0.32, health.get_combined_minimum_size().x))
+	var timer_x := clampf(
+		(left + right - timer_width) * 0.5, left,
+		maxf(left, free_right - timer_width)
 	)
-	var second_row := top + maxf(health_height, timer_height) + gap
-	var attack_x := margin + safe_insets.x
-	var score_x := screen_size.x - margin - safe_insets.z - score_width
-	UILayout.place(
-		_root.get_node("AttackModeChip"),
-		UILayout.display_units(attack_x, scale),
-		UILayout.display_units(second_row, scale),
-		UILayout.display_units(attack_width, scale),
-		UILayout.display_units(attack_height, scale)
-	)
-	UILayout.place_anchored(
-		_root.get_node("ScoreChip"), Vector2.RIGHT, Vector2.RIGHT,
-		Vector2(score_width, score_height) / scale,
-		Vector2(-margin - safe_insets.z, second_row) / scale
-	)
+	if timer_x < left + health_width + gap:
+		timer_x = minf(left + health_width + gap, free_right - timer_width)
+	# A very narrow, high-density landscape gets a second status line, not
+	# unreadable fonts or intersecting labels.
+	var wrap_timer := timer_x < left + health_width + gap
+	var health_height := _place_portrait_row(health, left, top, health_width, 50.0 * unit)
+	var timer_y := top + health_height + gap if wrap_timer else top
+	if wrap_timer:
+		timer_x = left
+	var timer_height := _place_portrait_row(timer, timer_x, timer_y, timer_width, 48.0 * unit)
+	var second_row := maxf(top + maxf(health_height, pause_size), timer_y + timer_height) + gap
+	var attack_width := minf(250.0 * unit, available * 0.33)
+	attack.visible = true
+	_attack_mode_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_attack_toggle_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var score_width := minf(300.0 * unit, available * 0.57)
+	var score_x := right - score_width
+	var attack_h := _place_portrait_row(attack, left, second_row, attack_width, 38.0 * unit)
+	var score_y := second_row + attack_h + gap if left + attack_width + gap > score_x else second_row
+	var score_h := _place_portrait_row(scores, score_x, score_y, score_width, 58.0 * unit)
 	_root.get_node("OilChip").visible = false
 	_root.get_node("ScaleChip").visible = false
-	_minimap.visible = true
-	var minimap_width := clampf(screen_size.x * 0.14, 98.0, 132.0)
-	var minimap_height := minimap_width * 0.72
-	_minimap.custom_minimum_size = Vector2(
-		UILayout.display_units(minimap_width, scale),
-		UILayout.display_units(minimap_height, scale)
-	)
-	UILayout.place_anchored(
-		_minimap, Vector2.RIGHT, Vector2.RIGHT, Vector2(minimap_width, minimap_height) / scale,
-		Vector2(-margin - safe_insets.z, second_row + score_height + gap) / scale
-	)
-	var weapon_width := minf(available_width, 620.0)
-	var weapon_height := 46.0
+	var minimap_y := score_y + score_h + gap
+	var map_limit := top + usable_height * 0.53 if GameSettings.touch_hud_enabled else top + usable_height * 0.73
+	var minimap_width := minf(clampf(available * 0.16, 76.0 * unit, 132.0 * unit),
+		(map_limit - minimap_y) / 0.72)
+	if minimap_width < 52.0 * unit and available >= 280.0 * unit:
+		# Short, dense handhelds lack room under the score card: align the map
+		# with it instead. The auto button already indicates attack mode.
+		var inline_width := minf(64.0 * unit, (map_limit - score_y) / 0.72)
+		if inline_width >= 52.0 * unit:
+			var inline_score_x := score_x - inline_width - gap
+			if inline_score_x < left + attack_width + gap and GameSettings.touch_hud_enabled:
+				attack.visible = false
+			if inline_score_x >= left and (not attack.visible or inline_score_x >= left + attack_width + gap):
+				score_x = inline_score_x
+				_place_portrait_row(scores, score_x, score_y, score_width, score_h)
+				minimap_y = score_y
+				minimap_width = inline_width
+	_minimap.visible = minimap_width >= 52.0 * unit
+	var map_size := Vector2.ONE * maxf(1.0, minimap_width) * Vector2(1.0, 0.72)
+	_minimap.custom_minimum_size = map_size
+	UILayout.place(_minimap, right - map_size.x, minimap_y, map_size.x, map_size.y)
+	var weapon_width := minf(available * 0.40, 440.0 * unit)
+	var weapon_height := 30.0 if available * scale < 660.0 else 38.0
 	var weapon_row := _root.get_node("WeaponRow") as Control
 	weapon_row.visible = true
 	weapon_row.scale = Vector2.ONE
 	UILayout.place_anchored(
 		weapon_row, Vector2(0.5, 1.0), Vector2(0.5, 1.0),
-		Vector2(weapon_width, weapon_height) / scale,
-		Vector2((safe_insets.x - safe_insets.z) * 0.5, -margin - safe_insets.w) / scale
+		Vector2(weapon_width, weapon_height * unit),
+		Vector2((safe.x - safe.z) * 0.5, -margin - safe.w)
 	)
 	weapon_row.add_theme_constant_override("separation", roundi(UILayout.display_units(4.0, scale)))
 	for slot in _weapon_slots:
@@ -387,25 +423,31 @@ func _apply_compact_landscape_layout(
 		var icon := slot["icon"] as TextureRect
 		icon.custom_minimum_size = Vector2.ONE * UILayout.display_units(17.0, scale)
 		var name_label := slot["name"] as Label
+		name_label.visible = available * scale >= 660.0
 		name_label.add_theme_font_size_override("font_size", maxi(10, roundi(11.0 / scale)))
 		name_label.custom_minimum_size = Vector2(0.0, UILayout.display_units(22.0, scale))
+		(slot["level"] as Label).visible = name_label.visible
 		(slot["level"] as Label).add_theme_font_size_override(
 			"font_size", maxi(9, roundi(10.0 / scale))
 		)
 	_passive_label.visible = false
 	_root.get_node("BuildChip").visible = false
 	_move_hint.visible = false
-	_compact_notice_layout = Vector4(
-		UILayout.display_units(attack_x + attack_width + gap, scale),
-		UILayout.display_units(second_row, scale),
-		UILayout.display_units(maxf(1.0, score_x - attack_width - attack_x - gap * 2.0), scale),
-		UILayout.display_units(58.0, scale)
-	)
+	var notice_x := left + attack_width + gap
+	var notice_width := score_x - notice_x - gap
+	var notice_y := second_row
+	if notice_width < 180.0 * unit:
+		notice_x = left
+		notice_y = maxf(second_row + attack_h, score_y + score_h) + gap
+		notice_width = available * 0.62
+		if _minimap.visible:
+			notice_width = minf(notice_width, available - map_size.x - gap)
+	_compact_notice_layout = Vector4(notice_x, notice_y, notice_width, 58.0 * unit)
 	_compact_notice_scale = scale
 	_compact_safe_bottom = safe.w
 	_banner_panel.custom_minimum_size = Vector2.ZERO
 	_boss_bar.custom_minimum_size = Vector2(
-		UILayout.display_units(180.0, scale),
+		minf(180.0 * unit, maxf(1.0, notice_width - 28.0 * unit)),
 		UILayout.display_units(8.0, scale)
 	)
 	_layout_portrait_notices()
@@ -440,7 +482,10 @@ func _layout_portrait_notices() -> void:
 	if _compact_landscape_layout:
 		_layout_compact_notices()
 		return
-	if not _portrait_layout or _root == null or _boss_panel == null or _banner_panel == null:
+	if not _portrait_layout:
+		_layout_desktop_banner()
+		return
+	if _root == null or _boss_panel == null or _banner_panel == null:
 		return
 	var notice_x := _portrait_notice_layout.x
 	var notice_y := _portrait_notice_layout.y
@@ -497,6 +542,13 @@ func _layout_portrait_notices() -> void:
 	)
 	_banner_panel.custom_minimum_size = Vector2(0.0, banner_height)
 	UILayout.place(_banner_panel, notice_x, banner_y, notice_width, banner_height)
+
+
+func _layout_desktop_banner() -> void:
+	if _banner_panel == null or _boss_panel == null:
+		return
+	var y := 166.0 if _boss_panel.visible else 112.0
+	UILayout.place(_banner_panel, 424, y, 432, 92, 0.5, 0.0)
 
 
 func _layout_compact_notices() -> void:
@@ -660,6 +712,7 @@ func _set_portrait_icon_size(node_name: String, display_pixels: float, scale: fl
 
 
 func update_hud(state: Dictionary) -> void:
+	_last_hud_state = state
 	var hp := float(state.get("hp", 0.0))
 	var max_hp := maxf(1.0, float(state.get("max_hp", 100.0)))
 	if not is_equal_approx(_hp_bar.max_value, max_hp):
@@ -679,23 +732,9 @@ func update_hud(state: Dictionary) -> void:
 	_set_label_text(_level_label, Locale.t("hud.level", {"level": int(state.get("level", 1))}))
 	_set_label_text(_timer_label, _clock_text(float(state.get("elapsed", 0.0)), float(state.get("duration", 960.0))))
 	_set_label_text(_clock_label, Locale.t("hud.dawn_in", {"time": _clock_text(maxf(0.0, float(state.get("duration", 960.0)) - float(state.get("elapsed", 0.0))), 960.0)}))
-	var kills := int(state.get("kills", 0))
-	var merit := int(state.get("merit", 0))
-	var coins := int(state.get("coin", 0))
-	var compact_labels := _portrait_layout or _compact_landscape_layout
-	_set_label_text(_kill_label, str(kills) if compact_labels else Locale.t("hud.kills", {"count": kills}))
-	_set_label_text(_merit_label, str(merit) if compact_labels else Locale.t("hud.merit", {"count": merit}))
-	_set_label_text(_coin_label, str(coins) if compact_labels else Locale.t("hud.coin", {"count": coins}))
+	_refresh_counter_labels(state, _portrait_layout or _compact_landscape_layout)
 	_oil_meter.set_values(int(state.get("oil", 0)), int(state.get("oil_max", 6)), bool(state.get("dark", false)))
-	if _compact_landscape_layout:
-		_set_label_text(_oil_label, "%d/%d" % [int(state.get("oil", 0)), int(state.get("oil_max", 6))])
-	else:
-		_set_label_text(_oil_label, Locale.t("hud.dark" if bool(state.get("dark", false)) else "hud.oil", {"current": int(state.get("oil", 0)), "max": int(state.get("oil_max", 6))}))
 	_scale_meter.set_scales(state.get("scales", []) as Array)
-	if _compact_landscape_layout:
-		_set_label_text(_scale_label, "%d/5" % (state.get("scales", []) as Array).size())
-	else:
-		_set_label_text(_scale_label, Locale.t("hud.scales", {"count": (state.get("scales", []) as Array).size()}))
 	_update_weapons(state.get("weapons", []) as Array)
 	var mercenary_summary := str(state.get("mercenary_summary", ""))
 	var passive_text := str(state.get("passive_summary", ""))
@@ -718,6 +757,7 @@ func update_hud(state: Dictionary) -> void:
 	var auto_attack := bool(state.get("auto_attack", false))
 	_set_label_text(_attack_mode_label, str(state.get("attack_mode", Locale.t("hud.attack_auto" if auto_attack else "hud.attack_manual"))))
 	_attack_mode_label.add_theme_color_override("font_color", JADE if auto_attack else GOLD)
+	_attack_toggle_label.visible = not GameSettings.touch_hud_enabled or GameSettings.gamepad_connected
 	_set_label_text(_attack_toggle_label, str(state.get("attack_toggle", "")))
 	var boss_active := bool(state.get("boss_active", false))
 	if _last_boss_visible != boss_active:
@@ -728,6 +768,22 @@ func update_hud(state: Dictionary) -> void:
 		_boss_bar.max_value = maxf(1.0, float(state.get("boss_max_hp", 1.0)))
 		_boss_bar.value = maxf(0.0, float(state.get("boss_hp", 0.0)))
 		_set_label_text(_boss_name, str(state.get("boss_name", "")))
+
+
+func _refresh_counter_labels(state: Dictionary, compact: bool) -> void:
+	var kills := int(state.get("kills", 0))
+	var merit := int(state.get("merit", 0))
+	var coins := int(state.get("coin", 0))
+	var oil := int(state.get("oil", 0))
+	var oil_max := int(state.get("oil_max", 6))
+	var scales := (state.get("scales", []) as Array).size()
+	_set_label_text(_kill_label, _short_counter(kills) if compact else Locale.t("hud.kills", {"count": kills}))
+	_set_label_text(_merit_label, _short_counter(merit) if compact else Locale.t("hud.merit", {"count": merit}))
+	_set_label_text(_coin_label, _short_counter(coins) if compact else Locale.t("hud.coin", {"count": coins}))
+	_set_label_text(_oil_label, "%d/%d" % [oil, oil_max] if compact else Locale.t(
+		"hud.dark" if bool(state.get("dark", false)) else "hud.oil", {"current": oil, "max": oil_max}
+	))
+	_set_label_text(_scale_label, "%d/5" % scales if compact else Locale.t("hud.scales", {"count": scales}))
 
 
 func bind_world(field: Battlefield, definition: Dictionary, camera: Camera2D) -> void:
@@ -943,7 +999,7 @@ func _build() -> void:
 	_banner_panel = PanelContainer.new()
 	_banner_panel.name = "BannerPanel"
 	_banner_panel.visible = false
-	UILayout.place(_banner_panel, 424, 112, 432, 92, 0.5, 0.0)
+	_layout_desktop_banner()
 	_banner_panel.add_theme_stylebox_override("panel", _banner_style())
 	_root.add_child(_banner_panel)
 	var banner_box := VBoxContainer.new()
@@ -1121,6 +1177,14 @@ func _update_weapons(weapons: Array) -> void:
 func _set_label_text(label: Label, text: String) -> void:
 	if label.text != text:
 		label.text = text
+
+
+func _short_counter(value: int) -> String:
+	if value >= 1000000:
+		return "%.1fM" % (value / 1000000.0)
+	if value >= 10000:
+		return "%.1fk" % (value / 1000.0)
+	return str(value)
 
 
 func _clock_text(seconds: float, _duration: float) -> String:

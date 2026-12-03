@@ -6,12 +6,13 @@ const CASES := [
 	"hud_critical", "hud_dark", "hud_boss", "banner_upgrade", "banner_long",
 	"upgrade_choices", "upgrade_long", "tutorial_page_1", "tutorial_page_4",
 	"story_subtitle", "typography", "sprite_atlases",
+	"battlefield_touch", "battlefield_gamepad",
 ]
 const SIZES := [
-	Vector2i(1920, 1080),
-	Vector2i(844, 390),
-	Vector2i(390, 844),
-	Vector2i(768, 1024),
+	Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(1280, 800),
+	Vector2i(1200, 800), Vector2i(1024, 768), Vector2i(844, 390),
+	Vector2i(640, 360), Vector2i(480, 320), Vector2i(390, 270), Vector2i(390, 844),
+	Vector2i(320, 568), Vector2i(768, 1024),
 ]
 const LAB_SCENE := "res://scenes/debug/component_state_lab.tscn"
 
@@ -57,19 +58,31 @@ func _run() -> void:
 			quit(1)
 			return
 		var lab := packed.instantiate() as Control
+		lab.set("initial_case", "")
 		root.add_child(lab)
 		await process_frame
 		for case in cases:
-			lab.call("_load_case", case)
+			var settings := root.get_node("GameSettings")
+			var is_gamepad: bool = case == "battlefield_gamepad"
+			var is_live: bool = is_gamepad or case == "battlefield_touch"
+			settings.set("touch_hud_enabled", is_live or size.x < size.y or size.y <= 600)
+			settings.set("touch_hud_auto_hide_with_gamepad", true)
+			settings.set("gamepad_connected_override", 1 if is_gamepad else 0)
+			settings.set("gamepad_connected", is_gamepad)
+			await lab.call("_load_case", "battlefield_live" if is_live else case)
 			for _frame in range(10):
 				await process_frame
 			await create_timer(0.25).timeout
+			await RenderingServer.frame_post_draw
 			var image := get_root().get_texture().get_image()
 			var path := "%s/%dx%d-%s.png" % [_out_dir, size.x, size.y, case]
 			if image == null:
 				print("UI_MATRIX_SHOT_FAIL ", path)
 				continue
-			image.save_png(path)
+			if image.save_png(path) != OK:
+				push_error("Could not write UI matrix screenshot: " + path)
+				quit(1)
+				return
 			print("UI_MATRIX_SHOT ", path)
 		lab.queue_free()
 		await process_frame

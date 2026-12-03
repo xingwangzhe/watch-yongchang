@@ -542,6 +542,9 @@ func _build_ui() -> void:
 	shop_overlay.closed.connect(_on_shop_closed)
 	_build_pause_overlay()
 	_build_result_overlay()
+	for modal in [story, tutorial_overlay, level_up_overlay, shop_overlay, pause_overlay, result_overlay]:
+		modal.visibility_changed.connect(_sync_touch_modal)
+	_sync_touch_modal()
 	_narrative_timer = Timer.new()
 	_narrative_timer.one_shot = true
 	_narrative_timer.timeout.connect(narrative.clear_line)
@@ -551,6 +554,16 @@ func _build_ui() -> void:
 		sfx.bus = "Master"
 		add_child(sfx)
 		_sfx_players.append(sfx)
+
+
+func _sync_touch_modal() -> void:
+	var blocked := false
+	for modal in [story, tutorial_overlay, level_up_overlay, shop_overlay, pause_overlay, result_overlay]:
+		if is_instance_valid(modal) and modal.visible:
+			blocked = true
+			break
+	if is_instance_valid(touch_controls):
+		touch_controls.set_modal_blocked(blocked)
 
 
 func _setup_player() -> void:
@@ -3059,7 +3072,7 @@ func _hud_state() -> Dictionary:
 		"cards": card_levels.size(),
 		"auto_attack": _auto_attack,
 		"attack_mode": Locale.t("hud.attack_auto" if _auto_attack else "hud.attack_manual"),
-		"attack_toggle": Locale.t("hud.attack_toggle", {"key": InputSetup.describe("toggle_auto_attack")}),
+		"attack_toggle": Locale.t("hud.attack_toggle", {"key": "View / Back" if GameSettings.gamepad_connected else InputSetup.describe("toggle_auto_attack")}),
 		"move_hint": Locale.t("hud.move_hint"),
 		"scales": scales,
 		"boss_active": not boss.is_empty(),

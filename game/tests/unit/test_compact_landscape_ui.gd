@@ -215,6 +215,111 @@ func test_compact_hud_resource_rows_fit_and_chips_do_not_overlap() -> void:
 		await wait_process_frames(1)
 
 
+func test_battle_layout_keeps_touch_targets_and_information_separate() -> void:
+	# Include density-reduced Android sizes, not just physical display pixels.
+	for screen_size in [
+		Vector2(390, 270), Vector2(480, 320), Vector2(640, 360),
+		Vector2(1024, 768), Vector2(1200, 800), Vector2(1280, 800),
+		Vector2(320, 568), Vector2(390, 844),
+	]:
+		var viewport := _logical_viewport(screen_size)
+		var scale := UILayout.display_scale(viewport, screen_size)
+		var safe := Vector4(6, 12, 4, 10)
+		var host := _layout_viewport(viewport)
+		var hud := RunHUD.new()
+		host.add_child(hud)
+		var touch := TouchControls.new()
+		hud.add_child(touch)
+		touch.set("_safe_left", safe.x / scale)
+		touch.set("_safe_top", safe.y / scale)
+		touch.set("_safe_right", safe.z / scale)
+		touch.set("_safe_bottom", safe.w / scale)
+		touch.call("_layout_for", viewport, screen_size)
+		Locale.set_language("en", false)
+		hud.update_hud(_hud_state())
+		hud.call("_apply_responsive_layout_for", viewport, screen_size, safe)
+		await wait_process_frames(3)
+		var root := hud.get("_root") as Control
+		var top_controls: Array[Control] = []
+		for name in ["TopLeftChip", "TimerChip", "AttackModeChip", "ScoreChip", "MobilePauseButton", "WeaponRow"]:
+			var panel := root.get_node(name) as Control
+			if panel.visible:
+				top_controls.append(panel)
+		var minimap := hud.get("_minimap") as Control
+		if minimap.visible:
+			top_controls.append(minimap)
+		for a in range(top_controls.size()):
+			var rect := top_controls[a].get_global_rect()
+			_assert_css_rect_inside(rect, screen_size, scale, "%s at %s" % [top_controls[a].name, screen_size])
+			for b in range(a + 1, top_controls.size()):
+				assert_false(rect.intersects(top_controls[b].get_global_rect()),
+					"%s %s and %s %s at %s" % [top_controls[a].name, rect, top_controls[b].name, top_controls[b].get_global_rect(), screen_size])
+			for spec in [
+				["_joystick_center", touch.joystick_radius], ["_attack_center", touch.attack_radius],
+				["_dash_center", touch.dash_radius], ["_auto_center", touch.auto_radius],
+			]:
+				var center := touch.get(spec[0]) as Vector2
+				var nearest := center.clamp(rect.position, rect.end)
+				assert_gte(nearest.distance_to(center), float(spec[1]),
+					"%s and %s at %s" % [top_controls[a].name, spec[0], screen_size])
+		GameSettings.gamepad_connected = true
+		touch.call("_on_game_settings_changed")
+		hud.call("_apply_responsive_layout_for", viewport, screen_size, safe)
+		assert_false(touch.visible, "gamepad hides touch inputs at %s" % screen_size)
+		assert_false(root.get_node("MobilePauseButton").visible)
+		GameSettings.gamepad_connected = false
+		host.queue_free()
+		await wait_process_frames(1)
+
+
+func test_high_density_landscape_keeps_navigation_and_long_cards_reachable() -> void:
+	var screen := Vector2(390, 270)
+	var viewport := _logical_viewport(screen)
+	var scale := UILayout.display_scale(viewport, screen)
+	var host := _layout_viewport(viewport)
+	var menu := MainMenuScene.instantiate()
+	host.add_child(menu)
+	await wait_process_frames(3)
+	menu.call("_apply_responsive_layout", screen, viewport)
+	await wait_process_frames(3)
+	var menu_scroll := menu.get("_compact_menu_scroll") as ScrollContainer
+	assert_true(menu_scroll.visible)
+	assert_true(menu_scroll.follow_focus)
+	_assert_control_inside(menu_scroll, screen, scale, "high-DPI main menu")
+	for button in menu.call("_menu_buttons"):
+		assert_lte(button.get_global_rect().end.x * scale, screen.x)
+	menu.queue_free()
+	await wait_process_frames(2)
+	var select := CharacterSelectScene.instantiate()
+	host.add_child(select)
+	await wait_process_frames(3)
+	select.call("_apply_responsive_layout_for", viewport, screen, Vector4.ZERO)
+	await wait_process_frames(3)
+	assert_true((select.get("_mobile_scroll") as ScrollContainer).visible)
+	_assert_control_inside(select.get("_begin_button"), screen, scale, "high-DPI Begin")
+	_assert_control_inside(select.get("_back_button"), screen, scale, "high-DPI Back")
+	select.queue_free()
+	await wait_process_frames(2)
+	var overlay := LevelUpOverlayScript.new()
+	host.add_child(overlay)
+	await wait_process_frames(2)
+	var choices := _upgrade_options()
+	choices[0]["description"] = "一段需要滚动仍应完整保留的说明。".repeat(18)
+	overlay.show_options(choices, 12)
+	overlay.call("_apply_responsive_layout_for", viewport, screen, Vector4.ZERO)
+	await wait_process_frames(5)
+	var cards: Array = overlay.get("_cards")
+	var card := cards[0] as Button
+	var description := card.find_child("CardDescription", true, false) as Label
+	var effect := card.find_child("CardEffect", true, false) as Label
+	assert_true((overlay.get("_mobile_scroll") as ScrollContainer).visible)
+	assert_false(card.focus_neighbor_bottom.is_empty())
+	assert_false(description.get_global_rect().intersects(effect.get_global_rect()))
+	assert_true(card.get_global_rect().encloses(description.get_global_rect()))
+	host.queue_free()
+	await wait_process_frames(1)
+
+
 func test_compact_level_up_cards_keep_footer_labels_separate_and_focus_reachable() -> void:
 	var options := _upgrade_options()
 	for entry in COMPACT_CASES:

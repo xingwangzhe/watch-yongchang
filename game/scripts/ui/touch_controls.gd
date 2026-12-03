@@ -32,6 +32,7 @@ var force_visible := false
 var using_touch := false
 var auto_active := false
 var touch_revealed_by_user := false
+var _modal_blocked := false
 
 ## 相对 1280×720 的缩放系数与实际半径，供命中判定、绘制与标签共用。
 var ui_scale := 1.0
@@ -125,12 +126,19 @@ func _display_size() -> Vector2:
 	return UILayout.screen_size(get_viewport_rect().size)
 
 
+func set_modal_blocked(blocked: bool) -> void:
+	if _modal_blocked == blocked:
+		return
+	_modal_blocked = blocked
+	_apply_visibility()
+
+
 func _apply_visibility() -> void:
-	var should_show := force_visible or _default_visible()
+	var should_show := not _modal_blocked and (force_visible or _default_visible())
 	if visible and not should_show:
 		release_all()
 	visible = should_show
-	set_process_input(enabled and (GameSettings.touch_hud_enabled or force_visible))
+	set_process_input(enabled and not _modal_blocked and (GameSettings.touch_hud_enabled or force_visible))
 
 
 func _on_game_settings_changed() -> void:
@@ -212,7 +220,7 @@ func _layout_for(viewport_size: Vector2, display_size: Vector2) -> void:
 	if not portrait:
 		# Density can make the nominal touch circles too large on a short screen.
 		# Size from the usable height so the attack and dash hit targets stay separate.
-		ui_scale = minf(ui_scale, safe_h * 0.115 / JOYSTICK_RADIUS)
+		ui_scale = minf(ui_scale, minf(safe_h * 0.102, safe_w * 0.084) / JOYSTICK_RADIUS)
 	joystick_radius = JOYSTICK_RADIUS * ui_scale
 	attack_radius = ATTACK_RADIUS * ui_scale
 
@@ -226,10 +234,10 @@ func _layout_for(viewport_size: Vector2, display_size: Vector2) -> void:
 		_auto_center = Vector2(auxiliary_x, _safe_top + safe_h * 0.537)
 		_dash_center = Vector2(auxiliary_x, _safe_top + safe_h * 0.67)
 	else:
-		_joystick_center = Vector2(_safe_left + safe_w * 0.12, _safe_top + safe_h * 0.72)
-		_attack_center = Vector2(_safe_left + safe_w * 0.82, _safe_top + safe_h * 0.74)
+		_joystick_center = Vector2(_safe_left + safe_w * 0.12, _safe_top + safe_h * 0.77)
+		_attack_center = Vector2(_safe_left + safe_w * 0.81, _safe_top + safe_h * 0.76)
 		_dash_center = Vector2(_safe_left + safe_w * 0.94, _safe_top + safe_h * 0.82)
-		_auto_center = Vector2(_safe_left + safe_w * 0.71, _safe_top + safe_h * 0.62)
+		_auto_center = Vector2(_safe_left + safe_w * 0.71, _safe_top + safe_h * 0.63)
 	_orientation_center = Vector2(_safe_left + safe_w - 34.0 * ui_scale, _safe_top + 34.0 * ui_scale)
 
 	# Ensure minimum distance from edges
@@ -288,7 +296,7 @@ func _fit_font_size(label: Label, base_size: int, max_width: float) -> int:
 
 
 func _input(event: InputEvent) -> void:
-	if not enabled:
+	if not enabled or _modal_blocked:
 		return
 	if _is_gamepad_activity(event):
 		GameSettings.note_gamepad_input()

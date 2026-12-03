@@ -89,6 +89,7 @@ var _portrait_layout := false
 var _portrait_menu_scroll: ScrollContainer
 var _portrait_menu_stack: VBoxContainer
 var _compact_menu_grid: GridContainer
+var _compact_menu_scroll: ScrollContainer
 var _settings_column: VBoxContainer
 var _settings_grow: Control
 
@@ -132,8 +133,11 @@ func _apply_responsive_layout(size_override: Vector2 = Vector2.ZERO, viewport_ov
 		_apply_compact_landscape_layout(viewport_size, size)
 		return
 	_compact_layout = false
+	$Tagline.visible = true
+	$TitleRule.visible = true
 	if is_instance_valid(_compact_menu_grid):
 		_compact_menu_grid.visible = false
+		_compact_menu_scroll.visible = false
 	var portrait := size.y > size.x
 	if not portrait:
 		_portrait_layout = false
@@ -398,13 +402,31 @@ func _apply_compact_landscape_layout(viewport_size: Vector2, screen_size: Vector
 		0.0,
 		(grid_bottom - grid_available_top - grid_content_height) * 0.5
 	)
-	UILayout.place(
-		_compact_menu_grid,
-		grid_left,
-		grid_top,
-		grid_width,
-		maxf(1.0, grid_content_height)
-	)
+	var stacked := screen_size.x - safe.x - safe.z < 655.0 or screen_size.y < 300.0
+	_compact_menu_scroll.visible = stacked
+	if stacked:
+		var right := viewport_size.x - UILayout.display_units(16.0 + safe.z, scale)
+		var width := maxf(1.0, right - left)
+		var unit := 1.0 / scale
+		$Title.add_theme_font_size_override("font_size", roundi(35.0 * unit))
+		$TitleShadow.add_theme_font_size_override("font_size", roundi(35.0 * unit))
+		$Tagline.visible = false
+		$TitleRule.visible = false
+		UILayout.place($Seal, left, top, 28.0 * unit, 42.0 * unit)
+		UILayout.place($Title, left + 37.0 * unit, top, width - 37.0 * unit, 41.0 * unit)
+		UILayout.place($TitleShadow, left + 38.0 * unit, top + unit, width - 38.0 * unit, 41.0 * unit)
+		UILayout.place($Era, left, top + 43.0 * unit, width, 26.0 * unit)
+		var scroll_top := top + 75.0 * unit
+		UILayout.place(_compact_menu_scroll, left, scroll_top, width, maxf(1.0, grid_bottom - scroll_top))
+		if _compact_menu_grid.get_parent() != _compact_menu_scroll:
+			_compact_menu_grid.reparent(_compact_menu_scroll, false)
+		_compact_menu_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		$Tagline.visible = true
+		$TitleRule.visible = true
+		if _compact_menu_grid.get_parent() != self:
+			_compact_menu_grid.reparent(self, false)
+		UILayout.place(_compact_menu_grid, grid_left, grid_top, grid_width, maxf(1.0, grid_content_height))
 	_apply_compact_settings_layout(viewport_size, screen_size, safe, scale)
 	_apply_controls_responsive_layout(viewport_size, screen_size, safe, scale, true)
 
@@ -467,6 +489,7 @@ func _build_portrait_menu_scroll() -> void:
 	_portrait_menu_scroll.name = "PortraitMenuScroll"
 	_portrait_menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_portrait_menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_portrait_menu_scroll.follow_focus = true
 	_portrait_menu_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
 	TouchScroll.enable(_portrait_menu_scroll)
 	_portrait_menu_scroll.z_index = 1
@@ -480,6 +503,14 @@ func _build_portrait_menu_scroll() -> void:
 
 
 func _build_compact_menu_grid() -> void:
+	_compact_menu_scroll = ScrollContainer.new()
+	_compact_menu_scroll.name = "CompactMenuScroll"
+	_compact_menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_compact_menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_compact_menu_scroll.follow_focus = true
+	_compact_menu_scroll.visible = false
+	TouchScroll.enable(_compact_menu_scroll)
+	add_child(_compact_menu_scroll)
 	_compact_menu_grid = GridContainer.new()
 	_compact_menu_grid.name = "CompactMenuGrid"
 	_compact_menu_grid.columns = 2
