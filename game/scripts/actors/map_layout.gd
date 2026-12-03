@@ -28,6 +28,7 @@ var initial_blocked_points: Array[Vector2] = []
 var _solid_cells: Dictionary = {}
 var _solid_flags := PackedByteArray()
 var _open3x3_flags := PackedByteArray()
+var _solid_prefix := PackedInt32Array()
 var _walkable_summary_ready := false
 var _water_cells: Dictionary = {}
 var _water_flags := PackedByteArray()
@@ -229,32 +230,53 @@ func is_point_walkable(position: Vector2, radius: float = 18.0) -> bool:
 
 
 func _rebuild_walkable_summary() -> void:
-	var total := world_tiles.x * world_tiles.y
+	var width := world_tiles.x
+	var height := world_tiles.y
+	var stride := width + 1
+	var total := width * height
+	# Each entry counts solids above and to the left of its tile corner.
+	_solid_prefix.resize(stride * (height + 1))
+	_solid_prefix.fill(0)
+	for y in range(height):
+		var solid_row := y * width
+		var prefix_row := (y + 1) * stride
+		var row_count := 0
+		for x in range(width):
+			row_count += _solid_flags[solid_row + x]
+			var corner := prefix_row + x + 1
+			_solid_prefix[corner] = _solid_prefix[corner - stride] + row_count
 	_open3x3_flags.resize(total)
 	_open3x3_flags.fill(0)
-	for y in range(world_tiles.y):
-		for x in range(world_tiles.x):
-			var index := y * world_tiles.x + x
-			var clear := true
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					var nx := x + dx
-					var ny := y + dy
-					if nx < 0 or ny < 0 or nx >= world_tiles.x or ny >= world_tiles.y:
-						clear = false
-						break
-					if _solid_flags[ny * world_tiles.x + nx] != 0:
-						clear = false
-						break
-				if not clear:
-					break
-			_open3x3_flags[index] = 1 if clear else 0
+	for y in range(1, height - 1):
+		for x in range(1, width - 1):
+			if _tile_rect_is_open(Vector2i(x - 1, y - 1), Vector2i(x + 1, y + 1)):
+				_open3x3_flags[y * width + x] = 1
 	_walkable_summary_ready = true
+
+
+func _tile_rect_is_open(min_cell: Vector2i, max_cell: Vector2i) -> bool:
+	var stride := world_tiles.x + 1
+	var top := min_cell.y * stride
+	var bottom := (max_cell.y + 1) * stride
+	var left := min_cell.x
+	var right := max_cell.x + 1
+	return (_solid_prefix[bottom + right] - _solid_prefix[bottom + left]
+		== _solid_prefix[top + right] - _solid_prefix[top + left])
 
 
 func is_segment_walkable(from: Vector2, to: Vector2, radius: float = 18.0) -> bool:
 	var distance := from.distance_to(to)
 	var steps := maxi(1, ceili(distance / 12.0))
+	if _walkable_summary_ready and steps >= 3 and radius >= 0.0:
+		var extents := Vector2.ONE * radius
+		var minimum := from.min(to) - extents
+		var maximum := from.max(to) + extents
+		if minimum.x < 0.0 or minimum.y < 0.0 or maximum.x >= world_size.x or maximum.y >= world_size.y:
+			return false
+		# An empty swept bounding box guarantees every sampled circle is clear.
+		# When it contains a solid tile, test the original sample points.
+		if _tile_rect_is_open(world_to_cell(minimum), world_to_cell(maximum)):
+			return true
 	for index in range(steps + 1):
 		if not is_point_walkable(from.lerp(to, float(index) / float(steps)), radius):
 			return false

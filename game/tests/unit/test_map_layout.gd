@@ -29,6 +29,23 @@ func test_circle_walkability_handles_open_tiles_walls_and_wide_units() -> void:
 	assert_true(layout.is_point_walkable(Vector2(120, 112), 8.0), "tile mutation invalidates the summary")
 
 
+func test_segment_walkability_skips_empty_bounds_and_checks_around_obstacles() -> void:
+	var layout := MapLayout.new()
+	layout.setup("segment_test", {"layout": {"world_tiles": [10, 10]}})
+	layout.mark_solid_rect(Rect2i(4, 3, 1, 1))
+	layout.finalize()
+	assert_true(layout.is_segment_walkable(Vector2(48, 48), Vector2(240, 48), 12.0))
+	assert_false(layout.is_segment_walkable(Vector2(48, 112), Vector2(240, 112), 12.0))
+	# The wall is inside this diagonal's bounding rectangle, off its sampled path.
+	assert_true(layout.is_segment_walkable(Vector2(48, 72), Vector2(240, 264), 12.0))
+	assert_false(layout.is_segment_walkable(Vector2(48, 72), Vector2(240, 264), 26.0))
+	assert_false(layout.is_segment_walkable(Vector2(48, 48), Vector2(311, 48), 12.0))
+	layout.mark_solid_rect(Rect2i(3, 1, 1, 1))
+	assert_false(layout.is_segment_walkable(Vector2(48, 48), Vector2(240, 48), 12.0))
+	layout.clear_solid_rect(Rect2i(3, 1, 1, 1))
+	assert_true(layout.is_segment_walkable(Vector2(48, 48), Vector2(240, 48), 12.0))
+
+
 func test_three_maps_have_real_spatial_structure() -> void:
 	var maps := GameData.get_maps()
 	for map_id in maps.keys():
