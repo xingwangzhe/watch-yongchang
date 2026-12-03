@@ -756,7 +756,7 @@ func bind_world(field: Battlefield, definition: Dictionary, camera: Camera2D) ->
 	_minimap.bind(field, definition, camera)
 
 
-func show_banner(title: String, subtitle: String = "", duration: float = 3.0) -> void:
+func show_banner(title: String, subtitle: String = "", duration: float = 3.0, animate: bool = true) -> void:
 	_banner_panel.tooltip_text = "%s\n%s" % [title, subtitle]
 	_banner_title.text = title
 	_banner_subtitle.text = subtitle
@@ -765,9 +765,10 @@ func show_banner(title: String, subtitle: String = "", duration: float = 3.0) ->
 	_layout_portrait_notices()
 	if _portrait_layout:
 		call_deferred("_layout_portrait_notices")
-	_banner_panel.modulate = Color(1, 1, 1, 0)
-	var tween := create_tween()
-	tween.tween_property(_banner_panel, "modulate", Color.WHITE, 0.22)
+	_banner_panel.modulate = Color(1, 1, 1, 0) if animate else Color.WHITE
+	if animate:
+		var tween := create_tween()
+		tween.tween_property(_banner_panel, "modulate", Color.WHITE, 0.22)
 	_banner_timer.start(duration)
 
 

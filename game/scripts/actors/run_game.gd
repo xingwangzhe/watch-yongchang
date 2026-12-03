@@ -2604,7 +2604,7 @@ func debug_preview_state(state: String) -> void:
 			pause_overlay.visible = false
 			if state == "battlefield_edge_hud":
 				hud.set_boss("倭寇先锋", 620.0, 1000.0)
-				hud.show_banner("潮汐来袭", "警惕北侧潮水", 3600.0)
+				hud.show_banner("潮汐来袭", "警惕北侧潮水", 3600.0, false)
 				narrative.show_line({"speaker_zh": "王陆", "zh": "稳住灯火，先守住城门！"})
 		"result_victory", "result_defeat":
 			elapsed = 846.0
