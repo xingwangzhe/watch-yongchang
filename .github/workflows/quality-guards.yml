@@ -182,6 +182,11 @@ jobs:
       - name: Import Godot project
         run: timeout 300 "$GODOT_BIN" --headless --path game --import
 
+      - name: Enforce mobile touch ergonomics
+        run: |
+          "$GODOT_BIN" --headless --path game -s addons/gut/gut_cmdln.gd \
+            -gtest=res://tests/unit/test_mobile_touch_ergonomics.gd -gexit
+
       - name: Render UI matrix across resolutions
         run: |
           set -euo pipefail

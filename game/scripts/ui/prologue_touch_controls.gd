@@ -12,6 +12,7 @@ const JOYSTICK_RADIUS := 68.0
 const JOYSTICK_DEADZONE := 0.16
 const JOYSTICK_ICON := preload("res://assets/icons/game_icons/card_compass.svg")
 const INTERACT_SIZE := Vector2(156.0, 82.0)
+const MOBILE_INTERACT_SIZE := Vector2(112.0, 56.0)
 
 var enabled := false:
 	set(value):
@@ -27,7 +28,8 @@ var _move_point := Vector2.ZERO
 var _scale_x := 1.0
 var _scale_y := 1.0
 var _joystick_radius := JOYSTICK_RADIUS
-var _safe_bottom := 0.0
+var _safe := Vector4.ZERO
+var _compact_touch := false
 
 
 func _ready() -> void:
@@ -40,16 +42,17 @@ func _ready() -> void:
 
 func _refresh_layout() -> void:
 	var css_size := _css_view_size()
-	_apply_layout(size, css_size)
+	_apply_layout(size, css_size, UILayout.safe_area_insets())
 
 
-func _apply_layout(view_size: Vector2, css_size: Vector2) -> void:
+func _apply_layout(view_size: Vector2, css_size: Vector2, safe: Vector4 = Vector4.ZERO) -> void:
 	if css_size.x <= 0.0 or css_size.y <= 0.0:
 		return
 	_scale_x = view_size.x / css_size.x
 	_scale_y = view_size.y / css_size.y
-	_safe_bottom = _read_safe_bottom_inset() * _scale_y
-	_joystick_radius = JOYSTICK_RADIUS * minf(_scale_x, _scale_y)
+	_safe = safe
+	_compact_touch = minf(css_size.x, css_size.y) <= 520.0
+	_joystick_radius = (48.0 if _compact_touch else JOYSTICK_RADIUS) * minf(_scale_x, _scale_y)
 	release_all()
 
 
@@ -77,7 +80,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		var rest := _joystick_rest_position()
-		var hit_radius := _joystick_radius + 12.0 * minf(_scale_x, _scale_y)
+		var hit_radius := _joystick_radius
 		if _move_touch < 0 and touch.position.distance_squared_to(rest) <= hit_radius * hit_radius:
 			_move_touch = touch.index
 			_move_center = rest
@@ -114,32 +117,25 @@ func _update_move(position: Vector2) -> void:
 func _interact_rect() -> Rect2:
 	var size_value := _interact_size()
 	return Rect2(
-		Vector2(size.x - size_value.x - 18.0 * _scale_x, size.y - size_value.y - _bottom_inset() * _scale_y - _safe_bottom),
+		Vector2(size.x - size_value.x - (18.0 + _safe.z) * _scale_x, size.y - size_value.y - _bottom_inset() * _scale_y),
 		size_value
 	)
 
 
 func _interact_size() -> Vector2:
-	return INTERACT_SIZE * Vector2(_scale_x, _scale_y)
+	return (MOBILE_INTERACT_SIZE if _compact_touch else INTERACT_SIZE) * Vector2(_scale_x, _scale_y)
 
 
 func _joystick_rest_position() -> Vector2:
-	return Vector2(18.0 * _scale_x + _joystick_radius, size.y - _bottom_inset() * _scale_y - _safe_bottom - _joystick_radius)
-
-
-func _read_safe_bottom_inset() -> float:
-	if not OS.has_feature("web"):
-		return 0.0
-	var raw: Variant = JavaScriptBridge.eval(
-		"""(() => { const e=document.createElement('div'); e.style.cssText='position:fixed;inset:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom)'; document.body.appendChild(e); const n=parseFloat(getComputedStyle(e).paddingBottom)||0; e.remove(); return n; })()""",
-		true
-	)
-	return float(raw)
+	var left := 18.0 + _safe.x
+	if OS.has_feature("baidu_h5"):
+		left = maxf(left, TouchControls.BAIDU_BACK_LEFT)
+	return Vector2(left * _scale_x + _joystick_radius, size.y - _bottom_inset() * _scale_y - _joystick_radius)
 
 
 func _bottom_inset() -> float:
-	# Baidu's embedded WebView reserves a fixed 86 px strip for its own controls.
-	return 86.0 if OS.has_feature("baidu_h5") else 34.0
+	var clearance := 42.0 if _compact_touch else 34.0
+	return _safe.w + clearance
 
 
 func _draw() -> void:

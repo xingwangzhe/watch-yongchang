@@ -121,10 +121,10 @@ func test_portrait_prologue_text_and_controls_keep_css_pixel_readability() -> vo
 	var touch := _prologue.get("_touch_controls") as PrologueTouchControls
 	touch.size = view_size
 	touch.call("_apply_layout", view_size, css_size)
-	assert_almost_eq(touch.get("_joystick_radius") / (view_size.x / css_size.x), 68.0, 0.1)
+	assert_almost_eq(touch.get("_joystick_radius") / (view_size.x / css_size.x), 48.0, 0.1)
 	var interact: Rect2 = touch.call("_interact_rect")
-	assert_almost_eq(interact.size.x / (view_size.x / css_size.x), 156.0, 0.1)
-	assert_almost_eq((view_size.y - interact.end.y) / (view_size.y / css_size.y), 34.0, 0.1)
+	assert_almost_eq(interact.size.x / (view_size.x / css_size.x), 112.0, 0.1)
+	assert_almost_eq((view_size.y - interact.end.y) / (view_size.y / css_size.y), 42.0, 0.1)
 
 
 func test_480x854_portrait_objective_and_bottom_controls_do_not_overlap() -> void:

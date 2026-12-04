@@ -15,20 +15,18 @@ const ATTACK_ICON := preload("res://assets/icons/game_icons/wpn_saber.svg")
 const DASH_ICON := preload("res://assets/icons/game_icons/card_arrow_flights.svg")
 const AUTO_ICON := preload("res://assets/icons/game_icons/card_targeting.svg")
 
-const JOYSTICK_RADIUS := 62.0
-const ATTACK_RADIUS := 58.0
-const DASH_RADIUS := 38.0
-const AUTO_RADIUS := 32.0
-
-## 以 1280×720 为设计基准。触屏设备与竖屏窄窗口自动显示；桌面横屏隐藏。
-const REFERENCE_SIZE := Vector2(1280.0, 720.0)
-const MIN_UI_SCALE := 0.72
-const MAX_UI_SCALE := 1.3
+const JOYSTICK_RADIUS := 48.0
+const ATTACK_RADIUS := 45.0
+const DASH_RADIUS := 30.0
+const AUTO_RADIUS := 27.0
+const BAIDU_BACK_LEFT := 72.0
+const BAIDU_RESERVED_BOTTOM := 86.0
 
 var move_vector := Vector2.ZERO
 var enabled := true
 ## 设为 true 强制显示；run_game.gd 的 touch 模式会设置此项。
 var force_visible := false
+var embedded_baidu := false
 var using_touch := false
 var auto_active := false
 var touch_revealed_by_user := false
@@ -73,7 +71,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	_is_mobile_web = OS.has_feature("web") and bool(GameSettings.web_capabilities.get("touch", false))
+	_is_mobile_web = not embedded_baidu and OS.has_feature("web") and bool(GameSettings.web_capabilities.get("touch", false))
 	if _is_mobile_web and not DisplayServer.orientation_changed.is_connected(_on_orientation_changed):
 		DisplayServer.orientation_changed.connect(_on_orientation_changed)
 
@@ -156,6 +154,7 @@ func _on_game_settings_changed() -> void:
 
 
 func _on_resized() -> void:
+	release_all()
 	_apply_visibility()
 	_update_safe_area()
 	_layout()
@@ -174,6 +173,7 @@ func _update_safe_area() -> void:
 
 
 func _on_orientation_changed(orientation: int) -> void:
+	release_all()
 	_update_safe_area()
 	_layout()
 	_update_rotate_prompt()
@@ -213,72 +213,45 @@ func _layout() -> void:
 func _layout_for(viewport_size: Vector2, display_size: Vector2) -> void:
 	var scale_x := viewport_size.x / maxf(1.0, display_size.x)
 	var scale_y := viewport_size.y / maxf(1.0, display_size.y)
-	var safe_w := maxf(1.0, viewport_size.x - _safe_left - _safe_right)
-	var safe_h := maxf(1.0, viewport_size.y - _safe_top - _safe_bottom)
-	var portrait := viewport_size.y > viewport_size.x
-	ui_scale = clampf(minf(scale_x, scale_y), MIN_UI_SCALE, 6.0)
-	if not portrait:
-		# Density can make the nominal touch circles too large on a short screen.
-		# Size from the usable height so the attack and dash hit targets stay separate.
-		ui_scale = minf(ui_scale, minf(safe_h * 0.102, safe_w * 0.084) / JOYSTICK_RADIUS)
+	var portrait := display_size.y > display_size.x
+	var unit := scale_x if portrait else minf(scale_x, scale_y)
+	var comfortable_scale := clampf(minf(display_size.x, display_size.y) / 390.0, 0.82, 1.14)
+	ui_scale = unit * comfortable_scale
 	joystick_radius = JOYSTICK_RADIUS * ui_scale
 	attack_radius = ATTACK_RADIUS * ui_scale
+	dash_radius = DASH_RADIUS * ui_scale
+	auto_radius = AUTO_RADIUS * ui_scale
 
-	var auxiliary_scale := 0.80 if portrait else 1.0
-	dash_radius = DASH_RADIUS * ui_scale * auxiliary_scale
-	auto_radius = AUTO_RADIUS * ui_scale * auxiliary_scale
-	if portrait:
-		_joystick_center = Vector2(_safe_left + safe_w * 0.18, _safe_top + safe_h * 0.82)
-		_attack_center = Vector2(_safe_left + safe_w * 0.81, _safe_top + safe_h * 0.82)
-		var auxiliary_x := _safe_left + safe_w - 34.0 * ui_scale
-		_auto_center = Vector2(auxiliary_x, _safe_top + safe_h * 0.537)
-		_dash_center = Vector2(auxiliary_x, _safe_top + safe_h * 0.67)
-	else:
-		_joystick_center = Vector2(_safe_left + safe_w * 0.12, _safe_top + safe_h * 0.77)
-		_attack_center = Vector2(_safe_left + safe_w * 0.81, _safe_top + safe_h * 0.76)
-		_dash_center = Vector2(_safe_left + safe_w * 0.94, _safe_top + safe_h * 0.82)
-		_auto_center = Vector2(_safe_left + safe_w * 0.71, _safe_top + safe_h * 0.63)
-	_orientation_center = Vector2(_safe_left + safe_w - 34.0 * ui_scale, _safe_top + 34.0 * ui_scale)
+	var left := _safe_left + 18.0 * unit
+	var right := viewport_size.x - _safe_right - 18.0 * unit
+	var bottom_inset := _safe_bottom
+	if embedded_baidu:
+		left = maxf(left, BAIDU_BACK_LEFT * scale_x)
+		bottom_inset = maxf(bottom_inset, BAIDU_RESERVED_BOTTOM * scale_y)
+	var bottom := viewport_size.y - bottom_inset - (42.0 if portrait else 20.0) * unit
+	_joystick_center = Vector2(left + joystick_radius, bottom - joystick_radius)
+	_attack_center = Vector2(right - attack_radius, bottom - attack_radius)
+	_dash_center = _attack_center + Vector2(-75.0, -48.0) * ui_scale
+	_auto_center = _attack_center + Vector2(4.0, -92.0) * ui_scale
+	if not portrait and viewport_size.y - bottom_inset - _safe_top < 380.0 * unit:
+		# Move the secondary toggle inward to clear the minimap on short screens.
+		_dash_center = _attack_center + Vector2(-60.0, -65.0) * ui_scale
+		_auto_center = _attack_center + Vector2(-135.0, -14.0) * ui_scale
+	_orientation_center = Vector2(right - 16.0 * ui_scale, _safe_top + 34.0 * ui_scale)
 
-	# Ensure minimum distance from edges
-	_joystick_center.x = maxf(_joystick_center.x, _safe_left + joystick_radius + 12.0 * ui_scale)
-	_joystick_center.y = minf(_joystick_center.y, _safe_top + safe_h - joystick_radius - 12.0 * ui_scale)
-	_attack_center.x = minf(_attack_center.x, _safe_left + safe_w - attack_radius - 12.0 * ui_scale)
-	_attack_center.y = minf(_attack_center.y, _safe_top + safe_h - attack_radius - 12.0 * ui_scale)
-	_dash_center.x = minf(_dash_center.x, _safe_left + safe_w - dash_radius - 12.0 * ui_scale)
-	_dash_center.y = minf(_dash_center.y, _safe_top + safe_h - dash_radius - 12.0 * ui_scale)
-	_auto_center.x = minf(_auto_center.x, _safe_left + safe_w - auto_radius - 12.0 * ui_scale)
-	_auto_center.y = maxf(_auto_center.y, _safe_top + auto_radius + 12.0 * ui_scale)
-
-	_layout_labels(viewport_size)
+	_layout_labels()
 	queue_redraw()
 
 
-func _layout_labels(viewport_size: Vector2) -> void:
-	var max_width_cap := viewport_size.x * (0.42 if viewport_size.y > viewport_size.x else 0.26)
+func _layout_labels() -> void:
 	for spec in _label_specs:
 		var label: Label = spec["label"]
-		var max_width := minf(float(spec["max_width"]) * ui_scale, max_width_cap)
-		if viewport_size.y > viewport_size.x and (label == _dash_label or label == _auto_label):
-			max_width = 76.0 * ui_scale
+		var center: Vector2 = get(spec["center"])
+		var radius: float = get(spec["radius"])
+		var max_width := radius * 1.64
 		var font_size := _fit_font_size(label, int(spec["size"]), max_width)
-		var height := maxf(20.0 * ui_scale, float(font_size) + 8.0)
-		var x := 0.0
-		var y := 0.0
-		if label == _patrol_label:
-			x = _joystick_center.x - max_width * 0.5
-			y = _joystick_center.y + joystick_radius + 10.0 * ui_scale
-		elif label == _attack_label:
-			x = _attack_center.x - max_width * 0.5
-			y = _attack_center.y + attack_radius + 10.0 * ui_scale
-		elif label == _dash_label:
-			x = _dash_center.x - max_width * 0.5
-			y = _dash_center.y - dash_radius - 12.0 * ui_scale - height - 4.0 * ui_scale
-		else:
-			x = _auto_center.x - max_width * 0.5
-			y = _auto_center.y - auto_radius - 10.0 * ui_scale - height - 4.0 * ui_scale
-		x = clampf(x, _safe_left, maxf(_safe_left, viewport_size.x - _safe_right - max_width))
-		UILayout.place(label, x, y, max_width, height)
+		var height := float(font_size) + 4.0 * ui_scale
+		UILayout.place(label, center.x - max_width * 0.5, center.y + radius * 0.24, max_width, height)
 
 
 ## 按可用宽度收缩字号，保证英文长标签不溢出按钮下方区域。
@@ -306,35 +279,35 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		if touch.pressed and not visible:
+		if touch.pressed and not touch.canceled and not visible:
 			touch_revealed_by_user = true
 			_apply_visibility()
 		if not visible:
 			return
 		var local := make_input_local(touch) as InputEventScreenTouch
 		var position := local.position
-		if touch.pressed:
+		if touch.pressed and not touch.canceled:
 			using_touch = true
 			if _orientation_toggle_visible() and position.distance_to(_orientation_center) <= 25.0 * ui_scale:
 				_orientation_touch = touch.index
 				_toggle_mobile_web_orientation()
 				get_viewport().set_input_as_handled()
-			elif _joystick_touch < 0 and position.distance_to(_joystick_center) <= joystick_radius * 1.32:
+			elif _joystick_touch < 0 and position.distance_to(_joystick_center) <= joystick_radius:
 				_joystick_touch = touch.index
 				_update_joystick(position)
 				get_viewport().set_input_as_handled()
-			elif _attack_touch < 0 and position.distance_to(_attack_center) <= attack_radius * 1.2:
+			elif _attack_touch < 0 and position.distance_to(_attack_center) <= attack_radius:
 				_attack_touch = touch.index
 				attack_pressed.emit()
 				queue_redraw()
 				get_viewport().set_input_as_handled()
-			elif _auto_touch < 0 and position.distance_to(_auto_center) <= auto_radius * 1.25:
+			elif _auto_touch < 0 and position.distance_to(_auto_center) <= auto_radius:
 				_auto_touch = touch.index
 				auto_active = not auto_active
 				auto_toggle_requested.emit()
 				queue_redraw()
 				get_viewport().set_input_as_handled()
-			elif _dash_touch < 0 and position.distance_to(_dash_center) <= dash_radius * 1.25:
+			elif _dash_touch < 0 and position.distance_to(_dash_center) <= dash_radius:
 				_dash_touch = touch.index
 				dash_requested.emit()
 				queue_redraw()
@@ -394,10 +367,16 @@ func release_all() -> void:
 	_attack_touch = -1
 	_dash_touch = -1
 	_auto_touch = -1
+	_orientation_touch = -1
 	move_vector = Vector2.ZERO
 	if was_attacking:
 		attack_released.emit()
 	queue_redraw()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		release_all()
 
 
 func set_auto_active(active: bool) -> void:
@@ -427,10 +406,10 @@ func _build_labels() -> void:
 	_auto_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_auto_label)
 	_label_specs = [
-		{"label": _patrol_label, "size": 13, "max_width": 168.0},
-		{"label": _attack_label, "size": 13, "max_width": 136.0},
-		{"label": _dash_label, "size": 11, "max_width": 160.0},
-		{"label": _auto_label, "size": 11, "max_width": 104.0},
+		{"label": _patrol_label, "size": 13, "center": "_joystick_center", "radius": "joystick_radius"},
+		{"label": _attack_label, "size": 14, "center": "_attack_center", "radius": "attack_radius"},
+		{"label": _dash_label, "size": 12, "center": "_dash_center", "radius": "dash_radius"},
+		{"label": _auto_label, "size": 12, "center": "_auto_center", "radius": "auto_radius"},
 	]
 
 
@@ -468,11 +447,11 @@ func _orientation_toggle_visible() -> bool:
 func _draw_joystick() -> void:
 	draw_circle(_joystick_center, joystick_radius + 8.0 * ui_scale, Color(0.01, 0.02, 0.02, 0.48))
 	draw_arc(_joystick_center, joystick_radius, 0.0, TAU, 48, Color(GOLD, 0.42), 1.5 * ui_scale)
-	var knob := _joystick_center + move_vector * joystick_radius * 0.56
-	var knob_radius := 28.0 * ui_scale
+	var knob := _joystick_center + Vector2.UP * 8.0 * ui_scale + move_vector * joystick_radius * 0.46
+	var knob_radius := 20.0 * ui_scale
 	draw_circle(knob, knob_radius, Color(0.03, 0.04, 0.04, 0.96))
 	draw_arc(knob, knob_radius, 0.0, TAU, 32, Color(GOLD, 0.96), 2.5 * ui_scale)
-	var icon_size := Vector2.ONE * 30.0 * ui_scale
+	var icon_size := Vector2.ONE * 24.0 * ui_scale
 	draw_texture_rect(JOYSTICK_ICON, Rect2(knob - icon_size * 0.5, icon_size), false, Color(PAPER))
 
 
@@ -493,8 +472,7 @@ func _draw_attack() -> void:
 		Color(VERMILION, 1.0 if active else 0.82),
 		3.0 * ui_scale
 	)
-	var icon_size := Vector2.ONE * 42.0 * ui_scale
-	draw_texture_rect(ATTACK_ICON, Rect2(_attack_center - icon_size * 0.5, icon_size), false, Color(PAPER, 0.98))
+	_draw_action_icon(ATTACK_ICON, _attack_center, 34.0, PAPER)
 
 
 func _draw_auto() -> void:
@@ -510,8 +488,7 @@ func _draw_auto() -> void:
 	)
 	if auto_active:
 		draw_circle(_auto_center, auto_radius - 6.0 * ui_scale, Color(GOLD, 0.20))
-	var icon_size := Vector2.ONE * 30.0 * ui_scale
-	draw_texture_rect(AUTO_ICON, Rect2(_auto_center - icon_size * 0.5, icon_size), false, Color(PAPER, 0.98))
+	_draw_action_icon(AUTO_ICON, _auto_center, 21.0, PAPER)
 
 
 func _draw_dash() -> void:
@@ -526,5 +503,10 @@ func _draw_dash() -> void:
 		Color(VERMILION, 0.72),
 		3.0 * ui_scale
 	)
-	var icon_size := Vector2.ONE * 32.0 * ui_scale
-	draw_texture_rect(DASH_ICON, Rect2(_dash_center - icon_size * 0.5, icon_size), false, Color(GOLD, 0.98))
+	_draw_action_icon(DASH_ICON, _dash_center, 24.0, GOLD)
+
+
+func _draw_action_icon(icon: Texture2D, center: Vector2, width: float, color: Color) -> void:
+	var icon_size := Vector2.ONE * width * ui_scale
+	var position := center - icon_size * 0.5 + Vector2.UP * 8.0 * ui_scale
+	draw_texture_rect(icon, Rect2(position, icon_size), false, color)
