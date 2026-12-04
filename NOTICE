@@ -46,6 +46,8 @@ LICENSE SCOPE / 授权范围
    - LXGW WenKai / Klee font: SIL Open Font License 1.1.
    - Jeff-FX-forge exported effects: CC0 1.0 for the original FX art.
    - Godot, GUT, Pixel Art Studio, Pillow, Bun, and ffmpeg: their own licenses.
+   - fflate by Arjun Barrett: MIT. The Baidu Web export includes its license
+     in fflate-LICENSE.txt beside the browser decompression fallback.
 
    Audio TASL and per-file mappings: game/assets/audio/LICENSES.md
    Icon TASL: game/assets/icons/game_icons/ATTRIBUTION.md

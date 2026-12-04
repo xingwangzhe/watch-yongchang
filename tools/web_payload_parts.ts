@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 
 const partBytes = 4 * 1024 * 1024;
 const payloads = { "index.wasm": "application/wasm", "index.pck": "application/octet-stream" };
 
-export function splitWebPayloads(directory: string): void {
+export function splitWebPayloads(directory: string, target: "web" | "baidu" = "web"): void {
   const htmlPath = join(directory, "index.html");
   const html = readFileSync(htmlPath, "utf8");
   const engineScript = '<script src="index.js"></script>';
@@ -19,11 +20,13 @@ export function splitWebPayloads(directory: string): void {
     const parts = [];
     for (let offset = 0; offset < source.length; offset += partBytes) {
       const bytes = source.subarray(offset, offset + partBytes);
-      const digest = createHash("sha256").update(bytes).digest("hex");
-      const file = `${name}.part-${parts.length}-${digest}.${name.split(".").at(-1)}`;
+      const stored = target === "baidu" ? gzipSync(bytes, { level: 9 }) : bytes;
+      const digest = createHash("sha256").update(stored).digest("hex");
+      const suffix = target === "baidu" ? "gz" : name.split(".").at(-1);
+      const file = `${name}.part-${parts.length}-${digest}.${suffix}`;
       const path = join(directory, file);
-      writeFileSync(path, bytes);
-      if (!readFileSync(path).equals(bytes)) throw new Error(`Invalid written shard: ${file}`);
+      writeFileSync(path, stored);
+      if (!readFileSync(path).equals(stored)) throw new Error(`Invalid written shard: ${file}`);
       parts.push({ file, bytes: bytes.length });
     }
     return [name, { mime, bytes: source.length, parts }];
@@ -60,7 +63,20 @@ export function splitWebPayloads(directory: string): void {
           const { response, error } = await requests[index];
           if (!response) throw error;
           if (!response.ok || !response.body) throw new Error(\`Failed loading \${file}: HTTP \${response.status}\`);
-          const reader = response.body.getReader();
+${target === "baidu" ? `          if (typeof DecompressionStream !== "function") {
+            const { gunzipSync } = await import("./gunzip.js");
+            const compressed = await response.arrayBuffer();
+            if (compressed.byteLength < 18 ||
+                new DataView(compressed).getUint32(compressed.byteLength - 4, true) !== bytes) {
+              throw new Error(\`Invalid gzip size: \${file}\`);
+            }
+            const decoded = gunzipSync(new Uint8Array(compressed));
+            if (decoded.byteLength !== bytes) throw new Error(\`Invalid Web payload: \${file}\`);
+            yield decoded;
+            continue;
+          }
+          const reader = response.body.pipeThrough(new DecompressionStream("gzip")).getReader();`
+        : `          const reader = response.body.getReader();`}
           let received = 0;
           try {
             for (;;) {
@@ -110,17 +126,19 @@ export function splitWebPayloads(directory: string): void {
     .join("\n");
   if (!html.includes("<head>")) throw new Error("Godot HTML head is missing");
   const output = html.replace(/^.*<link rel="preload" href="index\.(?:wasm|pck)".*\n/gm, "")
-    .replace("<head>", () => `<head>\n${preloadLinks}`)
+    .replace("<head>", () => target === "web" ? `<head>\n${preloadLinks}` : "<head>")
     .replace(engineScript, () => `${loader}\n${engineScript}`)
     .replace(startupCheck, () => `window.addEventListener("watch-payload-error", (event) => displayFailureNotice(event.detail), { once: true });\n\t${startupCheck}`);
   writeFileSync(htmlPath, output);
-  const workerPath = join(directory, "index.service.worker.js");
-  const worker = readFileSync(workerPath, "utf8");
-  for (const name of Object.keys(payloads)) {
-    if (!worker.includes(JSON.stringify(name))) throw new Error(`Missing service worker cache entry: ${name}`);
+  if (target === "web") {
+    const workerPath = join(directory, "index.service.worker.js");
+    const worker = readFileSync(workerPath, "utf8");
+    for (const name of Object.keys(payloads)) {
+      if (!worker.includes(JSON.stringify(name))) throw new Error(`Missing service worker cache entry: ${name}`);
+    }
+    writeFileSync(workerPath, worker.replace(/"index\.(?:wasm|pck)"/g,
+      (name) => manifest[JSON.parse(name)].parts.map(({ file }) => JSON.stringify(file)).join(",")));
+    writeFileSync(join(directory, "web-payloads.json"), JSON.stringify(manifest, null, 2) + "\n");
   }
-  writeFileSync(workerPath, worker.replace(/"index\.(?:wasm|pck)"/g,
-    (name) => manifest[JSON.parse(name)].parts.map(({ file }) => JSON.stringify(file)).join(",")));
-  writeFileSync(join(directory, "web-payloads.json"), JSON.stringify(manifest, null, 2) + "\n");
   for (const name of Object.keys(payloads)) unlinkSync(join(directory, name));
 }

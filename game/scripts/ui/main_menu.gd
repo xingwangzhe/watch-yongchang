@@ -4,8 +4,8 @@ const BackdropScript := preload("res://scripts/ui/menu_backdrop.gd")
 const UIControls := preload("res://scripts/ui/ui_control_theme.gd")
 const IconChips := preload("res://scripts/ui/icon_chip.gd")
 const WebExitBridge := preload("res://scripts/ui/web_exit.gd")
-const ABOUT_SCENE := preload("res://scenes/about.tscn")
-const CODEX_SCENE := preload("res://scenes/codex.tscn")
+const ABOUT_SCENE_PATH := "res://scenes/about.tscn"
+const CODEX_SCENE_PATH := "res://scenes/codex.tscn"
 const PANEL_TEXTURE := preload("res://assets/ui/panel_dark.webp")
 var _ui_font: Font = ThemeDB.fallback_font
 const ICON_LANTERN := preload("res://assets/icons/game_icons/ui_lantern.svg")
@@ -1461,7 +1461,7 @@ func _open_about_overlay() -> void:
 		_about_cache.activate()
 		return
 	SaveSystem.autosave({"last_mode": "about"})
-	var overlay := ABOUT_SCENE.instantiate()
+	var overlay := (load(ABOUT_SCENE_PATH) as PackedScene).instantiate()
 	overlay.overlay_mode = true
 	overlay.cache_on_close = true
 	overlay.defer_content = true
@@ -1500,7 +1500,7 @@ func _prewarm_about_overlay() -> void:
 	_about_prewarm_timer = null
 	if not is_inside_tree() or is_instance_valid(_about_cache):
 		return
-	var overlay := ABOUT_SCENE.instantiate()
+	var overlay := (load(ABOUT_SCENE_PATH) as PackedScene).instantiate()
 	overlay.overlay_mode = true
 	overlay.prewarm_mode = true
 	overlay.defer_content = true
@@ -1537,7 +1537,7 @@ func _open_codex_overlay() -> void:
 		get_tree().root.move_child(_codex_cache, -1)
 		_codex_cache.activate_overlay()
 		return
-	var overlay := CODEX_SCENE.instantiate()
+	var overlay := (load(CODEX_SCENE_PATH) as PackedScene).instantiate()
 	overlay.embedded = true
 	overlay.defer_page_build = true
 	overlay.cache_on_close = true
@@ -1566,7 +1566,7 @@ func _prewarm_codex_overlay() -> void:
 	_codex_prewarm_timer = null
 	if not is_inside_tree() or is_instance_valid(_codex_cache):
 		return
-	var overlay := CODEX_SCENE.instantiate()
+	var overlay := (load(CODEX_SCENE_PATH) as PackedScene).instantiate()
 	overlay.embedded = true
 	overlay.defer_page_build = true
 	overlay.cache_on_close = true

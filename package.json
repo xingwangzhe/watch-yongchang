@@ -29,6 +29,7 @@
     "assets:mapping": "bun tools/unit_mapping_audit.ts"
   },
   "devDependencies": {
+    "fflate": "0.8.3",
     "fontkit": "^3.0.0",
     "playwright-core": "1.65.1",
     "pngjs": "^7.0.0",

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { MOBILE_WEB_ORIENTATION, injectMobileOrientationShell } from "./web_mobile";
 import { localizeShellText } from "./web_shell_text";
+import { injectStartupGuide } from "./web_startup_guide";
 import { writeDeployConfig } from "./web_deploy_config";
 
 type ProjectMeta = {
@@ -144,6 +145,7 @@ if (!html.includes(startupPreloads)) {
   html = html.replace("<head>", `<head>\n${startupPreloads}`);
 }
 html = localizeShellText(html);
+html = injectStartupGuide(html);
 html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
 html = html.replace("</head>", `${tags}\t</head>`);
 html = injectMobileOrientationShell(html);

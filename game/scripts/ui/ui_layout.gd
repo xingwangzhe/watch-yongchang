@@ -171,7 +171,12 @@ static func safe_area_insets() -> Vector4:
 		))
 		var parsed: Variant = GameSettings.parse_web_json(raw)
 		if parsed is Array and (parsed as Array).size() >= 4:
-			return Vector4(float(parsed[0]), float(parsed[1]), float(parsed[2]), float(parsed[3]))
+			var insets := Vector4(float(parsed[0]), float(parsed[1]), float(parsed[2]), float(parsed[3]))
+			if OS.has_feature("baidu_h5"):
+				# Baidu's WebView overlays its status bar and return button even when CSS reports zero.
+				insets.y = maxf(insets.y, 44.0)
+				insets.w = maxf(insets.w, 86.0)
+			return insets
 	var window_size := DisplayServer.window_get_size()
 	if window_size.x <= 0 or window_size.y <= 0:
 		return Vector4.ZERO

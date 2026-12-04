@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { splitWebPayloads } from "./web_payload_parts";
 
 test("both Web payloads reconstruct losslessly from ordered, bounded shards", async () => {
@@ -74,6 +75,43 @@ test("both Web payloads reconstruct losslessly from ordered, bounded shards", as
     await expect(reader.read()).resolves.toMatchObject({ done: false });
     await expect(reader.read()).rejects.toThrow("Truncated Web payload");
     await expect(failure).resolves.toHaveProperty("message", `Truncated Web payload: ${lastPart}`);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Baidu emits smaller gzip assets and leaves the splash free of shard preloads", () => {
+  const directory = mkdtempSync(join(tmpdir(), "watch-baidu-parts-"));
+  try {
+    const wasm = Buffer.alloc(4 * 1024 * 1024 + 12, 1);
+    const pck = Buffer.alloc(4096, 2);
+    writeFileSync(join(directory, "index.wasm"), wasm);
+    writeFileSync(join(directory, "index.pck"), pck);
+    writeFileSync(join(directory, "index.html"), [
+      '<head>',
+      '<link rel="preload" href="index.pck" as="fetch">',
+      '</head>',
+      '<script src="index.js"></script>',
+      '<script>const missing = Engine.getMissingFeatures({});</script>',
+    ].join("\n"));
+    splitWebPayloads(directory, "baidu");
+
+    const shell = readFileSync(join(directory, "index.html"), "utf8");
+    expect(shell).not.toContain('rel="preload"');
+    expect(shell).toContain('new DecompressionStream("gzip")');
+    expect(shell).toContain('import("./gunzip.js")');
+    expect(existsSync(join(directory, "index.service.worker.js"))).toBe(false);
+    for (const [name, source] of [["index.wasm", wasm], ["index.pck", pck]] as const) {
+      const files = Array.from(shell.matchAll(new RegExp(`"${name.replace(".", "\\.")}\\.part-[^"]+\\.gz"`, "g")),
+        ([file]) => JSON.parse(file) as string);
+      expect(files.length).toBeGreaterThan(0);
+      const chunks = files.map((file) => {
+        const compressed = readFileSync(join(directory, file));
+        expect(compressed.length).toBeLessThan(10 * 1024 * 1024);
+        return gunzipSync(compressed);
+      });
+      expect(Buffer.concat(chunks).equals(source)).toBe(true);
+    }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
