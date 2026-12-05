@@ -213,7 +213,7 @@
   无「确认提交并发布」按钮 → 仅队长可提交，核对顶部「我的身份」。
 - 附录 C（Atom Router）：注册登录后在游乐场选 deepseek-flash；API Key 存服务端环境变量、勿提交仓库；
   Base URL `https://atomrouter.osgame.org/v1`，模型 `deepseek-flash`；客服 atomrouter@outlook.com。
-- 本项目对照：Godot 4.7.2 / GDScript，Dora 入口在 `dora/init.lua`（打包时置于源码包根目录），
+- 本项目对照：Godot 4.7.2 / GDScript，Dora 入口在仓库根目录 `init.lua`（打包时同样置于源码包根目录），
   公开仓库同时提供 Windows 发行版；AI 使用与素材声明、素材清单、credits.json 与运行时署名齐备；
   开发日志 3 篇已沉淀于 `docs/`。待办：README 顶部赛事横幅与引擎/协议徽标、版本号同步、
   以及镜像脚本避免使用强制推送/覆盖 Tag（见手册第四章第三节红线）。

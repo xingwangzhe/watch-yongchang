@@ -141,7 +141,7 @@ def validate_project(project_text: str, files: set[str]) -> None:
         if relative.endswith((".cs", ".gdextension")):
             raise BuildError(f"unsupported native/C# input: {relative}")
 
-    init = read_utf8(ROOT / "dora" / "init.lua")
+    init = read_utf8(ROOT / "init.lua")
     for token in (
         'require("Dora")',
         'local PROJECT_PATH = "watch-yongchang"',
@@ -153,7 +153,7 @@ def validate_project(project_text: str, files: set[str]) -> None:
         "game.running",
     ):
         if token not in init:
-            raise BuildError(f"dora/init.lua is missing required startup logic: {token}")
+            raise BuildError(f"root init.lua is missing required startup logic: {token}")
 
 
 def collect_game_files() -> set[str]:
@@ -266,7 +266,7 @@ def collect_entries() -> tuple[dict[str, Path | bytes], int]:
             raise BuildError(f"missing required package document: {document}")
 
     entries: dict[str, Path | bytes] = {}
-    init_path = ROOT / "dora" / "init.lua"
+    init_path = ROOT / "init.lua"
     entries["init.lua"] = init_path
     for document in ROOT_DOCUMENTS:
         entries[document] = ROOT / document
@@ -333,8 +333,8 @@ def validate_manual_compliance() -> None:
     root_init = ROOT / "init.lua"
     if not root_init.is_file():
         raise BuildError("competition manual requires a repository-root init.lua")
-    if read_utf8(root_init) != read_utf8(ROOT / "dora" / "init.lua"):
-        raise BuildError("root init.lua and dora/init.lua must stay byte-identical")
+    if (ROOT / "dora" / "init.lua").exists():
+        raise BuildError("keep only the root init.lua to avoid duplicate Dora launcher entries")
 
     repo_json = ROOT / ".dora" / "repo.json"
     if not repo_json.is_file():

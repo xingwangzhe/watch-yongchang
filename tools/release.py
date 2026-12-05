@@ -754,7 +754,7 @@ def main() -> int:
         stored,
         output,
         source_package=True,
-        required=("watch-yongchang/README.md", "watch-yongchang/LICENSE", "watch-yongchang/dora/init.lua"),
+        required=("watch-yongchang/README.md", "watch-yongchang/LICENSE", "watch-yongchang/init.lua"),
     )
     build_report(output, tests, commit, game_version)
 

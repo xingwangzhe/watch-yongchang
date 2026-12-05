@@ -244,7 +244,7 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
 | 章节 | 手册要求 | 本项目状态 |
 |---|---|---|
 | 第一章 赛程与基本规则 | 开源引擎；赛题后立项；≤6 人；队长四步提交 | Godot 4.7.2；2026-11-22 从空目录开始；公开开发日志 3 篇；符合 |
-| 第二章 Dora SSR 适配 | 可外部 Agent 协作；Godot 4.7 纯 GDScript + `init` 入口 + 实测；≥3 篇日志并登记素材/AI 工具 | 仓库根 `init.lua` 与 `dora/init.lua` 逐字节一致，`.dora/repo.json` 与 `.dora/banner.png` 齐备；GDScript 无 C#。2026-12-01 在本机 Dora SSR 1.10.2.7 用 CLI 实测通过：日志出现 `[Dora] Godot project ready`，2 秒抓帧显示主菜单。日志与工具登记见本文件与 `docs/`；同时提供 Windows 发行版 |
+| 第二章 Dora SSR 适配 | 可外部 Agent 协作；Godot 4.7 纯 GDScript + `init` 入口 + 实测；≥3 篇日志并登记素材/AI 工具 | 仓库根 `init.lua` 是唯一入口，`.dora/repo.json` 与 `.dora/banner.png` 齐备；GDScript 无 C#。2026-12-01 在本机 Dora SSR 1.10.2.7 用 CLI 实测通过：日志出现 `[Dora] Godot project ready`，2 秒抓帧显示主菜单。日志与工具登记见本文件与 `docs/`；同时提供 Windows 发行版 |
 | 第三章 仓库规范性 | 公开仓库；README 七项；Windows 10/11 运行包上传发行版；第三方与 AIGC 声明 | GitHub 主仓 + AtomGit 镜像均公开；Release 含 Windows 运行包；声明见本文件与 `docs/asset-index.md`。README 顶部赛事横幅与引擎/协议徽标须按手册保持原样，属提交前最后核对项 |
 | 第四章 正式提交 | 四步流程、锁定 Commit、提交后回官网「重新读取」；禁止强推与覆盖 Tag | 版本与 Tag 按新版本号正常推送，不使用 `git push -f` 覆盖已锁定标签；镜像同步以不破坏既有版本为原则 |
 | 第五章 评审与奖项 | 专家 30% / 大众 30% / 互评 40%；五维评分；未完成互评取消资格 | 评分侧重与赛道在官网表单按实际填写；互评、集赞与平台状态只能由队长在官网完成，不能用本地结果推定 |

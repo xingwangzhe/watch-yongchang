@@ -118,7 +118,7 @@ Web 构建采用单线程导出，无需 COOP/COEP 响应头。发行流程将 W
 
 ## Dora SSR 导入
 
-仓库根目录的 `init.lua` 是赛事手册要求的入口，`dora/init.lua` 与其逐字节一致；`dora/build.py` 打包时把入口放在 ZIP 根目录。`.dora/repo.json` 保存中英文标题与简介，`.dora/banner.png` 为实机封面。
+仓库根目录的 `init.lua` 是唯一的 Dora 启动入口；`dora/build.py` 将同一个文件放在 ZIP 根目录。`.dora/repo.json` 保存中英文标题与简介，`.dora/banner.png` 为实机封面。
 
 ```bash
 python3 dora/build.py --check

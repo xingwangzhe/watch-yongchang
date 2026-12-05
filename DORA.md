@@ -2,7 +2,7 @@
 
 本目录提供《守望 · 永昌》Godot 4 工程的最小 Dora SSR `GodotNode` 适配入口。
 仓库根目录的 `init.lua` 是赛事手册要求的入口，`.dora/repo.json` 与 `.dora/banner.png`
-为中英文项目信息与实机封面；`dora/init.lua` 与根目录入口逐字节一致，由构建器打包为 ZIP 根目录入口。
+为中英文项目信息与实机封面；构建器直接将仓库根目录的 `init.lua` 打包为 ZIP 根目录入口。
 当前交付包含源码 ZIP、构建器、静态检查、运行文档与实机验证记录。Godot 工程已完成导入、单元测试与
 场景预检；2026-12-01 已在本机 Dora SSR 1.10.2.7（AppImage）用 CLI 实测：源码包解压后
 `cli run` 启动成功，日志出现 `[Dora] Godot project ready`，`agent preview` 的 2 秒抓帧显示主菜单正常。
@@ -63,7 +63,7 @@ Go Mode 的源码包要求根目录有可运行的 `init` 入口；本包使用�
 
 ## 2. 入口与异步启动
 
-入口文件是仓库根目录的 `init.lua`，`dora/init.lua` 与其逐字节一致，打包后位于 ZIP 根目录。
+唯一入口是仓库根目录的 `init.lua`，打包后同样位于 ZIP 根目录。
 入口动态解析 `PROJECT_PATH`，按优先级支持三种布局：
 
 ```lua
@@ -273,7 +273,7 @@ EdgeOne Makers。Dora 源码 ZIP 路线不依赖该 Web 预设；若另做 Dora 
 
 ## 8. 许可范围
 
-- `dora/init.lua` 与 `dora/build.py` 是项目代码，按 **AGPL-3.0-or-later** 提供，
+- `init.lua` 与 `dora/build.py` 是项目代码，按 **AGPL-3.0-or-later** 提供，
   并带对应 SPDX 标记。仓库根 `LICENSE`、各文件许可标记及项目声明共同约束分发；
   若根许可证与单个文件标记不同，不能据此自动重新许可该文件。
 - `game/` 内项目代码按 **AGPL-3.0-or-later** 提供；第三方代码组件与开发依赖保留各自

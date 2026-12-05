@@ -545,7 +545,7 @@ def main() -> int:
         required=(
             "watch-yongchang/README.md",
             "watch-yongchang/LICENSE",
-            "watch-yongchang/dora/init.lua",
+            "watch-yongchang/init.lua",
         ),
     )
     write_build_report(output, tests, web_checks, android_checks, commit, game_version, godot_version)
