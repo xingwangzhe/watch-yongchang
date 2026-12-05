@@ -156,6 +156,8 @@ scons-cache/
 web-engine-dist/
 godot-src/
 *.pck
+# A clean Dora repository import needs this self-contained runtime pack.
+!/watch-yongchang.pck
 *.wasm
 *.wasm.map
 *.data

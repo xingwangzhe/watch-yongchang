@@ -1,6 +1,14 @@
-name: Retry AtomGit mirror
+name: AtomGit Release mirror
 
 on:
+  workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+    secrets:
+      ATOMGIT_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       release_tag:
@@ -17,7 +25,7 @@ concurrency:
 
 jobs:
   mirror:
-    name: Mirror Git and Release to AtomGit
+    name: Mirror release tag and attachments to AtomGit
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -26,7 +34,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync Git repository and release
+      - name: Sync release tag and attachments
         shell: bash
         env:
           ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}

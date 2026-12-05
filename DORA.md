@@ -158,7 +158,25 @@ sha256sum artifacts/watch-yongchang-dora.zip
 `.godot/imported/` 不整目录复制，只复制当前 `.import` 引用的文件及相邻 `.md5`，
 避免把已删除旧兵种的陈旧缓存带入成品。
 
-## 5. 运行源码 ZIP
+## 5. 从 AtomGit 直接导入
+
+用 Dora SSR 的「导入仓库」打开 `https://atomgit.com/xingwangzhe/watch-yongchang`，
+然后运行仓库根目录的 `init.lua`。入口优先加载随 Git 仓库分发的
+`watch-yongchang.pck`，因此新导入不依赖未提交的 `game/.godot/imported/`。
+源码和许可仍随仓库分发；PCK 是运行产物，不使用 Git LFS。
+
+游戏资源或代码变更后，用 `game/.godot-version` 指定的 Godot 重新生成 PCK。
+脚本从指定的 Git 提交读取项目，不使用本地导入缓存或未提交文件：
+
+```bash
+GDA_GODOT=/path/to/godot bash dora/build_import_pack.sh HEAD
+git add watch-yongchang.pck
+```
+
+此包使用桌面 Linux 导出预设，在 Linux Dora SSR 验证；Windows、macOS
+与移动端不据此声称已经实测。源码 ZIP 和各平台发行包的原有构建方式不变。
+
+## 6. 运行源码 ZIP
 
 ### Dora Web IDE
 
@@ -200,7 +218,7 @@ python3 -m zipfile -e artifacts/watch-yongchang-dora.zip artifacts/dora-source
 Dora cli run -p "$PWD/artifacts/dora-source" --entry init.lua
 ```
 
-## 6. 可选的 PCK 流程
+## 7. 可选的 PCK 流程
 
 PCK 路线仍由 Dora `GodotNode` 加载，但 `projectPath` 改为 PCK 文件名。PCK 必须
 由匹配目标平台/后端的 Godot 4 导出预设生成；例如使用现有桌面预设：

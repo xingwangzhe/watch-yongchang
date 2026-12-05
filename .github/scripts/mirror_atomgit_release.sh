@@ -47,44 +47,15 @@ chmod 700 "$RUNNER_TEMP/atomgit-askpass"
 export GIT_ASKPASS="$RUNNER_TEMP/atomgit-askpass"
 export GIT_TERMINAL_PROMPT=0
 git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
-git fetch --no-tags atomgit main
-# 赛事手册第四章第三节：提交后不得强推、变基、删除重建分支或覆盖 Release Tag。
-# 分支只做快进推送，Tag 只推送本次新版本；两者独立执行，完成后只校验这两条 ref。
-PUSH_LOG_DIR="$RUNNER_TEMP/atomgit-push-logs"
-mkdir -p "$PUSH_LOG_DIR"
-(
-  git push atomgit "$GITHUB_SHA:refs/heads/main"
-) >"$PUSH_LOG_DIR/branch.log" 2>&1 &
-PUSH_BRANCH_PID=$!
-(
-  git push atomgit "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
-) >"$PUSH_LOG_DIR/tags.log" 2>&1 &
-PUSH_TAGS_PID=$!
-PUSH_STATUS=0
-if ! wait "$PUSH_BRANCH_PID"; then
-  PUSH_STATUS=1
-fi
-if ! wait "$PUSH_TAGS_PID"; then
-  PUSH_STATUS=1
-fi
-cat "$PUSH_LOG_DIR/branch.log"
-cat "$PUSH_LOG_DIR/tags.log"
-if (( PUSH_STATUS != 0 )); then
-  echo "::error::AtomGit ref push failed (branch or release tag)."
+# AtomGit main is managed exclusively by the independent branch mirror.
+# Already published tags are never rewritten.
+git push atomgit "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+TAG_REFS="$(git ls-remote atomgit "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}")"
+MIRROR_COMMIT="$(awk 'NR==1 {raw=$1} /\^\{\}$/ {peeled=$1} END {print (peeled ? peeled : raw)}' <<<"$TAG_REFS")"
+test "$MIRROR_COMMIT" = "$TAG_COMMIT" || {
+  echo "::error::AtomGit release tag does not resolve to the expected commit."
   exit 1
-fi
-EXPECTED_REFS="$RUNNER_TEMP/atomgit-refs.expected"
-ACTUAL_REFS="$RUNNER_TEMP/atomgit-refs.actual"
-{
-  printf '%s refs/heads/main\n' "$GITHUB_SHA"
-  printf '%s refs/tags/%s\n' "$TAG_COMMIT" "$RELEASE_TAG"
-} | sort > "$EXPECTED_REFS"
-git ls-remote atomgit refs/heads/main "refs/tags/${RELEASE_TAG}" | awk '
-  $2 ~ /\^\{\}$/ { ref=$2; sub(/\^\{\}$/, "", ref); peeled[ref]=$1; next }
-  { refs[$2]=$1 }
-  END { for (ref in refs) print (ref in peeled ? peeled[ref] : refs[ref]), ref }
-' | sort > "$ACTUAL_REFS"
-diff -u "$EXPECTED_REFS" "$ACTUAL_REFS"
+}
 API="https://api.atomgit.com/api/v5/repos/xingwangzhe/watch-yongchang"
 AUTH_HEADER="Authorization: Bearer ${ATOMGIT_TOKEN}"
 RESPONSE="$RUNNER_TEMP/atomgit-release.json"

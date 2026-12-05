@@ -42,45 +42,6 @@ jobs:
           test "v${GAME_VERSION}" = "${GITHUB_REF_NAME}"
           echo "Release tag ${GITHUB_REF_NAME} matches game version ${GAME_VERSION}."
 
-      - name: Preflight AtomGit source mirror
-        shell: bash
-        env:
-          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
-        run: |
-          set -euo pipefail
-          test -n "$ATOMGIT_TOKEN" || {
-            echo "::error::ATOMGIT_TOKEN secret is required to mirror releases."
-            exit 1
-          }
-          cat > "$RUNNER_TEMP/atomgit-askpass" <<'ASKPASS'
-          #!/bin/sh
-          case "$1" in
-            *Username*) printf '%s\n' 'xingwangzhe' ;;
-            *Password*) printf '%s\n' "$ATOMGIT_TOKEN" ;;
-            *) exit 1 ;;
-          esac
-          ASKPASS
-          chmod 700 "$RUNNER_TEMP/atomgit-askpass"
-          export GIT_ASKPASS="$RUNNER_TEMP/atomgit-askpass"
-          export GIT_TERMINAL_PROMPT=0
-          git remote add atomgit https://atomgit.com/xingwangzhe/watch-yongchang.git
-          git fetch --no-tags atomgit main
-          # 与 mirror_atomgit_release.sh 一致：只做分支快进与本次新 Tag 的 dry-run。
-          # 赛事手册禁止强推和覆盖已锁定的 Release Tag。
-          mkdir -p "$RUNNER_TEMP/atomgit-preflight-logs"
-          git push --dry-run atomgit "$GITHUB_SHA:refs/heads/main" \
-            >"$RUNNER_TEMP/atomgit-preflight-logs/branch.log" 2>&1 &
-          preflight_branch_pid=$!
-          git push --dry-run atomgit "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}" \
-            >"$RUNNER_TEMP/atomgit-preflight-logs/tags.log" 2>&1 &
-          preflight_tags_pid=$!
-          preflight_status=0
-          wait "$preflight_branch_pid" || preflight_status=1
-          wait "$preflight_tags_pid" || preflight_status=1
-          cat "$RUNNER_TEMP/atomgit-preflight-logs/branch.log"
-          cat "$RUNNER_TEMP/atomgit-preflight-logs/tags.log"
-          test "$preflight_status" -eq 0
-
       - name: Asset red lines
         shell: bash
         run: |
@@ -962,11 +923,11 @@ jobs:
               --generate-notes
           fi
 
-      - name: Mirror release to AtomGit
-        shell: bash
-        env:
-          ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: bash .github/scripts/mirror_atomgit_release.sh
+  mirror-release:
+    name: Mirror release to AtomGit
+    needs: publish
+    uses: ./.github/workflows/retry-atomgit-mirror.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+    secrets:
+      ATOMGIT_TOKEN: ${{ secrets.ATOMGIT_TOKEN }}
