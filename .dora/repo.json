@@ -9,6 +9,6 @@
   },
   "author": "《守望 · 永昌》开发团队",
   "license": "AGPL-3.0-or-later",
-  "version": "1.18.19",
+  "version": "1.18.20",
   "entry": "init.lua"
 }

@@ -540,15 +540,15 @@
       ],
       "usage_zh": "王陆龙灯位战场行走、双手龙灯攻击与收势；8 列 × 3 行，每格 128×128。收势行暂用已生成的收势前 4 帧循环，运行时取收势行第 4 格作待机；完整双红灯笼全程可见",
       "usage_en": "Dragon-Lantern Post walk, two-handed lantern attack and recovery for Wang Lu; 8 columns by 3 rows at 128x128 per cell. The recovery row temporarily loops the four generated recovery frames; the fourth recovery cell supplies the idle pose. Both red lanterns remain visible throughout",
-      "changes_zh": "通过浏览器页面 canvas 提取生成图，未使用下载按钮；按洋红背景色键去底、保留主体连通域、剔除跨格残片、统一缩放和脚底锚点，最后无损压缩为 WebP；第三行暂为 4 帧循环，待额度恢复后补独立后 4 帧",
-      "changes_en": "Generated images were captured through the page canvas rather than the download button; magenta-keyed, subject components retained, cross-cell fragments removed, scale and foot anchors normalized, then losslessly compressed to WebP. The third row loops four frames until four independent follow-up frames can be generated",
+      "changes_zh": "通过浏览器页面 canvas 提取生成图，未使用下载按钮；按洋红背景色键去底、保留主体连通域、剔除跨格残片、统一缩放和脚底锚点，最后无损压缩为 WebP；第三行暂为 4 帧循环，待额度恢复后补独立后 4 帧。龙灯原攻击与收势为 Gemini 来源；新版步行为 OpenAI ImageGen 整人图，项目逐帧筛选和裁切。",
+      "changes_en": "Generated images were captured through the page canvas rather than the download button; magenta-keyed, subject components retained, cross-cell fragments removed, scale and foot anchors normalized, then losslessly compressed to WebP. The third row loops four frames until four independent follow-up frames can be generated. Gemini supplied the original attack and recovery; OpenAI ImageGen supplied the revised full-character walk, curated and cropped by the project.",
       "asset_id": "art_amei_dragon_gemini"
     },
     {
       "title": "王陆藤牌、火铳、远射与旗令位战场图集",
       "title_en": "Wang Lu rattan-shield, hand-cannon, ranged and banner-post atlases",
-      "artist": "Google Gemini（网页会话）与项目后处理",
-      "artist_en": "Google Gemini (web session) with project post-processing",
+      "artist": "Google Gemini、OpenAI ImageGen 与项目后处理",
+      "artist_en": "Google Gemini and OpenAI ImageGen with project post-processing",
       "license": "AI 生成素材；项目整理与后处理部分按 CC BY 4.0 发布",
       "license_en": "AI-generated assets; project curation and post-processing released under CC BY 4.0",
       "url": "https://gemini.google.com/app/a193339cd015e737",
@@ -565,26 +565,9 @@
       ],
       "usage_zh": "王陆四个阵位的独立完整人物动作图集；藤牌位使用行走、八帧盾撞腰刀横斩与甲盾戒备三行，火铳位使用行走、端铳攻击与装填回位三行，远射位使用行走与弓攻击两行，旗令位使用行走与独立八帧长枪前刺",
       "usage_en": "Independent complete-character sheets for four Wang Lu posts. The rattan post uses walk, a dedicated eight-frame shield-press and waist-saber cut, and armored shield guard; the hand-cannon post uses walk, firing and reload; the ranged post uses walk plus bow attack; the banner post uses walk plus a dedicated eight-frame spear thrust",
-      "changes_zh": "通过浏览器页面 canvas 提取生成图，不使用下载按钮；色键去底、保留主体连通域、剔除跨格残片；远射位第 5 帧用同一候选第 6 帧同姿态持弓修复，并清除分离箭矢与左缘残片；藤牌位用两条 4×1 动作条合成第 2 行，圆藤牌始终在左臂、腰刀始终在右手，并清除生成图格线；旗令位用两条 4×1 前刺条合成第 3 行，枪尖、红缨与蓝白令旗全程同杆；四阵位统一到 124px 脚底基线后无损压缩为 WebP",
-      "changes_en": "Generated images were captured through the page canvas rather than the download button; magenta-keyed, subject components retained and cross-cell fragments removed. The ranged post frame 5 was repaired with the same-pose bow from frame 6, and the detached arrow and left-edge fragments were cleared. The rattan post combines two 4x1 strips into row 2 while the round shield remains on the left arm and the saber remains in the right hand; generated cell lines are cleared. The banner post combines two 4x1 thrust strips into row 3; spearhead, red tassel and blue-white pennant stay on one shaft in every frame. All four posts share a 124 px foot baseline before lossless WebP assembly",
+      "changes_zh": "通过浏览器页面 canvas 提取生成图，不使用下载按钮；色键去底、保留主体连通域、剔除跨格残片；远射位第 5 帧用同一候选第 6 帧同姿态持弓修复，并清除分离箭矢与左缘残片；藤牌位用两条 4×1 动作条合成第 2 行，圆藤牌始终在左臂、腰刀始终在右手，并清除生成图格线；旗令位用两条 4×1 前刺条合成第 3 行，枪尖、红缨与蓝白令旗全程同杆；四阵位统一到 124px 脚底基线后无损压缩为 WebP。藤牌、旗令新版步行为 OpenAI ImageGen 整人图，其余原图由 Gemini 提供；项目逐帧筛选和裁切。",
+      "changes_en": "Generated images were captured through the page canvas rather than the download button; magenta-keyed, subject components retained and cross-cell fragments removed. The ranged post frame 5 was repaired with the same-pose bow from frame 6, and the detached arrow and left-edge fragments were cleared. The rattan post combines two 4x1 strips into row 2 while the round shield remains on the left arm and the saber remains in the right hand; generated cell lines are cleared. The banner post combines two 4x1 thrust strips into row 3; spearhead, red tassel and blue-white pennant stay on one shaft in every frame. All four posts share a 124 px foot baseline before lossless WebP assembly. OpenAI ImageGen supplied the revised rattan-shield and banner walks; Gemini supplied the other art. Complete frames were curated and cropped by the project.",
       "asset_id": "art_wanglu_watchpost_gemini"
-    },
-    {
-      "title": "王陆藤牌、龙灯与旗令步行动作更新",
-      "title_en": "Wang Lu shield, lantern and banner walk revisions",
-      "artist": "OpenAI ImageGen 与项目后处理",
-      "artist_en": "OpenAI ImageGen and project post-processing",
-      "license": "AI 生成素材；项目整理与后处理部分按 CC BY 4.0 发布",
-      "license_en": "AI-generated assets; project curation and post-processing under CC BY 4.0",
-      "url": "https://creativecommons.org/licenses/by/4.0/",
-      "files": [
-        "res://assets/units/full_sheets/ashi_watchpost.webp",
-        "res://assets/units/full_sheets/amei_dragon.webp",
-        "res://assets/units/full_sheets/aqi_banner.webp"
-      ],
-      "usage_zh": "三张大图分别裁出八帧完整人物步行；保留原攻击序列。",
-      "usage_en": "Three large sheets each supply eight complete-character walk frames; prior attack rows are preserved.",
-      "asset_id": "art_wanglu_watchpost_walk_imagegen"
     },
     {
       "title": "倭寇旗手与倭将完整战场图集",
