@@ -27,7 +27,11 @@ const WADE_SPLASH_CAPACITY := 90
 const ENEMY_SPRITE_BASE_SIZE := 96.0
 const PLAYER_SPRITE_SIZE := 96.0
 const MOUNTED_UNIT_DRAW_SCALE := 1.35
-const PLAYER_WALK_CYCLE_DISTANCE := 72.0
+const PLAYER_WALK_START_SPEED := 4.0
+const PLAYER_WALK_STOP_SPEED := 2.0
+const PLAYER_SPRITE_GROUND := 124.0
+const PLAYER_SHADOW_Y := 15.0
+const PLAYER_ATTACK_FRAME_SECONDS := 0.065
 const AIM_POINTER_TEXTURE := preload("res://assets/ui/generated/aim_pointer.png")
 const TOWER_AGGRO := 360.0
 const TOWER_SPRITE_BASE := 168.0
@@ -128,7 +132,20 @@ var player_walk_frames: Array[Texture2D] = []
 var player_attack_frames: Array[Texture2D] = []
 var player_attack_scale := 1.0
 var _attack_frame_cache: Dictionary = {}
-var player_attack_until := 0.0
+var _player_attack_started := -1.0
+var _player_attack_until := -1.0
+var _player_attack_weapon := ""
+var _player_attack_contact_frame := 0
+var _player_attack_flip_x := 1.0
+var _player_ground_y := PLAYER_SPRITE_GROUND
+var _player_walk_anchors: Array = []
+var _player_attack_anchors: Array = []
+var _player_idle_attack_art := false
+var _player_idle_source_column := 0
+var _player_attack_frame_seconds := PLAYER_ATTACK_FRAME_SECONDS
+var _player_walk_loop_frames := 0
+var _player_walk_reference_speed := 154.0
+var _player_flip_x := 1.0
 var player_idle_fps := 6.0
 var player_walk_fps := 10.0
 var enemy_hp_mult := 1.0
@@ -360,13 +377,42 @@ func set_player_sprites(definition: Dictionary) -> void:
 	var columns := int(definition.get("sprite_columns", 8))
 	var rows := int(definition.get("sprite_rows", 1))
 	player_walk_frames = SpriteSheetFrames.path_row(path, columns, rows, int(definition.get("sprite_row", 0)))
-	player_idle_frames.clear()
-	if not player_walk_frames.is_empty():
-		player_idle_frames.append(player_walk_frames[0])
 	player_idle_fps = maxf(1.0, float(definition.get("battle_idle_fps", 6.0)))
 	player_walk_fps = maxf(1.0, float(definition.get("battle_walk_fps", 10.0)))
-	player_attack_frames = _unit_attack_frames(str(definition.get("attack_sheet", "")), int(definition.get("attack_rows", 1)), int(definition.get("attack_row", 0)))
-	player_attack_scale = _player_attack_visual_scale(player_walk_frames, player_attack_frames)
+	_player_walk_reference_speed = maxf(1.0, float(definition.get("speed", 154.0)))
+	_player_walk_loop_frames = clampi(int(definition.get("walk_loop_frames", player_walk_frames.size())), 0, player_walk_frames.size())
+	var walk_row := int(definition.get("sprite_row", 0))
+	var attack_row := int(definition.get("attack_row", 0))
+	player_attack_frames.clear()
+	# A protagonist's attack must come from their own complete appearance atlas.
+	# A different atlas silently changes costume/weapon even if its frames are valid.
+	if str(definition.get("attack_sheet", "")) != path or int(definition.get("attack_rows", -1)) != rows:
+		push_error("Player attack atlas does not match the selected watchpost: %s" % path)
+	else:
+		player_attack_frames = SpriteSheetFrames.path_row(path, columns, rows, attack_row)
+	_player_attack_weapon = str(definition.get("starting_weapon", ""))
+	_player_attack_contact_frame = clampi(int(definition.get("attack_contact_frame", 0)), 0, maxi(0, player_attack_frames.size() - 1))
+	_player_attack_frame_seconds = maxf(0.025, float(definition.get("attack_frame_seconds", PLAYER_ATTACK_FRAME_SECONDS)))
+	_player_ground_y = float(definition.get("sprite_ground_y", PLAYER_SPRITE_GROUND))
+	_player_walk_anchors = definition.get("walk_anchor_x", []) as Array
+	_player_attack_anchors = definition.get("attack_anchor_x", []) as Array
+	var idle_row := int(definition.get("idle_pose_row", walk_row))
+	_player_idle_source_column = int(definition.get("idle_pose_column", 0))
+	_player_idle_attack_art = idle_row == attack_row and idle_row != walk_row
+	player_attack_scale = (
+		float(definition["attack_visual_scale"])
+		if definition.has("attack_visual_scale")
+		else _player_attack_visual_scale(player_walk_frames, player_attack_frames)
+	)
+	player_idle_frames.clear()
+	var idle_row_frames := player_walk_frames if idle_row == walk_row else (
+		player_attack_frames if _player_idle_attack_art else SpriteSheetFrames.path_row(path, columns, rows, idle_row)
+	)
+	if _player_idle_source_column >= 0 and _player_idle_source_column < idle_row_frames.size():
+		player_idle_frames.append(idle_row_frames[_player_idle_source_column])
+	else:
+		push_error("Invalid idle pose column for watchpost: %s" % path)
+	_reset_player_animation()
 	set_meta("player_tint", Color(str(definition.get("tint", "#ffffff"))))
 
 
@@ -409,11 +455,56 @@ func _average_visible_frame_height(frames: Array) -> float:
 	return height_sum / float(count) if count > 0 else 0.0
 
 
-func player_frame_draw_rect(attacking: bool) -> Rect2:
-	var draw_scale := player_attack_scale if attacking else 1.0
-	var draw_size := Vector2.ONE * PLAYER_SPRITE_SIZE * draw_scale
-	var foot_baseline := PLAYER_SPRITE_SIZE * (0.21 - 4.0 / 128.0)
-	return Rect2(Vector2(-draw_size.x * 0.5, foot_baseline - draw_size.y * (124.0 / 128.0)), draw_size)
+func player_frame_draw_rect(attack_art: bool, frame_index: int = 0) -> Rect2:
+	var draw_size := PLAYER_SPRITE_SIZE * (player_attack_scale if attack_art else 1.0)
+	var anchors := _player_attack_anchors if attack_art else _player_walk_anchors
+	var pivot_x := float(anchors[frame_index]) if frame_index < anchors.size() else 64.0
+	return Rect2(
+		Vector2(-pivot_x * draw_size / 128.0, PLAYER_SHADOW_Y - _player_ground_y * draw_size / 128.0),
+		Vector2.ONE * draw_size
+	)
+
+
+func _reset_player_animation() -> void:
+	_player_moving = false
+	_player_walk_phase = 0.0
+	_player_flip_x = 1.0
+	_player_attack_flip_x = 1.0
+	_player_attack_started = -1.0
+	_player_attack_until = -1.0
+
+
+func _update_player_animation(displacement: Vector2, delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var distance := displacement.length()
+	var threshold := PLAYER_WALK_STOP_SPEED if _player_moving else PLAYER_WALK_START_SPEED
+	var moving := distance > threshold * delta
+	if moving != _player_moving:
+		_player_walk_phase = 0.0
+		if not moving and _player_is_attacking():
+			_player_flip_x = _player_attack_flip_x
+	elif moving and _player_walk_loop_frames > 0:
+		# Advance with actual travel after collision resolution. At normal movement
+		# speed this is the authored fps; cap dash speed so frames remain legible.
+		var advance := minf(
+			distance / _player_walk_reference_speed * player_walk_fps, 2.0 * player_walk_fps * delta
+		)
+		_player_walk_phase = fposmod(_player_walk_phase + advance, float(_player_walk_loop_frames))
+	_player_moving = moving
+	if moving and absf(displacement.x) > PLAYER_WALK_START_SPEED * delta:
+		_player_flip_x = signf(displacement.x)
+
+
+func _player_is_attacking() -> bool:
+	return time < _player_attack_until
+
+
+func _player_attack_frame_index() -> int:
+	return clampi(
+		_player_attack_contact_frame + int(maxf(0.0, time - _player_attack_started) / _player_attack_frame_seconds),
+		0, maxi(0, player_attack_frames.size() - 1)
+	)
 
 
 func _unit_attack_frames(sheet: String, rows: int, row: int) -> Array[Texture2D]:
@@ -438,8 +529,17 @@ func _materialize_sprite_frames(frames: Array[Texture2D]) -> Array[Texture2D]:
 	return result
 
 
-func _start_player_attack(_weapon_id: String) -> void:
-	player_attack_until = maxf(player_attack_until, time + 0.42)
+func _start_player_attack(weapon_id: String, direction: Vector2) -> void:
+	# Auxiliary weapons still show their own FX, but must not replay this preset's weapon pose.
+	if weapon_id != _player_attack_weapon or player_attack_frames.is_empty() or _player_is_attacking():
+		return
+	_player_attack_started = time
+	_player_attack_until = time + (player_attack_frames.size() - _player_attack_contact_frame) * _player_attack_frame_seconds
+	# Combat effects are emitted on contact, so begin at the matching pose rather
+	# than showing the wind-up after damage has already landed.
+	_player_attack_flip_x = signf(direction.x) if absf(direction.x) > 0.12 else _player_flip_x
+	if not _player_moving:
+		_player_flip_x = _player_attack_flip_x
 
 
 func _mark_enemy_attack(enemy_id: String, origin: Vector2) -> void:
@@ -1006,8 +1106,7 @@ func reset(seed_value: int = 20261123) -> void:
 	time = 0.0
 	_contact_cd = 0.0
 	_dead_count = 0
-	_player_moving = false
-	_player_walk_phase = 0.0
+	_reset_player_animation()
 	player_pos = map_layout.start_pos if map_layout != null else Vector2.ZERO
 	_last_player_pos = player_pos
 	rng.seed = seed_value
@@ -1036,13 +1135,7 @@ func update_world(delta: float, player: Dictionary, enemy_speed_mult: float = 1.
 			)
 			map_layout.request_flow_field(player_pos)
 	player_facing = player.get("facing", player_facing) as Vector2
-	var player_frame_distance := player_pos.distance_to(_last_player_pos)
-	_player_moving = player_frame_distance > 0.5
-	if _player_moving and not player_walk_frames.is_empty():
-		_player_walk_phase = fposmod(
-			_player_walk_phase + player_frame_distance * float(player_walk_frames.size()) / PLAYER_WALK_CYCLE_DISTANCE,
-			float(player_walk_frames.size())
-		)
+	_update_player_animation(player_pos - _last_player_pos, delta)
 	_last_player_pos = player_pos
 	player_radius = float(player.get("radius", 18.0))
 	_contact_cd = maxf(0.0, _contact_cd - delta)
@@ -1693,7 +1786,7 @@ func play_player_attack_fx(
 	enemy_anchor: Vector2 = Vector2.ZERO,
 	area_scale: float = 1.0
 ) -> void:
-	_start_player_attack(weapon_id)
+	_start_player_attack(weapon_id, direction)
 	var profiles: Dictionary = attack_fx_data.get("player_weapons", {}) as Dictionary
 	if not profiles.has(weapon_id):
 		return
@@ -2862,7 +2955,7 @@ func _draw_ground_decals() -> void:
 		var size := _unit_sprite_draw_size(PLAYER_SPRITE_SIZE, ally)
 		draw_circle(position + Vector2(0, size * 0.16), size * 0.28, Color(0.0, 0.0, 0.0, 0.25))
 		_draw_ally_ring(position, size)
-	draw_circle(player_pos + Vector2(0, 15), 21.0, Color(0.0, 0.0, 0.0, 0.28))
+	draw_circle(player_pos + Vector2(0, PLAYER_SHADOW_Y), 21.0, Color(0.0, 0.0, 0.0, 0.28))
 
 
 func _draw_towers() -> void:
@@ -3281,23 +3374,29 @@ func _unit_sprite_draw_size(base_size: float, unit: Dictionary) -> float:
 	return base_size * scale_value
 
 
-func _draw_player() -> void:
-	# 影子已在 _draw_ground_decals() 画过，这里只画身体，让玩家参与 Y 深度排序。
-	var tint := get_meta("player_tint", Color.WHITE) as Color
-	var attacking := time < player_attack_until
-	var frames: Array = player_attack_frames if attacking else (player_walk_frames if _player_moving else player_idle_frames)
+func _player_pose() -> Dictionary:
+	var attacking := _player_is_attacking()
+	var walking := not attacking and _player_moving and _player_walk_loop_frames > 0
+	var frames := player_attack_frames if attacking else (player_walk_frames if walking else player_idle_frames)
 	if frames.is_empty():
-		frames = player_walk_frames if not player_walk_frames.is_empty() else player_idle_frames
-	if not frames.is_empty():
-		var fps := 14.0 if attacking else (player_walk_fps if _player_moving else player_idle_fps)
-		var frame_index := clampi(int((0.42 - maxf(0.0, player_attack_until - time)) / 0.42 * frames.size()), 0, frames.size() - 1) if attacking else (int(_player_walk_phase) if _player_moving else posmod(int(time * fps), frames.size()))
-		var body_bob := sin(time * 10.0) * 1.2 if _player_moving else sin(time * 2.0) * 0.5
-		var flip_x := -1.0 if player_facing.x < -0.01 else 1.0
-		draw_set_transform(player_pos + Vector2(0, body_bob), 0.0, Vector2(flip_x, 1.0))
-		draw_texture_rect(frames[frame_index], player_frame_draw_rect(attacking), false, tint)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	else:
-		draw_circle(player_pos, 22.0, Color("#d8b45a"))
+		return {}
+	var index := _player_attack_frame_index() if attacking else (int(_player_walk_phase) if walking else 0)
+	return {
+		"frame": frames[index],
+		"rect": player_frame_draw_rect(attacking or (not walking and _player_idle_attack_art), index if attacking or walking else _player_idle_source_column),
+		"flip_x": _player_attack_flip_x if attacking else _player_flip_x,
+	}
+
+
+func _draw_player() -> void:
+	# All poses share the same foot point and shadow, including under mirroring.
+	var pose := _player_pose()
+	if pose.is_empty():
+		return
+	var tint := get_meta("player_tint", Color.WHITE) as Color
+	draw_set_transform(player_pos, 0.0, Vector2(float(pose["flip_x"]), 1.0))
+	draw_texture_rect(pose["frame"] as Texture2D, pose["rect"] as Rect2, false, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_aim_indicator() -> void:

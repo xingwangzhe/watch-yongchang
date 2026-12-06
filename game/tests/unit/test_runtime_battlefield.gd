@@ -205,6 +205,110 @@ func test_player_attack_frames_match_walk_visual_height_and_keep_foot_anchor() -
 	assert_almost_eq(attack_draw_bottom, walk_draw_bottom, 0.0001, "attack and walk share the same foot baseline")
 
 
+func test_default_player_idle_uses_grounded_rest_pose_and_walk_restarts() -> void:
+	var field := Battlefield.new()
+	add_child_autofree(field)
+	field.set_player_sprites(GameData.get_characters()["wanglu"] as Dictionary)
+	assert_same(field.player_idle_frames[0], field.player_attack_frames[0])
+	for mode in [false, true]:
+		for index in range(8):
+			var frame_rect := field.player_frame_draw_rect(mode, index)
+			assert_almost_eq(frame_rect.position.y + frame_rect.size.y * 124.0 / 128.0, Battlefield.PLAYER_SHADOW_Y, 0.001)
+	var delta := 1.0 / 60.0
+	field._update_player_animation(Vector2.LEFT * 0.25, delta)
+	assert_true(field._player_moving, "slow travel still plays the movement animation")
+	assert_eq(field._player_flip_x, -1.0)
+	for _step in range(8):
+		field._update_player_animation(Vector2.UP * 2.5, delta)
+	assert_gt(field._player_walk_phase, 1.0)
+	assert_eq(field._player_flip_x, -1.0, "vertical movement preserves facing")
+	field._update_player_animation(Vector2.ZERO, delta)
+	assert_false(field._player_moving, "no actual motion means idle even if input was held")
+	assert_eq(field._player_walk_phase, 0.0)
+	field._update_player_animation(Vector2.RIGHT * 2.5, delta)
+	assert_eq(field._player_walk_phase, 0.0)
+	assert_eq(field._player_flip_x, 1.0)
+
+
+func test_primary_attack_starts_at_contact_and_locks_aim_through_recovery() -> void:
+	var field := Battlefield.new()
+	add_child_autofree(field)
+	field.set_player_sprites(GameData.get_characters()["wanglu"] as Dictionary)
+	field._update_player_animation(Vector2.RIGHT * 2.0, 1.0 / 60.0)
+	field.play_player_attack_fx("bow", Vector2.ZERO, Vector2.LEFT)
+	assert_false(field._player_is_attacking(), "auxiliary FX cannot play the saber animation")
+	field.play_player_attack_fx("saber", Vector2.ZERO, Vector2.LEFT)
+	assert_true(field._player_is_attacking())
+	assert_eq(field._player_attack_frame_index(), 3)
+	assert_eq(field._player_attack_flip_x, -1.0, "actual shot aim overrides opposite walking direction")
+	field.time += 0.15
+	field.play_player_attack_fx("saber", Vector2.ZERO, Vector2.RIGHT)
+	assert_eq(field._player_attack_frame_index(), 5)
+	assert_eq(field._player_attack_flip_x, -1.0, "fast repeats cannot rewind or flip the active clip")
+	field.time += 0.16
+	assert_eq(field._player_attack_frame_index(), 7)
+	assert_true(field._player_moving, "movement remains active during attack recovery")
+	field._update_player_animation(Vector2.ZERO, 1.0 / 60.0)
+	field.time += 0.02
+	assert_false(field._player_is_attacking())
+	assert_eq(field._player_flip_x, -1.0, "stopping during the swing preserves attack facing on return to idle")
+	field.play_player_attack_fx("saber", Vector2.ZERO, Vector2.RIGHT)
+	assert_eq(field._player_attack_flip_x, 1.0)
+	field._reset_player_animation()
+	assert_false(field._player_is_attacking())
+
+
+func test_all_six_watchposts_select_only_their_own_idle_walk_and_attack_cells() -> void:
+	# Canonical expected data independent of characters.json, so a swapped table
+	# cannot make a wrong costume, row or weapon look like a successful regression.
+	var expected := {
+		"wanglu": ["player_actions", 1, 0, 1, 3, "saber", 7],
+		"amei": ["amei_dragon", 2, 3, 1, 2, "dragon_lantern", 8],
+		"ashi": ["ashi_watchpost", 1, 0, 1, 6, "saber", 8],
+		"achong": ["achong_hand_cannon", 0, 0, 1, 4, "musket", 8],
+		"agong": ["agong_ranged", 0, 0, 1, 5, "bow", 7],
+		"aqi": ["aqi_banner", 0, 0, 2, 3, "spear", 8],
+	}
+	var characters := GameData.get_characters()
+	var field := Battlefield.new()
+	add_child_autofree(field)
+	var delta := 1.0 / 60.0
+	for id in expected:
+		var spec := expected[id] as Array
+		var sheet := "res://assets/units/full_sheets/%s.webp" % str(spec[0])
+		field.set_player_sprites(characters[id] as Dictionary)
+		_assert_player_cell(field, sheet, int(spec[1]), int(spec[2]), "%s idle" % id)
+		field._update_player_animation(Vector2.RIGHT * 3.0, delta)
+		assert_eq(field._player_walk_loop_frames, int(spec[6]))
+		for column in range(int(spec[6])):
+			field._player_walk_phase = float(column)
+			_assert_player_cell(field, sheet, 0, column, "%s walk" % id)
+		for weapon in GameData.get_weapons():
+			if weapon != spec[5]:
+				field.play_player_attack_fx(str(weapon), Vector2.ZERO, Vector2.LEFT)
+				assert_false(field._player_is_attacking(), "%s must not play another weapon's attack" % id)
+		field.play_player_attack_fx(str(spec[5]), Vector2.ZERO, Vector2.LEFT)
+		assert_true(field._player_is_attacking())
+		assert_eq(float(field._player_pose()["flip_x"]), -1.0)
+		for column in range(int(spec[4]), 8):
+			field.time = field._player_attack_started + (column - int(spec[4]) + 0.25) * field._player_attack_frame_seconds
+			_assert_player_cell(field, sheet, int(spec[3]), column, "%s attack" % id)
+		field.time = field._player_attack_until + 0.01
+		_assert_player_cell(field, sheet, 0, int(spec[6]) - 1, "%s back to walking" % id)
+		field._update_player_animation(Vector2.ZERO, delta)
+		_assert_player_cell(field, sheet, int(spec[1]), int(spec[2]), "%s back to idle" % id)
+
+
+func _assert_player_cell(field: Battlefield, path: String, row: int, column: int, label: String) -> void:
+	var pose := field._player_pose()
+	var frame := pose.get("frame") as AtlasTexture
+	assert_not_null(frame, label)
+	if frame == null:
+		return
+	assert_eq(frame.atlas.resource_path, path, label)
+	assert_eq(frame.region, Rect2(column * 128, row * 128, 128, 128), label)
+
+
 func test_debug_capture_resets_scene_before_spawning_repeatable_enemy_ring() -> void:
 	var run := preload("res://scenes/run.tscn").instantiate()
 	add_child_autofree(run)

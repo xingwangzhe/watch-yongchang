@@ -409,6 +409,100 @@ def _match_tile_edges(tile: Image.Image, axis: str) -> None:
             pixels[x, tile.height - 1] = pixels[x, 0]
 
 
+def build_watchpost_motion() -> None:
+    """Build only the revised protagonists from reviewed, complete-frame sources."""
+    motion_source = SOURCE / "watchpost_motion"
+    report_path = CLEAN / "manifest.json"
+    report = report_path.read_text(encoding="utf-8")
+    for atlas, walk_source, base_source, height, ground in [
+        ("ashi_watchpost", "ashi_walk_imagegen.png", "ashi_original.webp", 118, 124),
+        ("amei_dragon", "amei_walk_imagegen.png", "amei_original.webp", 112, 120),
+        ("aqi_banner", "aqi_walk_imagegen.png", "aqi_original.webp", 117, 124),
+        ("achong_hand_cannon", None, "achong_original_candidate.webp", 110, 124),
+    ]:
+        base_path = motion_source / base_source
+        base = Image.open(base_path).convert("RGBA")
+        if base.size != (8 * FRAME, 3 * FRAME):
+            raise ValueError(f"{base_path}: expected 8×3 atlas of 128px cells")
+        canvas = base.copy()
+        count = 24
+        if walk_source:
+            walk_path = motion_source / walk_source
+            source = Image.open(walk_path).convert("RGBA")
+            count = 8
+        else:
+            walk_path = None
+            source = base
+
+        frames = []
+        for index in range(count):
+            if walk_source:
+                col, row = index % 4, index // 4
+                x0, x1 = split_bounds(source.width, 4, col)
+                y0, y1 = split_bounds(source.height, 2, row)
+            else:
+                x0, y0 = index % 8 * FRAME, index // 8 * FRAME
+                x1, y1 = x0 + FRAME, y0 + FRAME
+            frame = source.crop((x0, y0, x1, y1))
+            if walk_source:
+                alpha = frame.getchannel("A")
+                alpha.putdata([
+                    a if not (red > 145 and blue > 135 and min(red, blue) - green > 52) else 0
+                    for red, green, blue, a in (frame.get_flattened_data() if hasattr(frame, "get_flattened_data") else frame.getdata())
+                ])
+                frame.putalpha(remove_small_components(alpha, 320))
+            bounds = frame.getchannel("A").getbbox()
+            if bounds is None or bounds[0] < 3 or bounds[2] > frame.width - 3:
+                raise ValueError(f"{atlas}: empty or clipped figure at source cell {index + 1}: {bounds}")
+            frames.append(frame.crop(bounds))
+
+        # One scale for all poses. Do not recenter on the moving blade, muzzle flash
+        # or lantern. The lower body gives a consistent ground-relative origin.
+        anchors = [
+            horizontal_mass_anchor(frame.getchannel("A").crop((0, frame.height // 2, frame.width, frame.height)))
+            for frame in frames
+        ]
+        width = max(max(x, f.width - x) for f, x in zip(frames, anchors))
+        scale = min(height / max(f.height for f in frames), 58 / width)
+        for index, (frame, anchor) in enumerate(zip(frames, anchors)):
+            x, y = index % 8 * FRAME, index // 8 * FRAME
+            frame = frame.resize((round(frame.width * scale), round(frame.height * scale)), Image.Resampling.LANCZOS)
+            canvas.paste((0, 0, 0, 0), (x, y, x + FRAME, y + FRAME))
+            canvas.alpha_composite(clear_transparent_rgb(frame), (x + round(64 - anchor * scale), y + ground - frame.height))
+
+        out = UNIT_OUT / f"{atlas}.webp"
+        canvas.save(out, "WEBP", lossless=True, method=6)
+        preview = checkerboard(canvas.size)
+        preview.alpha_composite(canvas)
+        preview.save(CLEAN / f"{atlas}_checker.png", "PNG", optimize=True)
+        # Replace only the updated section, keeping unrelated hand-reviewed manifest formatting.
+        marker = f'    "{atlas}": '
+        start = report.index(marker) + len(marker)
+        old, end = json.JSONDecoder().raw_decode(report[start:])
+        block = report[start:start + end]
+        for key, value in [("runtime_sha256", sha256(out)), ("runtime_bytes", out.stat().st_size)]:
+            block = block.replace(f'"{key}": {json.dumps(old[key])}', f'"{key}": {json.dumps(value)}', 1)
+        revision = {
+            "motion_sources": [
+                {"path": str(path.relative_to(ROOT)), "sha256": sha256(path)}
+                for path in [base_path, walk_path] if path is not None
+            ],
+            "motion_revision": (
+                "Row 0 rebuilt from one 4x2 ImageGen source; rows 1 and 2 preserved."
+                if walk_source else "All three rows use reviewed complete frames, recentered and rescaled without flattening poses."
+            ),
+        }
+        if "motion_sources" in old:
+            first = block.index(',"motion_sources":')
+            block = block[:first] + "\n    }"
+        extra = ", ".join(f'{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}' for k, v in revision.items())
+        block = block.rsplit("\n", 1)[0].rstrip() + "," + extra + "\n    }"
+        report = report[:start] + block + report[start + end:]
+        print(f"rebuilt {atlas}: {sha256(out)}")
+    json.loads(report)
+    report_path.write_text(report, encoding="utf-8")
+
+
 def main() -> None:
     CLEAN.mkdir(parents=True, exist_ok=True)
     UNIT_OUT.mkdir(parents=True, exist_ok=True)
@@ -428,4 +522,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    if sys.argv[1:] == ["--watchpost-motion"]:
+        build_watchpost_motion()
+    else:
+        main()

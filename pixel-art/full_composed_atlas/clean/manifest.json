@@ -27,7 +27,7 @@
         }
       ],
       "runtime": "assets/units/full_sheets/amei_dragon.webp",
-      "runtime_sha256": "84c1a9a45915a5647731543907b8d6800dbaad0d98e79458cff1e428d2b02b3f",
+      "runtime_sha256": "7b9e896419f6034838098015e0d5b88cb2f466e5f30b8b8ccbd102cf595b04ef",
       "columns": 8,
       "rows": 3,
       "cell_size": [
@@ -269,7 +269,7 @@
         1024,
         384
       ],
-      "runtime_bytes": 222476
+      "runtime_bytes": 232892,"motion_sources": [{"path": "pixel-art/full_composed_atlas/source/watchpost_motion/amei_original.webp", "sha256": "84c1a9a45915a5647731543907b8d6800dbaad0d98e79458cff1e428d2b02b3f"}, {"path": "pixel-art/full_composed_atlas/source/watchpost_motion/amei_walk_imagegen.png", "sha256": "2b716efbb18a7e6f8c849212bacf846f327d5e1678445b66777d56b7cae5929d"}], "motion_revision": "Row 0 rebuilt from one 4x2 ImageGen source; rows 1 and 2 preserved."
     },
     "ashi_watchpost": {
       "sources": [
@@ -287,7 +287,7 @@
         }
       ],
       "runtime": "assets/units/full_sheets/ashi_watchpost.webp",
-      "runtime_sha256": "bff1728d690c70b627f499770ac3be9a5084cfc3598dc3ec871dba1258bb6e9d",
+      "runtime_sha256": "761bfd5d8f204b54e4964d6f17e4f050183be0ccde404b1b5c937b53bca3cb00",
       "columns": 8,
       "rows": 3,
       "cell_size": [128, 128],
@@ -323,7 +323,7 @@
       "source_size": [1584, 672],
       "attack_source_size": [2064, 512],
       "runtime_size": [1024, 384],
-      "runtime_bytes": 249798,
+      "runtime_bytes": 264834,
       "attack_frames": [
         {"row": 1, "column": 0, "source": "20_ashi_attack_01_04.png", "source_column": 0, "source_bbox": [161, 27, 289, 464], "bbox": [33, 151, 63, 101], "runtime_horizontal_mass_anchor": 64.5},
         {"row": 1, "column": 1, "source": "20_ashi_attack_01_04.png", "source_column": 1, "source_bbox": [618, 27, 352, 464], "bbox": [150, 151, 76, 101], "runtime_horizontal_mass_anchor": 64.5},
@@ -333,7 +333,7 @@
         {"row": 1, "column": 5, "source": "21_ashi_attack_05_08.png", "source_column": 1, "source_bbox": [626, 46, 369, 446], "bbox": [659, 155, 80, 97], "runtime_horizontal_mass_anchor": 64.5},
         {"row": 1, "column": 6, "source": "21_ashi_attack_05_08.png", "source_column": 2, "source_bbox": [1079, 51, 445, 441], "bbox": [774, 156, 96, 96], "runtime_horizontal_mass_anchor": 64.5},
         {"row": 1, "column": 7, "source": "21_ashi_attack_05_08.png", "source_column": 3, "source_bbox": [1655, 25, 357, 467], "bbox": [921, 151, 77, 101], "runtime_horizontal_mass_anchor": 64.5}
-      ]
+      ],"motion_sources": [{"path": "pixel-art/full_composed_atlas/source/watchpost_motion/ashi_original.webp", "sha256": "bff1728d690c70b627f499770ac3be9a5084cfc3598dc3ec871dba1258bb6e9d"}, {"path": "pixel-art/full_composed_atlas/source/watchpost_motion/ashi_walk_imagegen.png", "sha256": "52a191db18a02115e0a4dffbdd39bcdffedf4dd9de5fa082dc3ee841560df444"}], "motion_revision": "Row 0 rebuilt from one 4x2 ImageGen source; rows 1 and 2 preserved."
     },
     "achong_hand_cannon": {
       "sources": [
@@ -343,7 +343,7 @@
         }
       ],
       "runtime": "assets/units/full_sheets/achong_hand_cannon.webp",
-      "runtime_sha256": "ed191ba21692d53e81c470cfa9e92574540c5a71b83a9f10a82c5093bc330ff9",
+      "runtime_sha256": "a6cc1453712923c687fd372a6ec563fa7367e6793f0a77aa055030a85640fee5",
       "columns": 8,
       "rows": 3,
       "cell_size": [128, 128],
@@ -378,7 +378,7 @@
       "source_mode": "RGBA / magenta keyed and footprint cleaned",
       "source_size": [1584, 672],
       "runtime_size": [1024, 384],
-      "runtime_bytes": 41822
+      "runtime_bytes": 201710,"motion_sources": [{"path": "pixel-art/full_composed_atlas/source/watchpost_motion/achong_original_candidate.webp", "sha256": "38370b66fb5910444d40ebd943610aa2b5b760b8c8b50ab5106e7936c5dab431"}], "motion_revision": "All three rows use reviewed complete frames, recentered and rescaled without flattening poses."
     },
     "agong_ranged": {
       "sources": [
@@ -441,7 +441,7 @@
         }
       ],
       "runtime": "assets/units/full_sheets/aqi_banner.webp",
-      "runtime_sha256": "7f69efdf9a323503965c732555e065034a5377143c64419227c92750c2483e90",
+      "runtime_sha256": "6fdca1c656c4f5e4e7a33d0e32a94edfd6bb6f82a7cdc0916ef7a6f6f9eb261d",
       "columns": 8,
       "rows": 3,
       "cell_size": [128, 128],
@@ -477,7 +477,7 @@
       "source_size": [1584, 672],
       "attack_source_size": [2064, 512],
       "runtime_size": [1024, 384],
-      "runtime_bytes": 122678,
+      "runtime_bytes": 205896,
       "attack_frames": [
         {"row": 2, "column": 0, "source": "18_aqi_attack_01_04.png", "source_column": 0, "source_bbox": [122, 30, 269, 454], "bbox": [31, 280, 59, 100], "runtime_horizontal_mass_anchor": 64.5},
         {"row": 2, "column": 1, "source": "18_aqi_attack_01_04.png", "source_column": 1, "source_bbox": [554, 160, 450, 297], "bbox": [140, 314, 99, 66], "runtime_horizontal_mass_anchor": 64.5},
@@ -487,7 +487,7 @@
         {"row": 2, "column": 5, "source": "19_aqi_attack_05_08.png", "source_column": 1, "source_bbox": [622, 140, 454, 320], "bbox": [662, 309, 100, 71], "runtime_horizontal_mass_anchor": 64.5},
         {"row": 2, "column": 6, "source": "19_aqi_attack_05_08.png", "source_column": 2, "source_bbox": [1154, 156, 418, 304], "bbox": [789, 313, 92, 67], "runtime_horizontal_mass_anchor": 64.5},
         {"row": 2, "column": 7, "source": "19_aqi_attack_05_08.png", "source_column": 3, "source_bbox": [1729, 29, 243, 455], "bbox": [930, 279, 54, 101], "runtime_horizontal_mass_anchor": 64.5}
-      ]
+      ],"motion_sources": [{"path": "pixel-art/full_composed_atlas/source/watchpost_motion/aqi_original.webp", "sha256": "7f69efdf9a323503965c732555e065034a5377143c64419227c92750c2483e90"}, {"path": "pixel-art/full_composed_atlas/source/watchpost_motion/aqi_walk_imagegen.png", "sha256": "c01af190a9a2135d417ad98b176118d28a16f794d94a240be465bb095867ca44"}], "motion_revision": "Row 0 rebuilt from one 4x2 ImageGen source; rows 1 and 2 preserved."
     },
     "player_actions": {
       "sources": [

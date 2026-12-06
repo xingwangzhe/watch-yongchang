@@ -100,7 +100,7 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
   不做骨骼、身体部件、马匹或武器叠层。输入与切片映射见 `pixel-art/full_composed_atlas/clean/manifest.json`。
 - `game/assets/units/full_sheets/amei_dragon.webp`：王陆龙灯位独立战场图集，8 列 × 3 行、每格 128×128；
   行走与攻击均为同一白布裹头、短青黑胡须、藏青袍王陆，红金龙首、彩色纸鳞、木杆和两个红灯笼全程连续。
-  第三行收势暂用已生成的 4 帧循环，运行时当前只消费行走与攻击两行。源图为 Gemini 网页生成，
+  第三行收势暂用已生成的 4 帧循环，运行时另取收势行第 4 格作为独立待机。源图为 Gemini 网页生成，
   经页面 canvas 取回后由项目完成色键、连通域清理、缩放与锚点统一；未使用浏览器下载按钮，也未触发系统文件管理器。
 - `game/assets/units/full_sheets/ashi_watchpost.webp`、`achong_hand_cannon.webp`、`agong_ranged.webp`、
   `aqi_banner.webp`：王陆藤牌、火铳、远射与旗令位独立战场图集，均 8 列 × 3 行、每格 128×128。
@@ -109,6 +109,7 @@ AI 辅助不改变以下事实：项目代码与原创资产由作者选择、�
   藤牌位已含行走、8 帧盾撞腰刀横斩和甲盾戒备（圆藤牌始终在左臂、腰刀始终在右手），
   旗令位已含行走和 8 帧长枪前刺（红缨与蓝白令旗全程同杆）。仍缺的整人行在
   `pixel-art/full_composed_atlas/MAPPING_AUDIT.csv` 标为 `reuse` 或 `missing`，不得当作已完成独立动作。
+- 2026-12-06 阵位动画复核：藤牌、龙灯、旗令各使用一张 OpenAI ImageGen 大图生成 8 个完整人物步行帧，经人工逐帧核对后，用 `build.py --watchpost-motion` 去底、裁切、统一脚底锚点，再输出正式图集；旧攻击行保留。火铳位复核并恢复同一 Gemini 候选图的抬铳、击发和回位完整帧，未换人物或拆分部件。新源图与哈希列于图集清单，项目整理与后处理按 CC BY 4.0 发布。
 - `game/assets/units/full_sheets/enemy_banner_walk.webp` 与 `enemy_general_walk.webp`：倭寇旗手与倭将各
   8 列 × 1 行、每格 128×128 的独立完整人物图集。旗手在全部 8 帧保持同一瘦削倭寇脸、发髻、头巾、
   破损衣装、长枪和撕裂暗红军旗，不混入藤牌武士或刀；倭将在全部 8 帧保持魁梧刀疤脸、铁盔红缨、
