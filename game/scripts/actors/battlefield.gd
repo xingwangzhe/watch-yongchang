@@ -152,6 +152,7 @@ var enemy_hp_mult := 1.0
 var difficulty_hp_mult := 1.0
 var difficulty_damage_mult := 1.0
 var difficulty_speed_mult := 1.0
+var difficulty_spawn_mult := 1.0
 var map_layout: MapLayout
 var map_renderer: MapRenderer
 var map_definition: Dictionary = {}
@@ -1354,6 +1355,7 @@ func set_difficulty(progress: float, curve: Dictionary) -> void:
 	difficulty_hp_mult = lerpf(float(curve.get("hp_start", 1.0)), float(curve.get("hp_end", 1.0)), eased)
 	difficulty_damage_mult = lerpf(float(curve.get("damage_start", 1.0)), float(curve.get("damage_end", 1.0)), eased)
 	difficulty_speed_mult = lerpf(float(curve.get("speed_start", 1.0)), float(curve.get("speed_end", 1.0)), eased)
+	difficulty_spawn_mult = lerpf(float(curve.get("spawn_start", 1.0)), float(curve.get("spawn_end", 1.0)), eased)
 
 
 func spawn_ally(mercenary_id: String, position: Vector2) -> bool:

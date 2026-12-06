@@ -13,7 +13,7 @@ const DEFAULT_FPS_LIMIT := 60
 const DEFAULT_FPS_LIMIT_WEB := 60
 const DEFAULT_BGM_VOLUME := 0.28
 const DIFFICULTY_CODES := ["very_easy", "easy", "normal", "hard"]
-const DEFAULT_DIFFICULTY := "very_easy"
+const DEFAULT_DIFFICULTY := "easy"
 const RENDERER_AUTO := "auto"
 const RENDERER_VULKAN := "vulkan"
 const RENDERER_OPENGL := "opengl"
@@ -75,6 +75,7 @@ func _ready() -> void:
 
 func load_settings() -> void:
 	web_orientation = "portrait"
+	difficulty = DEFAULT_DIFFICULTY
 	if not FileAccess.file_exists(config_path):
 		renderer_mode = _valid_renderer_mode(_read_renderer_mirror())
 		return
@@ -82,7 +83,7 @@ func load_settings() -> void:
 		push_warning("Settings file could not be loaded: %s" % config_path)
 		return
 	language = _valid_language(str(_config.get_value("general", "language", language)))
-	difficulty = _valid_difficulty(str(_config.get_value("general", "difficulty", difficulty)))
+	difficulty = _valid_difficulty(str(_config.get_value("general", "difficulty", DEFAULT_DIFFICULTY)))
 	bgm_volume = clampf(float(_config.get_value("audio", "bgm_volume", bgm_volume)), 0.0, 1.0)
 	sfx_volume = clampf(float(_config.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
 	fullscreen = bool(_config.get_value("display", "fullscreen", fullscreen))

@@ -446,7 +446,7 @@ func _load_data() -> void:
 				_lines_by_id[str(line.get("id", ""))] = line
 
 
-## 难度档位由玩家设置决定，默认「非常简单」。data/difficulty.json 是档位权威源；
+## 难度档位由玩家设置决定，默认「简单」。data/difficulty.json 是档位权威源；
 ## waves.json 的曲线仅作为旧档/缺文件时的回退，保证老存档与perf镜像仍可运行。
 func _resolve_difficulty_curve(waves: Dictionary) -> Dictionary:
 	var fallback := waves.get("difficulty", {}) as Dictionary
@@ -456,7 +456,7 @@ func _resolve_difficulty_curve(waves: Dictionary) -> Dictionary:
 		return fallback
 	var code := GameSettings.difficulty
 	if not tiers.has(code):
-		code = str(definition.get("default", "very_easy"))
+		code = str(definition.get("default", GameSettings.DEFAULT_DIFFICULTY))
 	return tiers.get(code, fallback) as Dictionary
 
 
@@ -623,6 +623,7 @@ func _setup_player() -> void:
 	battlefield.set_meta("ground_tint", Color(str(map_def.get("ground_tint", "#ebf0d0"))))
 	battlefield.set_meta("light_radius", float(player["light_radius"]))
 	battlefield.enemy_hp_mult = float(map_def.get("enemy_hp_mult", 1.0))
+	battlefield.set_difficulty(0.0, _difficulty_curve)
 	_sync_towers()
 	xp_need = _xp_need_for_level(1)
 	camera.position = player["pos"] as Vector2
@@ -1617,7 +1618,11 @@ func _update_spawning(delta: float) -> void:
 	var phase := _phase_at(elapsed)
 	if phase.is_empty():
 		return
-	var rate := float(phase.get("rate", 3.0)) * float(map_def.get("spawn_rate_mult", 1.0))
+	var rate := (
+		float(phase.get("rate", 3.0))
+		* float(map_def.get("spawn_rate_mult", 1.0))
+		* battlefield.difficulty_spawn_mult
+	)
 	_spawn_accum += rate * delta
 	while _spawn_accum >= 1.0:
 		_spawn_accum -= 1.0

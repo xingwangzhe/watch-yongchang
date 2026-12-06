@@ -49,7 +49,7 @@
           "新增正俯视建筑屋顶与方向河岸图：OpenAI ImageGen 生成原图，Pillow 通过 pixel-art/overhead_buildings/build.py 及 full_composed_atlas/build.py 确定性裁切；箭塔平台中央留给实时瞄准连弩。原创非代码资产 CC BY 4.0。",
           "本版重制塔顶连弩：改用 pixel-art/towers/build.py 在 56×56 像素网格上直接绘制的俯视连弩，视角与俯视屋顶一致，原生朝上、运行时补四分之一圈对齐瞄准角，替换原先的 3/4 视角物件图标。",
           "已完成：序章 1386 宁村所、正篇 1559 永昌堡割草生存、双堡图鉴、灯火风险收益、龙鳞清屏、剧情字幕（输出授权未核实的 MOSS 语音已下架）、铺满屏幕的局内军市、CharacterForge 佣兵与骑兵、RTS 式流场寻路、外围奇遇点与运行时随机配装",
-          "玩法：16 分钟单局（默认非常简单）、鼠标瞄准、长按左键攻击、六兵器进化、升级三选一、每 120 秒军市、佣兵每种最多 2 名且无总数上限、五色龙鳞与 Boss；操作 W/A/S/D 移动，Space 冲刺，Esc 暂停",
+          "玩法：16 分钟单局（默认简单）、鼠标瞄准、长按左键攻击、六兵器进化、升级三选一、每 120 秒军市、佣兵每种最多 2 名且无总数上限、五色龙鳞与 Boss；操作 W/A/S/D 移动，Space 冲刺，Esc 暂停",
           "历史边界：汤和只做 1386 序章主角；1559 正篇主角为虚构守灯乡勇王陆/阿六",
           "1.17.2 更新：修复 Web 端关于页滚幕与专属音乐；默认难度非常简单，灯火为径向渐变圆盘并修复地图边界错位；GitHub 主仓库与 AtomGit 镜像仓库同步。",
           "策划、程序、像素美术与整合：xingwangzhe"
@@ -62,7 +62,7 @@
           "New top-down roof and directional riverbank art: source sheets generated with OpenAI ImageGen and deterministically cut by pixel-art/overhead_buildings/build.py and full_composed_atlas/build.py; tower platforms reserve the center for the live-aiming crossbow. Original non-code art is CC BY 4.0.",
           "The roof crossbow is rebuilt in this version: it is now drawn on a 56x56 pixel grid by pixel-art/towers/build.py, matching the top-down roof, authored pointing up, and rotated by a quarter turn at runtime to align with the aim angle instead of using a three-quarter-view prop icon.",
           "Done: the 1386 Ningcun prologue, the 1559 Yongchang survival run, the two-forts codex, lantern risk/reward, dragon-scale clears, narrative subtitles (MOSS voice removed because output rights were unverified), a full-screen in-run market, CharacterForge retinue and cavalry, RTS-style flow-field navigation, outer-ring encounters, and runtime-random loadouts",
-          "Gameplay: a 16-minute run defaulting to Very Easy, with mouse aiming and hold-to-attack, six evolving weapons, one-of-three upgrades, a market every 120 seconds, up to two retinue units per type with no total cap, five-colour dragon scales, and a boss; W/A/S/D moves, Space dashes, and Esc pauses",
+          "Gameplay: a 16-minute run defaulting to Easy, with mouse aiming and hold-to-attack, six evolving weapons, one-of-three upgrades, a market every 120 seconds, up to two retinue units per type with no total cap, five-colour dragon scales, and a boss; W/A/S/D moves, Space dashes, and Esc pauses",
           "Historical boundary: Tang He is the prologue protagonist only in 1386; the 1559 protagonist is the fictional lamp-watch militia Wang Lu / A-Liu",
           "1.17.2 update: Fixed the Web About roll and its dedicated music; Very Easy default difficulty, a radial-gradient lantern glow, and a map-border fix; the GitHub main repository and AtomGit mirror stay in sync.",
           "Design, code, pixel art, and integration: xingwangzhe"

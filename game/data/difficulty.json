@@ -1,40 +1,48 @@
 {
-  "version": 1,
-  "default": "very_easy",
+  "version": 2,
+  "default": "easy",
   "order": ["very_easy", "easy", "normal", "hard"],
   "tiers": {
     "very_easy": {
-      "hp_start": 0.70,
-      "hp_end": 0.85,
-      "damage_start": 0.60,
-      "damage_end": 0.75,
-      "speed_start": 0.92,
-      "speed_end": 0.96
-    },
-    "easy": {
-      "hp_start": 0.85,
-      "hp_end": 1.05,
-      "damage_start": 0.80,
-      "damage_end": 0.95,
-      "speed_start": 0.96,
-      "speed_end": 1.00
-    },
-    "normal": {
-      "hp_start": 1.0,
-      "hp_end": 1.45,
-      "damage_start": 1.0,
-      "damage_end": 1.2,
-      "speed_start": 1.0,
-      "speed_end": 1.08
-    },
-    "hard": {
       "hp_start": 1.15,
       "hp_end": 1.75,
       "damage_start": 1.15,
       "damage_end": 1.45,
       "speed_start": 1.04,
-      "speed_end": 1.14
+      "speed_end": 1.14,
+      "spawn_start": 1.0,
+      "spawn_end": 1.0
+    },
+    "easy": {
+      "hp_start": 1.35,
+      "hp_end": 2.0,
+      "damage_start": 1.3,
+      "damage_end": 1.7,
+      "speed_start": 1.07,
+      "speed_end": 1.18,
+      "spawn_start": 1.08,
+      "spawn_end": 1.14
+    },
+    "normal": {
+      "hp_start": 1.5,
+      "hp_end": 2.35,
+      "damage_start": 1.45,
+      "damage_end": 2.0,
+      "speed_start": 1.1,
+      "speed_end": 1.24,
+      "spawn_start": 1.14,
+      "spawn_end": 1.26
+    },
+    "hard": {
+      "hp_start": 1.75,
+      "hp_end": 2.85,
+      "damage_start": 1.68,
+      "damage_end": 2.4,
+      "speed_start": 1.15,
+      "speed_end": 1.3,
+      "spawn_start": 1.2,
+      "spawn_end": 1.36
     }
   },
-  "source_ref": "项目原创玩法规则（演绎）；默认档按 roguelike 设计原则下调首次死亡压力"
+  "source_ref": "项目原创玩法规则（演绎）；非常简单复刻旧困难，默认简单，其余档逐级递增"
 }

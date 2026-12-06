@@ -1878,7 +1878,7 @@ func _sync_settings_controls() -> void:
 	_language_option.selected = 0 if Locale.current == "zh" else 1
 	if is_instance_valid(_difficulty_option):
 		var difficulty_index := GameSettings.DIFFICULTY_CODES.find(GameSettings.difficulty)
-		_difficulty_option.selected = difficulty_index if difficulty_index >= 0 else 0
+		_difficulty_option.selected = difficulty_index if difficulty_index >= 0 else GameSettings.DIFFICULTY_CODES.find(GameSettings.DEFAULT_DIFFICULTY)
 
 
 func _update_stats() -> void:

@@ -129,31 +129,65 @@ func test_difficulty_curve_eases_in_and_clamps_at_dawn() -> void:
 	var curve := (GameData.load_json("res://data/waves.json").get("difficulty", {}) as Dictionary)
 	assert_false(curve.is_empty())
 	field.set_difficulty(0.5, curve)
-	assert_almost_eq(field.difficulty_hp_mult, 0.7375, 0.0001)
-	assert_almost_eq(field.difficulty_damage_mult, 0.6375, 0.0001)
-	assert_almost_eq(field.difficulty_speed_mult, 0.93, 0.0001)
+	assert_almost_eq(field.difficulty_hp_mult, 1.5125, 0.0001)
+	assert_almost_eq(field.difficulty_damage_mult, 1.40, 0.0001)
+	assert_almost_eq(field.difficulty_speed_mult, 1.0975, 0.0001)
+	assert_almost_eq(field.difficulty_spawn_mult, 1.095, 0.0001)
 	field.set_difficulty(2.0, curve)
-	assert_almost_eq(field.difficulty_hp_mult, 0.85, 0.0001)
-	assert_almost_eq(field.difficulty_damage_mult, 0.75, 0.0001)
-	assert_almost_eq(field.difficulty_speed_mult, 0.96, 0.0001)
+	assert_almost_eq(field.difficulty_hp_mult, 2.00, 0.0001)
+	assert_almost_eq(field.difficulty_damage_mult, 1.70, 0.0001)
+	assert_almost_eq(field.difficulty_speed_mult, 1.18, 0.0001)
+	assert_almost_eq(field.difficulty_spawn_mult, 1.14, 0.0001)
 	field.set_difficulty(-1.0, curve)
-	assert_almost_eq(field.difficulty_hp_mult, 0.70, 0.0001)
-	assert_almost_eq(field.difficulty_damage_mult, 0.60, 0.0001)
-	assert_almost_eq(field.difficulty_speed_mult, 0.92, 0.0001)
+	assert_almost_eq(field.difficulty_hp_mult, 1.35, 0.0001)
+	assert_almost_eq(field.difficulty_damage_mult, 1.30, 0.0001)
+	assert_almost_eq(field.difficulty_speed_mult, 1.07, 0.0001)
+	assert_almost_eq(field.difficulty_spawn_mult, 1.08, 0.0001)
 
 
-func test_default_difficulty_is_very_easy_and_matches_wave_fallback() -> void:
+func test_default_difficulty_is_easy_and_matches_wave_fallback() -> void:
 	var definition := GameData.load_json("res://data/difficulty.json")
-	assert_eq(str(definition.get("default", "")), "very_easy")
-	assert_eq(GameSettings.DEFAULT_DIFFICULTY, "very_easy")
-	assert_eq(GameSettings.difficulty, "very_easy")
+	assert_eq(str(definition.get("default", "")), "easy")
+	assert_eq(GameSettings.DEFAULT_DIFFICULTY, "easy")
 	var tiers := definition.get("tiers", {}) as Dictionary
-	assert_true(tiers.has("very_easy"))
-	assert_eq(
-		tiers.get("very_easy", {}) as Dictionary,
-		GameData.load_json("res://data/waves.json").get("difficulty", {}) as Dictionary,
-		"waves.json fallback must stay aligned with the default difficulty tier"
-	)
+	assert_eq(tiers.get("easy", {}) as Dictionary, GameData.load_json("res://data/waves.json").get("difficulty", {}) as Dictionary)
+	var order: Array = definition.get("order", []) as Array
+	assert_eq(order, GameSettings.DIFFICULTY_CODES)
+	for index in range(1, order.size()):
+		var previous := tiers[order[index - 1]] as Dictionary
+		var next := tiers[order[index]] as Dictionary
+		for key in previous:
+			assert_gte(float(next[key]), float(previous[key]), "%s: %s" % [order[index], key])
+
+
+func test_new_or_missing_settings_default_to_easy_but_explicit_choice_survives() -> void:
+	var settings := preload("res://scripts/autoload/game_settings.gd").new()
+	autofree(settings)
+	settings.config_path = "user://test_difficulty_settings.cfg"
+	_remove_user_file(settings.config_path)
+	settings.difficulty = "normal"
+	settings.load_settings()
+	assert_eq(settings.difficulty, "easy")
+	var config := ConfigFile.new()
+	config.set_value("general", "language", "en")
+	assert_eq(config.save(settings.config_path), OK)
+	settings.load_settings()
+	assert_eq(settings.difficulty, "easy")
+	config.set_value("general", "difficulty", "very_easy")
+	assert_eq(config.save(settings.config_path), OK)
+	settings.load_settings()
+	assert_eq(settings.difficulty, "very_easy")
+	_remove_user_file(settings.config_path)
+
+
+func test_very_easy_preserves_the_previous_hard_curve() -> void:
+	var tiers := GameData.load_json("res://data/difficulty.json")["tiers"] as Dictionary
+	assert_eq(tiers["very_easy"], {
+		"hp_start": 1.15, "hp_end": 1.75,
+		"damage_start": 1.15, "damage_end": 1.45,
+		"speed_start": 1.04, "speed_end": 1.14,
+		"spawn_start": 1.0, "spawn_end": 1.0,
+	}, "old Hard must have unchanged stats and unmodified spawn cadence on new Very Easy")
 
 
 func test_high_frequency_battle_objects_reuse_pooled_dictionaries() -> void:
